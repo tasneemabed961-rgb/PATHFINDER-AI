@@ -3,12 +3,30 @@ import Welcome from './Welcome';
 import AuthPage from './AuthPage';
 import Profile from './Profile';
 import Dashboard from './Dashboard';
+import SkillTesting from './SkillTesting';
+import InterviewSimulator from './InterviewSimulator';
+import Navbar from './components/Navbar';
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState('welcome');
+  const showNavbar = [
+  'profile',
+  'dashboard',
+  'assessments',
+  'interviews',
+  'learning',
+  'careers'
+].includes(currentScreen);
 
   return (
     <>
+    {showNavbar && (
+  <Navbar
+    currentScreen={currentScreen}
+    onNavigate={(screen) => setCurrentScreen(screen)}
+  />
+)}
+    
       {currentScreen === 'welcome' && (
         <Welcome
           onGetStarted={() => setCurrentScreen('signup')}
@@ -36,8 +54,19 @@ function App() {
         />
       )}
 
-      {(currentScreen === 'assessments' ||
-        currentScreen === 'learning' ||
+      {currentScreen === 'assessments' && (
+        <SkillTesting
+          onNavigate={(screen) => setCurrentScreen(screen)}
+        />
+      )}
+
+      {currentScreen === 'interviews' && (
+        <InterviewSimulator
+          onNavigate={(screen) => setCurrentScreen(screen)}
+        />
+      )}
+
+      {(currentScreen === 'learning' ||
         currentScreen === 'careers') && (
         <div
           style={{
@@ -54,6 +83,7 @@ function App() {
           <h2 style={{ textTransform: 'capitalize' }}>
             {currentScreen} Screen
           </h2>
+
           <button
             onClick={() => setCurrentScreen('dashboard')}
             style={{
