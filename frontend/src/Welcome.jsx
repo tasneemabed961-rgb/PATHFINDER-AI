@@ -4,16 +4,16 @@ import logoImg from './assets/logo.jpg';
 import heroBgImg from './assets/hero-bg.jpg';
 import './Welcome.css';
 
-function Welcome() {
+function Welcome({ onGetStarted, onLogin }) {
   const [langDropdown, setLangDropdown] = useState(false);
   const [currentLang, setCurrentLang] = useState('EN');
 
   const handleGetStarted = () => {
-    alert('Welcome to PATHFINDER AI! Navigating to Get Started...');
+    if (onGetStarted) onGetStarted();
   };
 
   const handleLogin = () => {
-    alert('Navigating to Log In screen...');
+    if (onLogin) onLogin();
   };
 
   return (
