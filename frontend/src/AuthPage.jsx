@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   User,
   Mail,
@@ -6,84 +6,351 @@ import {
   Eye,
   EyeOff,
   Briefcase,
-  Heart,
+  TrendingUp,
   Compass,
   RefreshCw,
   GraduationCap,
   ArrowRight,
+  ArrowLeft,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  Check,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  Award,
+  Building2,
+  Search,
+  X,
+  Cpu,
+  Home,
+  UserCircle
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
 import './AuthPage.css';
 
-function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
+const STATUS_OPTIONS = [
+  {
+    value: 'University Student',
+    label: 'University Student',
+    desc: 'Building skills alongside academic courses',
+    icon: GraduationCap,
+    suggestedGoal: 'Find an Internship'
+  },
+  {
+    value: 'Fresh Graduate',
+    label: 'Fresh Graduate',
+    desc: 'Ready to land a first full-time role',
+    icon: Award,
+    suggestedGoal: 'Find a Job'
+  },
+  {
+    value: 'Employed / Professional',
+    label: 'Employed / Professional',
+    desc: 'Upskilling or pivoting into a new domain',
+    icon: Building2,
+    suggestedGoal: 'Change My Career'
+  },
+  {
+    value: 'Job Seeker',
+    label: 'Job Seeker',
+    desc: 'Actively preparing for technical & HR interviews',
+    icon: Search,
+    suggestedGoal: 'Find a Job'
+  }
+];
+
+const GOALS_LIST = [
+  {
+    id: 'Find an Internship',
+    label: 'Find an Internship',
+    tag: 'Student Fast-Track',
+    icon: GraduationCap,
+    aiModule: 'Starter Coding Labs + HR Mock Interview',
+    timeline: '7-Day Internship Sprint',
+    focusTags: ['CV Readiness', 'Core Logic', 'STAR Basics']
+  },
+  {
+    id: 'Find a Job',
+    label: 'Find a Job',
+    tag: 'Hiring Ready',
+    icon: Briefcase,
+    aiModule: 'Role Gap Radar + Technical Interview Simulator',
+    timeline: '10-Day Offer Prep',
+    focusTags: ['Role Matching', 'Technical Depth', 'Verified Proof']
+  },
+  {
+    id: 'Improve My Skills',
+    label: 'Improve My Skills',
+    tag: 'Skill Mastery',
+    icon: TrendingUp,
+    aiModule: 'Adaptive Python, SQL & Networking Challenges',
+    timeline: '7-Day Skill Boost',
+    focusTags: ['Hands-On Labs', 'Code Quality', 'Skill Tree']
+  },
+  {
+    id: 'Change My Career',
+    label: 'Change My Career',
+    tag: 'Smart Pivot',
+    icon: RefreshCw,
+    aiModule: 'Transferable Skill Mapping + Bridge Roadmap',
+    timeline: '14-Day Transition Plan',
+    focusTags: ['Bridge Skills', 'Portfolio Build', 'Career Pivot']
+  },
+  {
+    id: 'Explore Career Paths',
+    label: 'Explore Career Paths',
+    tag: 'AI Discovery',
+    icon: Compass,
+    aiModule: 'Multi-Role Compatibility Diagnostic',
+    timeline: '5-Day Discovery Track',
+    focusTags: ['Strength Scan', 'Market Fit', 'Role Explorer']
+  }
+];
+
+function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToProfile }) {
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
   const [showPassword, setShowPassword] = useState(false);
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [currentStatus, setCurrentStatus] = useState('');
-  const [selectedGoal, setSelectedGoal] = useState('Improve My Skills');
+  const [selectedGoal, setSelectedGoal] = useState('');
 
-  const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [touched, setTouched] = useState({
+    fullName: false,
+    email: false,
+    password: false,
+    currentStatus: false
+  });
 
-  const goalsList = [
-    { id: 'Find an Internship', label: 'Find an Internship', icon: GraduationCap },
-    { id: 'Find a Job', label: 'Find a Job', icon: Briefcase },
-    { id: 'Improve My Skills', label: 'Improve My Skills', icon: Heart },
-    { id: 'Change My Career', label: 'Change My Career', icon: RefreshCw },
-    { id: 'Explore Career Paths', label: 'Explore Career Paths', icon: Compass }
-  ];
+  const [toast, setToast] = useState(null);
+  const [shakeForm, setShakeForm] = useState(false);
+  const statusDropdownRef = useRef(null);
+  const statusListRef = useRef(null);
 
-  const validateEmail = (emailValue) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('pathfinder_user');
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved) {
+          if (saved.fullName) setFullName(saved.fullName);
+          if (saved.email) setEmail(saved.email);
+          if (saved.currentStatus && saved.currentStatus !== 'Returning User') {
+            setCurrentStatus(saved.currentStatus);
+          }
+          if (saved.goal) setSelectedGoal(saved.goal);
+        }
+      }
+    } catch {
+      setSelectedGoal('');
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (statusDropdownRef.current && !statusDropdownRef.current.contains(event.target)) {
+        setStatusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 4200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const scrollStatusList = (direction) => {
+    if (!statusListRef.current) return;
+    statusListRef.current.scrollBy({
+      top: direction === 'up' ? -95 : 95,
+      behavior: 'smooth'
+    });
   };
+
+  const triggerToast = (type, title, message) => {
+    setToast({ type, title, message, id: Date.now() });
+  };
+
+  const persistDraftState = (nextGoal, nextStatus) => {
+    try {
+      const raw = localStorage.getItem('pathfinder_user');
+      const existing = raw ? JSON.parse(raw) : {};
+      const updated = {
+        ...existing,
+        fullName: fullName.trim() || existing.fullName || '',
+        email: email.trim() || existing.email || '',
+        currentStatus: nextStatus !== undefined ? nextStatus : currentStatus || existing.currentStatus || '',
+        goal: nextGoal !== undefined ? nextGoal : selectedGoal || existing.goal || ''
+      };
+      localStorage.setItem('pathfinder_user', JSON.stringify(updated));
+    } catch {
+      return;
+    }
+  };
+
+  const handleGoalPick = (goalId) => {
+    setSelectedGoal(goalId);
+    persistDraftState(goalId, currentStatus);
+  };
+
+  const handleNavigateToProfile = () => {
+    let existingUser = null;
+    try {
+      const raw = localStorage.getItem('pathfinder_user');
+      if (raw) existingUser = JSON.parse(raw);
+    } catch {
+      existingUser = null;
+    }
+
+    const userPayload = {
+      ...(existingUser || {}),
+      fullName: fullName.trim() || (existingUser && existingUser.fullName) || 'Maryam',
+      email: email.trim() || (existingUser && existingUser.email) || 'maryam@pathfinder.ai',
+      currentStatus: currentStatus || (existingUser && existingUser.currentStatus) || 'University Student',
+      goal: selectedGoal || (existingUser && existingUser.goal) || 'Improve My Skills',
+      skills: (existingUser && existingUser.skills) || ['Python', 'SQL', 'Problem Solving']
+    };
+
+    localStorage.setItem('pathfinder_user', JSON.stringify(userPayload));
+
+    if (onGoToProfile) {
+      onGoToProfile(userPayload);
+    } else if (onComplete) {
+      onComplete(userPayload);
+    }
+  };
+
+  const validateEmailStrict = (value) => {
+    const trimmed = value.trim();
+    if (!trimmed) return { valid: false, msg: 'Email address is required.' };
+    if (!trimmed.includes('@')) {
+      return { valid: false, msg: "Missing '@' symbol (e.g. maryam@university.edu)." };
+    }
+    const parts = trimmed.split('@');
+    if (parts.length !== 2 || !parts[0]) {
+      return { valid: false, msg: "Enter your username before '@'." };
+    }
+    if (!parts[1] || !parts[1].includes('.')) {
+      return { valid: false, msg: "Add a valid domain after '@' (e.g. gmail.com)." };
+    }
+    const domainParts = parts[1].split('.');
+    if (domainParts.some((p) => p.length === 0) || domainParts[domainParts.length - 1].length < 2) {
+      return { valid: false, msg: 'Complete the domain extension (e.g. .com, .edu).' };
+    }
+    return { valid: true, msg: '' };
+  };
+
+  const getPasswordAnalysis = (pwd) => {
+    if (!pwd) return { valid: false, level: 0, label: '', msg: 'Password is required (min 6 characters).' };
+    if (pwd.length < 6) {
+      return {
+        valid: false,
+        level: 1,
+        label: 'Too Short',
+        msg: `Add ${6 - pwd.length} more character${6 - pwd.length > 1 ? 's' : ''} (minimum 6).`
+      };
+    }
+    const hasNumber = /\d/.test(pwd);
+    const hasUpperOrSymbol = /[A-Z!@#$%^&*]/.test(pwd);
+    if (pwd.length >= 8 && hasNumber && hasUpperOrSymbol) {
+      return { valid: true, level: 3, label: 'Strong', msg: '' };
+    }
+    return { valid: true, level: 2, label: 'Good', msg: '' };
+  };
+
+  const nameValid = fullName.trim().length >= 2;
+  const emailCheck = validateEmailStrict(email);
+  const passwordCheck = getPasswordAnalysis(password);
+  const statusValid = Boolean(currentStatus);
+
+  const isAcademicEmail = emailCheck.valid && (email.toLowerCase().includes('.edu') || email.toLowerCase().includes('.ac.'));
+  const accountStepCompleted = isLogin
+    ? emailCheck.valid && passwordCheck.valid
+    : nameValid && emailCheck.valid && passwordCheck.valid && statusValid;
+  const goalStepCompleted = Boolean(selectedGoal);
+
+  const activeGoalObj = GOALS_LIST.find((g) => g.id === selectedGoal) || null;
+  const activeStatusObj = STATUS_OPTIONS.find((s) => s.value === currentStatus) || null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setError('');
-    setSuccessMsg('');
+    setTouched({
+      fullName: true,
+      email: true,
+      password: true,
+      currentStatus: true
+    });
 
-    if (!isLogin && !fullName.trim()) {
-      setError('Please enter your Full Name.');
+    if (!isLogin && !nameValid) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 450);
+      triggerToast('error', 'Missing Full Name', 'Please enter your full name (at least 2 characters).');
       return;
     }
 
-    if (!email.trim() || !validateEmail(email)) {
-      setError('Please enter a valid Email Address.');
+    if (!emailCheck.valid) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 450);
+      triggerToast('error', 'Invalid Email Format', emailCheck.msg);
       return;
     }
 
-    if (!password || password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (!passwordCheck.valid) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 450);
+      triggerToast('error', 'Weak Password', passwordCheck.msg);
       return;
     }
 
-    if (!isLogin && !currentStatus) {
-      setError('Please select your Current Status.');
+    if (!isLogin && !statusValid) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 450);
+      triggerToast('error', 'Current Status Needed', 'Select your current academic or career status.');
       return;
     }
 
-    if (!isLogin && !selectedGoal) {
-      setError('Please choose your main career goal on the right.');
+    if (!isLogin && !goalStepCompleted) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 450);
+      triggerToast('error', 'Choose Your Main Goal', 'Select one of the 5 career paths on the right panel.');
       return;
+    }
+
+    let seedSkills = [];
+    try {
+      const seedRaw = localStorage.getItem('pathfinder_seed');
+      if (seedRaw) {
+        const parsedSeed = JSON.parse(seedRaw);
+        if (parsedSeed && Array.isArray(parsedSeed.suggestedSkills)) {
+          seedSkills = parsedSeed.suggestedSkills;
+        }
+      }
+    } catch {
+      seedSkills = [];
     }
 
     const userData = {
-      fullName: isLogin ? email.split('@')[0] : fullName,
-      email,
+      fullName: isLogin ? email.split('@')[0] : fullName.trim(),
+      email: email.trim(),
       currentStatus: isLogin ? 'Returning User' : currentStatus,
-      goal: selectedGoal
+      goal: selectedGoal || 'Improve My Skills',
+      skills: seedSkills
     };
     localStorage.setItem('pathfinder_user', JSON.stringify(userData));
 
-    setSuccessMsg(
+    triggerToast(
+      'success',
+      isLogin ? 'Welcome Back!' : 'Workspace Calibrated!',
       isLogin
-        ? `Welcome back! Goal set to: ${selectedGoal}`
-        : `Account created for ${fullName}! Goal saved: ${selectedGoal}`
+        ? 'Signing you into your AI career dashboard...'
+        : `Account ready! Launching your "${selectedGoal}" path...`
     );
 
     if (onComplete) {
@@ -93,6 +360,26 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
 
   return (
     <div className="auth-page-wrapper">
+      {toast && (
+        <div className={`auth-toast ${toast.type}`} role="alert">
+          <div className="auth-toast-icon">
+            {toast.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+          </div>
+          <div className="auth-toast-body">
+            <strong>{toast.title}</strong>
+            <span>{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            className="auth-toast-close"
+            onClick={() => setToast(null)}
+            aria-label="Close notification"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       <div className="auth-container-card">
         <header className="auth-top-bar">
           <div className="auth-brand" onClick={onBackToWelcome} title="Back to Welcome Page">
@@ -103,114 +390,296 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             </div>
           </div>
 
-          {onBackToWelcome && (
-            <button type="button" className="btn-back-home" onClick={onBackToWelcome}>
-              ← Back to Home
+          <div className="auth-nav-pills">
+            {onBackToWelcome && (
+              <button
+                type="button"
+                className="auth-nav-btn"
+                onClick={() => {
+                  persistDraftState();
+                  onBackToWelcome();
+                }}
+              >
+                <ArrowLeft size={14} />
+                <Home size={14} />
+                <span>Home</span>
+              </button>
+            )}
+
+            <span className="auth-nav-btn active">
+              <span>Account & Goal</span>
+            </span>
+
+            <button
+              type="button"
+              className="auth-nav-btn next-step"
+              onClick={handleNavigateToProfile}
+            >
+              <UserCircle size={14} />
+              <span>Profile</span>
+              <ArrowRight size={14} />
             </button>
-          )}
+          </div>
         </header>
 
         <div className="auth-grid">
-          <div className="auth-left-panel">
+          <div className={`auth-left-panel ${shakeForm ? 'auth-shake' : ''}`}>
             <h1 className="auth-heading">
               {isLogin ? 'Welcome Back' : 'Create an Account'}
             </h1>
 
             {!isLogin && (
               <div className="stepper-bar">
-                <div className="step-item active">
-                  <div className="step-circle">1</div>
+                <div className={`step-item ${accountStepCompleted ? 'completed' : 'active'}`}>
+                  <div className="step-circle">
+                    {accountStepCompleted ? <Check size={15} strokeWidth={3} /> : '1'}
+                  </div>
                   <span>Account</span>
                 </div>
-                <div className="step-line"></div>
-                <div className={`step-item ${selectedGoal ? 'completed' : ''}`}>
-                  <div className="step-circle">2</div>
+                <div className={`step-line ${accountStepCompleted ? 'filled' : ''}`}></div>
+                <div
+                  className={`step-item ${
+                    goalStepCompleted ? 'completed' : accountStepCompleted ? 'active' : ''
+                  }`}
+                >
+                  <div className="step-circle">
+                    {goalStepCompleted ? <Check size={15} strokeWidth={3} /> : '2'}
+                  </div>
                   <span>Goal</span>
                 </div>
-                <div className="step-line"></div>
-                <div className="step-item">
+                <div className={`step-line ${goalStepCompleted ? 'filled' : ''}`}></div>
+                <div
+                  className="step-item clickable-step"
+                  onClick={handleNavigateToProfile}
+                  title="Go to Profile"
+                >
                   <div className="step-circle">3</div>
                   <span>Profile</span>
                 </div>
               </div>
             )}
 
-            {error && (
-              <div className="auth-alert error">
-                <AlertCircle size={16} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {successMsg && (
-              <div className="auth-alert success">
-                <CheckCircle2 size={16} />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
             <form onSubmit={handleSubmit} className="auth-form" noValidate>
               {!isLogin && (
-                <div className="input-group">
-                  <User size={18} className="input-icon" />
-                  <input
-                    type="text"
-                    placeholder="Full Name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                  />
+                <div className="field-block">
+                  <div
+                    className={`input-group ${
+                      touched.fullName ? (nameValid ? 'valid' : 'invalid') : ''
+                    }`}
+                  >
+                    <User size={18} className="input-icon" />
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={fullName}
+                      onBlur={() => setTouched((prev) => ({ ...prev, fullName: true }))}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (!touched.fullName) setTouched((prev) => ({ ...prev, fullName: true }));
+                      }}
+                    />
+                    {nameValid && <CheckCircle2 size={16} className="field-valid-badge" />}
+                  </div>
+                  {touched.fullName && !nameValid && (
+                    <span className="field-error-text">
+                      <AlertCircle size={12} /> Please enter your full name (min 2 characters).
+                    </span>
+                  )}
                 </div>
               )}
 
-              <div className="input-group">
-                <Mail size={18} className="input-icon" />
-                <input
-                  type="email"
-                  placeholder="Email Address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+              <div className="field-block">
+                <div
+                  className={`input-group ${
+                    email.length > 0 || touched.email
+                      ? emailCheck.valid
+                        ? 'valid'
+                        : 'invalid'
+                      : ''
+                  }`}
+                >
+                  <Mail size={18} className="input-icon" />
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={email}
+                    onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (!touched.email) setTouched((prev) => ({ ...prev, email: true }));
+                    }}
+                  />
+                  {emailCheck.valid && <CheckCircle2 size={16} className="field-valid-badge" />}
+                </div>
+                {(email.length > 0 || touched.email) && !emailCheck.valid && (
+                  <span className="field-error-text">
+                    <AlertCircle size={12} /> {emailCheck.msg}
+                  </span>
+                )}
+                {isAcademicEmail && !isLogin && (
+                  <span className="field-smart-hint">
+                    <Sparkles size={12} /> Academic email detected — student internship tracks prioritized!
+                  </span>
+                )}
               </div>
 
-              <div className="input-group">
-                <Lock size={18} className="input-icon" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="toggle-password-btn"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label="Toggle password visibility"
+              <div className="field-block">
+                <div
+                  className={`input-group ${
+                    password.length > 0 || touched.password
+                      ? passwordCheck.valid
+                        ? 'valid'
+                        : 'invalid'
+                      : ''
+                  }`}
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                  <Lock size={18} className="input-icon" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password"
+                    value={password}
+                    onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (!touched.password) setTouched((prev) => ({ ...prev, password: true }));
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="toggle-password-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+
+                {password.length > 0 && (
+                  <div className="pwd-meter-row">
+                    <div className="pwd-bars">
+                      <span className={`pwd-seg level-${passwordCheck.level} active`}></span>
+                      <span
+                        className={`pwd-seg level-${passwordCheck.level} ${
+                          passwordCheck.level >= 2 ? 'active' : ''
+                        }`}
+                      ></span>
+                      <span
+                        className={`pwd-seg level-${passwordCheck.level} ${
+                          passwordCheck.level >= 3 ? 'active' : ''
+                        }`}
+                      ></span>
+                    </div>
+                    <span className={`pwd-strength-label level-${passwordCheck.level}`}>
+                      {passwordCheck.label}
+                    </span>
+                  </div>
+                )}
+
+                {(password.length > 0 || touched.password) && !passwordCheck.valid && (
+                  <span className="field-error-text">
+                    <AlertCircle size={12} /> {passwordCheck.msg}
+                  </span>
+                )}
               </div>
 
               {!isLogin && (
-                <div className="input-group">
-                  <GraduationCap size={18} className="input-icon" />
-                  <select
-                    value={currentStatus}
-                    onChange={(e) => setCurrentStatus(e.target.value)}
-                    className={!currentStatus ? 'placeholder-selected' : ''}
+                <div className="field-block" ref={statusDropdownRef}>
+                  <div
+                    className={`custom-status-trigger ${statusMenuOpen ? 'open' : ''} ${
+                      touched.currentStatus && !statusValid ? 'invalid' : statusValid ? 'valid' : ''
+                    }`}
+                    onClick={() => {
+                      setStatusMenuOpen(!statusMenuOpen);
+                      setTouched((prev) => ({ ...prev, currentStatus: true }));
+                    }}
+                    role="button"
+                    tabIndex={0}
                   >
-                    <option value="" disabled>
-                      Current Status
-                    </option>
-                    <option value="University Student">University Student</option>
-                    <option value="Fresh Graduate">Fresh Graduate</option>
-                    <option value="Employed / Professional">Employed / Professional</option>
-                    <option value="Job Seeker">Job Seeker</option>
-                  </select>
+                    <div className="status-trigger-left">
+                      {activeStatusObj ? (
+                        <activeStatusObj.icon size={18} className="status-active-icon" />
+                      ) : (
+                        <GraduationCap size={18} className="status-placeholder-icon" />
+                      )}
+                      <span className={activeStatusObj ? 'status-chosen-text' : 'status-placeholder-text'}>
+                        {activeStatusObj ? activeStatusObj.label : 'Current Status'}
+                      </span>
+                    </div>
+                    <ChevronDown
+                      size={17}
+                      className={`status-chevron ${statusMenuOpen ? 'rotated' : ''}`}
+                    />
+                  </div>
+
+                  {statusMenuOpen && (
+                    <div className="custom-status-menu">
+                      <button
+                        type="button"
+                        className="status-scroll-btn"
+                        onClick={() => scrollStatusList('up')}
+                        aria-label="Scroll up"
+                      >
+                        <ChevronUp size={15} />
+                      </button>
+
+                      <div className="custom-status-scroll-list" ref={statusListRef}>
+                        {STATUS_OPTIONS.map((opt) => {
+                          const OptIcon = opt.icon;
+                          const isChosen = currentStatus === opt.value;
+                          return (
+                            <div
+                              key={opt.value}
+                              className={`status-menu-item ${isChosen ? 'chosen' : ''}`}
+                              onClick={() => {
+                                setCurrentStatus(opt.value);
+                                setStatusMenuOpen(false);
+                                const nextGoal = selectedGoal || opt.suggestedGoal;
+                                if (!selectedGoal) {
+                                  setSelectedGoal(opt.suggestedGoal);
+                                }
+                                persistDraftState(nextGoal, opt.value);
+                              }}
+                            >
+                              <div className="status-item-icon">
+                                <OptIcon size={16} />
+                              </div>
+                              <div className="status-item-info">
+                                <strong>{opt.label}</strong>
+                                <span>{opt.desc}</span>
+                              </div>
+                              {isChosen && <Check size={15} className="status-check" />}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="status-scroll-btn"
+                        onClick={() => scrollStatusList('down')}
+                        aria-label="Scroll down"
+                      >
+                        <ChevronDown size={15} />
+                      </button>
+                    </div>
+                  )}
+
+                  {touched.currentStatus && !statusValid && !statusMenuOpen && (
+                    <span className="field-error-text">
+                      <AlertCircle size={12} /> Please select your current status.
+                    </span>
+                  )}
                 </div>
               )}
 
               <button type="submit" className="btn-auth-submit">
-                <span>{isLogin ? 'Log In' : 'Create Account & Next'}</span>
+                <span>
+                  {isLogin
+                    ? 'Log In to Workspace'
+                    : selectedGoal
+                    ? `Continue with "${selectedGoal}"`
+                    : 'Create Account & Next'}
+                </span>
                 <ArrowRight size={18} />
               </button>
             </form>
@@ -222,8 +691,13 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 className="auth-switch-link"
                 onClick={() => {
                   setIsLogin(!isLogin);
-                  setError('');
-                  setSuccessMsg('');
+                  setToast(null);
+                  setTouched({
+                    fullName: false,
+                    email: false,
+                    password: false,
+                    currentStatus: false
+                  });
                 }}
               >
                 {isLogin ? 'Sign Up' : 'Log In'}
@@ -232,36 +706,82 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
           </div>
 
           <div className="auth-right-panel">
-            <h2 className="goals-heading">What is your main goal?</h2>
-            <p className="goals-subtext">
-              Select the path that best matches your current ambition.
-            </p>
+            <div className="goals-header-row">
+              <div>
+                <h2 className="goals-heading">What is your main goal?</h2>
+                <p className="goals-subtext">
+                  Select the path that best matches your current ambition.
+                </p>
+              </div>
+              {selectedGoal && (
+                <span className="goal-selected-pill">
+                  <Check size={12} /> Selected
+                </span>
+              )}
+            </div>
 
             <div className="goals-list">
-              {goalsList.map((goal) => {
+              {GOALS_LIST.map((goal) => {
                 const IconComponent = goal.icon;
                 const isSelected = selectedGoal === goal.id;
+                const isRecommended =
+                  !selectedGoal && activeStatusObj && activeStatusObj.suggestedGoal === goal.id;
                 return (
                   <label
                     key={goal.id}
-                    className={`goal-option-card ${isSelected ? 'selected' : ''}`}
-                    onClick={() => setSelectedGoal(goal.id)}
+                    className={`goal-option-card ${isSelected ? 'selected' : ''} ${
+                      isRecommended ? 'recommended' : ''
+                    }`}
+                    onClick={() => handleGoalPick(goal.id)}
                   >
                     <input
                       type="radio"
                       name="careerGoal"
                       value={goal.id}
                       checked={isSelected}
-                      onChange={() => setSelectedGoal(goal.id)}
+                      onChange={() => handleGoalPick(goal.id)}
                       className="hidden-radio"
                     />
                     <div className="goal-icon-box">
                       <IconComponent size={18} />
                     </div>
-                    <span className="goal-label-text">{goal.label}</span>
+                    <div className="goal-text-wrap">
+                      <span className="goal-label-text">{goal.label}</span>
+                      <span className="goal-mini-tag">{goal.tag}</span>
+                    </div>
+                    <div className={`goal-radio-indicator ${isSelected ? 'checked' : ''}`}>
+                      {isSelected && <Check size={13} strokeWidth={3} />}
+                    </div>
                   </label>
                 );
               })}
+            </div>
+
+            <div className={`ai-calibration-card ${activeGoalObj ? 'active' : ''}`}>
+              <div className="ai-cal-top">
+                <span className="ai-cal-badge">
+                  <Cpu size={13} /> AI WORKSPACE CALIBRATION
+                </span>
+                {activeGoalObj && <span className="ai-cal-time">{activeGoalObj.timeline}</span>}
+              </div>
+
+              {activeGoalObj ? (
+                <div className="ai-cal-body" key={activeGoalObj.id}>
+                  <p className="ai-cal-module">
+                    <strong>Unlocked Track:</strong> {activeGoalObj.aiModule}
+                  </p>
+                  <div className="ai-cal-tags">
+                    {activeGoalObj.focusTags.map((tag) => (
+                      <span key={tag}>{tag}</span>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="ai-cal-placeholder">
+                  Pick a goal above to preview the AI assessments, interview tracks, and roadmap
+                  we will prepare for you.
+                </p>
+              )}
             </div>
           </div>
         </div>

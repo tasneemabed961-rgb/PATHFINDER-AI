@@ -14,7 +14,18 @@ import {
   Camera,
   Save,
   ArrowRight,
-  LayoutDashboard
+  ArrowLeft,
+  Home,
+  Sparkles,
+  LayoutDashboard,
+  Wand2,
+  Target,
+  Cpu,
+  FileCheck2,
+  Upload,
+  Award,
+  BookOpen,
+  FolderGit2
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
 import './Profile.css';
@@ -40,15 +51,145 @@ const GOAL_OPTIONS = [
 
 const SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
-function Profile({ onNavigate, onSaveProfile }) {
-  // 1. قراءة البيانات المحفوظة من AuthPage (بما فيها fullName و goal)
+const CREDENTIAL_TYPES = [
+  { id: 'Experience', label: 'Experience / Internship', icon: Briefcase },
+  { id: 'Course', label: 'Course / Workshop', icon: BookOpen },
+  { id: 'Certificate', label: 'Certificate / License', icon: Award },
+  { id: 'Project', label: 'Domain Project', icon: FolderGit2 }
+];
+
+const GRADUATION_YEARS = [
+  '2022',
+  '2023',
+  '2024',
+  '2025',
+  '2026',
+  '2027',
+  '2028',
+  '2029',
+  '2030'
+];
+
+const FIELD_RECOMMENDATIONS = {
+  'Information Technology': {
+    skills: ['Linux', 'Cloud Computing', 'Docker', 'Technical Support', 'Bash'],
+    interests: ['Cloud Infrastructure', 'DevOps', 'IT Security'],
+    roles: [
+      { title: 'Junior Cloud & Systems Engineer', base: 62, keywords: ['linux', 'cloud', 'networking', 'docker'] },
+      { title: 'IT Operations & Infrastructure Intern', base: 65, keywords: ['networking', 'linux', 'python', 'sql'] }
+    ]
+  },
+  'Computer Science': {
+    skills: ['Data Structures', 'Algorithms', 'Java', 'C++', 'Git'],
+    interests: ['Distributed Systems', 'AI Research', 'Backend Architecture'],
+    roles: [
+      { title: 'Software Engineer Intern', base: 64, keywords: ['python', 'java', 'algorithms', 'data structures', 'git'] },
+      { title: 'Backend Systems Developer', base: 60, keywords: ['python', 'sql', 'java', 'c++'] }
+    ]
+  },
+  'Software Engineering': {
+    skills: ['React', 'Node.js', 'TypeScript', 'REST APIs', 'Git'],
+    interests: ['Full-Stack Web', 'UI/UX Engineering', 'System Design'],
+    roles: [
+      { title: 'Full-Stack Web Developer', base: 64, keywords: ['react', 'node.js', 'typescript', 'sql', 'python'] },
+      { title: 'Frontend Software Engineer', base: 62, keywords: ['react', 'typescript', 'ui/ux', 'git'] }
+    ]
+  },
+  Cybersecurity: {
+    skills: ['Network Security', 'Linux', 'Wireshark', 'Penetration Testing', 'Cryptography'],
+    interests: ['Ethical Hacking', 'SOC Analysis', 'Zero-Trust Security'],
+    roles: [
+      { title: 'Junior SOC / Security Analyst', base: 65, keywords: ['networking', 'network security', 'linux', 'wireshark', 'python'] },
+      { title: 'Penetration Testing Intern', base: 61, keywords: ['penetration testing', 'linux', 'cryptography', 'networking'] }
+    ]
+  },
+  'Data Science & AI': {
+    skills: ['Machine Learning', 'Pandas', 'TensorFlow', 'Data Visualization', 'Statistics'],
+    interests: ['Generative AI', 'Deep Learning', 'Predictive Analytics'],
+    roles: [
+      { title: 'Junior AI / ML Engineer', base: 64, keywords: ['python', 'machine learning', 'pandas', 'tensorflow', 'sql'] },
+      { title: 'Data Analyst Intern', base: 66, keywords: ['python', 'sql', 'pandas', 'data visualization'] }
+    ]
+  },
+  'Computer Engineering': {
+    skills: ['Embedded C', 'Microcontrollers', 'Verilog', 'Linux', 'IoT'],
+    interests: ['Embedded Systems', 'Robotics', 'Hardware Acceleration'],
+    roles: [
+      { title: 'Embedded Systems Engineer', base: 63, keywords: ['embedded c', 'microcontrollers', 'linux', 'iot', 'python'] },
+      { title: 'IoT Solutions Developer', base: 61, keywords: ['iot', 'networking', 'python', 'linux'] }
+    ]
+  },
+  'Management Information Systems': {
+    skills: ['Power BI', 'Business Analysis', 'Excel', 'Agile', 'Database Design'],
+    interests: ['Product Management', 'Business Intelligence', 'Digital Transformation'],
+    roles: [
+      { title: 'Junior Business & Data Analyst', base: 65, keywords: ['sql', 'power bi', 'business analysis', 'excel'] },
+      { title: 'Associate Product Manager', base: 60, keywords: ['agile', 'business analysis', 'sql'] }
+    ]
+  },
+  Other: {
+    skills: ['Communication', 'Project Management', 'Data Analysis', 'Problem Solving', 'Git'],
+    interests: ['Tech Innovation', 'Product Strategy', 'Automation'],
+    roles: [
+      { title: 'Junior Technical Associate', base: 60, keywords: ['python', 'sql', 'problem solving'] },
+      { title: 'Digital Solutions Intern', base: 62, keywords: ['data analysis', 'communication', 'project management'] }
+    ]
+  }
+};
+
+function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const savedUser = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
+
+  const initialSkills =
+    Array.isArray(savedUser.skills) && savedUser.skills.length > 0
+      ? savedUser.skills.map((s, idx) =>
+          typeof s === 'string'
+            ? { id: idx + 1, name: s, level: 'Intermediate' }
+            : s
+        )
+      : [
+          { id: 1, name: 'Python', level: 'Intermediate' },
+          { id: 2, name: 'SQL', level: 'Beginner' },
+          { id: 3, name: 'Networking', level: 'Advanced' }
+        ];
+
+  const initialEducations =
+    Array.isArray(savedUser.educations)
+      ? savedUser.educations
+      : savedUser.education && savedUser.education.university
+      ? [
+          {
+            id: 1,
+            institution: savedUser.education.university,
+            degree: savedUser.fieldOfStudy || 'Information Technology',
+            year: savedUser.education.graduationYear || '2026',
+            proofName: ''
+          }
+        ]
+      : [];
+
+  const initialCredentials =
+    Array.isArray(savedUser.credentials)
+      ? savedUser.credentials
+      : savedUser.experience && savedUser.experience.role
+      ? [
+          {
+            id: 1,
+            type: 'Experience',
+            title: savedUser.experience.role,
+            issuer: savedUser.experience.organization || '',
+            year: '2026',
+            proofName: ''
+          }
+        ]
+      : [];
 
   const [activeSection, setActiveSection] = useState('profile');
   const [fullName, setFullName] = useState(savedUser.fullName || '');
   const [bio, setBio] = useState(
     savedUser.bio || 'Passionate learner building real-world career skills.'
   );
+  const [bioVariant, setBioVariant] = useState(0);
   const [profilePicture, setProfilePicture] = useState(
     savedUser.profilePicture || ''
   );
@@ -57,92 +198,200 @@ function Profile({ onNavigate, onSaveProfile }) {
   );
   const [customField, setCustomField] = useState('');
 
-  // ربط مباشر مع مفتاح goal القادم من AuthPage
   const [careerGoal, setCareerGoal] = useState(
     savedUser.goal || savedUser.careerGoal || 'Improve My Skills'
   );
 
-  // 2. وسوم الاهتمامات (Interests Tags)
   const [interests, setInterests] = useState(
     savedUser.interests || ['Networking', 'Cybersecurity']
   );
   const [newInterest, setNewInterest] = useState('');
 
-  // 3. قائمة تقييم المهارات (My Skills)
-  const [skills, setSkills] = useState(
-    savedUser.skills || [
-      { id: 1, name: 'Python', level: 'Intermediate' },
-      { id: 2, name: 'SQL', level: 'Beginner' },
-      { id: 3, name: 'Networking', level: 'Advanced' }
-    ]
-  );
+  const [skills, setSkills] = useState(initialSkills);
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState('Beginner');
 
-  // 4. التعليم والخبرة
-  const [education, setEducation] = useState(
-    savedUser.education || {
-      university: '',
-      graduationYear: '2026'
-    }
-  );
-  const [experience, setExperience] = useState(
-    savedUser.experience || {
-      role: '',
-      organization: ''
-    }
-  );
+  const [educations, setEducations] = useState(initialEducations);
+  const [eduInstitution, setEduInstitution] = useState('');
+  const [eduDegree, setEduDegree] = useState('');
+  const [eduYear, setEduYear] = useState('2026');
+  const [eduProofName, setEduProofName] = useState('');
+
+  const [credentials, setCredentials] = useState(initialCredentials);
+  const [credType, setCredType] = useState('Course');
+  const [credTitle, setCredTitle] = useState('');
+  const [credIssuer, setCredIssuer] = useState('');
+  const [credYear, setCredYear] = useState('2026');
+  const [credProofName, setCredProofName] = useState('');
 
   const [saveMessage, setSaveMessage] = useState('');
 
-  // 5. حساب نسبة اكتمال الملف الشخصي تلقائياً
   const effectiveField =
     fieldOfStudy === 'Other' ? customField.trim() : fieldOfStudy.trim();
+
+  const currentRecs =
+    FIELD_RECOMMENDATIONS[fieldOfStudy] || FIELD_RECOMMENDATIONS.Other;
+
+  const suggestedSkills = currentRecs.skills.filter(
+    (rec) => !skills.some((s) => s.name.toLowerCase() === rec.toLowerCase())
+  );
+
+  const suggestedInterests = currentRecs.interests.filter(
+    (rec) => !interests.some((i) => i.toLowerCase() === rec.toLowerCase())
+  );
+
+  const verifiedProofsCount =
+    educations.filter((e) => Boolean(e.proofName)).length +
+    credentials.filter((c) => Boolean(c.proofName)).length;
+
+  const advancedSkillsCount = skills.filter((s) => s.level === 'Advanced').length;
+
+  const basicScore =
+    (fullName.trim().length > 0 ? 6 : 0) + (bio.trim().length > 10 ? 6 : 0);
+  const pictureScore = profilePicture.trim().length > 0 ? 10 : 0;
+  const fieldGoalScore =
+    (effectiveField.length > 0 ? 6 : 0) + (careerGoal.trim().length > 0 ? 6 : 0);
+  const interestsScore = Math.min(10, interests.length * 3.5);
+  const rawSkillPoints = skills.reduce(
+    (acc, sk) =>
+      acc + (sk.level === 'Advanced' ? 7 : sk.level === 'Intermediate' ? 5 : 3),
+    0
+  );
+  const skillsScore = Math.min(24, rawSkillPoints);
+  const educationScore = Math.min(
+    16,
+    educations.reduce((acc, ed) => acc + (ed.proofName ? 10 : 7), 0)
+  );
+  const credentialsScore = Math.min(
+    16,
+    credentials.reduce((acc, cr) => acc + (cr.proofName ? 7 : 4), 0)
+  );
+
+  const completionPercentage = Math.min(
+    100,
+    Math.round(
+      basicScore +
+        pictureScore +
+        fieldGoalScore +
+        interestsScore +
+        skillsScore +
+        educationScore +
+        credentialsScore
+    )
+  );
 
   const checklistItems = [
     {
       id: 'basic',
-      label: 'Basic Information',
-      completed: fullName.trim().length > 0 && bio.trim().length > 0
-    },
-    {
-      id: 'field',
-      label: 'Field of Study',
-      completed: effectiveField.length > 0
-    },
-    {
-      id: 'interests',
-      label: 'Interests',
-      completed: interests.length > 0
+      label: 'Basic Info & Goal',
+      detail: `${Math.round(basicScore + fieldGoalScore)}/24 pts`,
+      completed: basicScore + fieldGoalScore >= 24
     },
     {
       id: 'skills',
-      label: 'Skills',
-      completed: skills.length > 0
+      label: `Skills (${skills.length}${advancedSkillsCount ? ` • ${advancedSkillsCount} Adv` : ''})`,
+      detail: `${Math.round(skillsScore)}/24 pts`,
+      completed: skillsScore >= 20
     },
     {
-      id: 'goal',
-      label: 'Career Goal',
-      completed: careerGoal.trim().length > 0
+      id: 'education',
+      label: `Education (${educations.length} ${educations.length === 1 ? 'Degree' : 'Degrees'})`,
+      detail: `${Math.round(educationScore)}/16 pts`,
+      completed: educations.length > 0
+    },
+    {
+      id: 'credentials',
+      label: `Credentials (${credentials.length} • ${verifiedProofsCount} Proof)`,
+      detail: `${Math.round(credentialsScore)}/16 pts`,
+      completed: credentials.length > 0
+    },
+    {
+      id: 'interests',
+      label: `Interests (${interests.length})`,
+      detail: `${Math.round(interestsScore)}/10 pts`,
+      completed: interests.length >= 2
     },
     {
       id: 'picture',
       label: 'Profile Picture',
-      completed: profilePicture.trim().length > 0
+      detail: `${pictureScore}/10 pts`,
+      completed: pictureScore > 0
     }
   ];
-
-  const completedCount = checklistItems.filter((item) => item.completed).length;
-  const completionPercentage = Math.round(
-    (completedCount / checklistItems.length) * 100
-  );
 
   const circleRadius = 52;
   const circleCircumference = 2 * Math.PI * circleRadius;
   const strokeDashoffset =
     circleCircumference - (completionPercentage / 100) * circleCircumference;
 
-  // --- التفاعلات ---
+  const computedRoleMatches = currentRecs.roles.map((role) => {
+    let bonus = 0;
+    skills.forEach((sk) => {
+      const lower = sk.name.toLowerCase();
+      if (role.keywords.includes(lower)) {
+        bonus += sk.level === 'Advanced' ? 7 : sk.level === 'Intermediate' ? 5 : 3;
+      } else {
+        bonus += 1;
+      }
+    });
+    bonus += Math.min(8, educations.length * 3);
+    bonus += Math.min(10, credentials.length * 2 + verifiedProofsCount * 3);
+    const score = Math.min(99, Math.max(45, role.base + bonus));
+    return { title: role.title, score };
+  });
+
+  const handleGenerateSmartBio = () => {
+    const latestEdu = educations[0];
+    const majorText =
+      (latestEdu && latestEdu.degree) || effectiveField || 'Technology';
+    const uniText =
+      latestEdu && latestEdu.institution
+        ? ` at ${latestEdu.institution} (Class of ${latestEdu.year})`
+        : '';
+    const topSkills = skills.slice(0, 3).map((s) => s.name);
+    const skillsPhrase =
+      topSkills.length > 0
+        ? topSkills.join(', ')
+        : 'modern technical problem-solving';
+    const proofPhrase =
+      verifiedProofsCount > 0
+        ? ` backed by ${verifiedProofsCount} verified credential${verifiedProofsCount > 1 ? 's' : ''}`
+        : '';
+    const goalAction =
+      careerGoal === 'Find an Internship'
+        ? 'seeking an impactful internship opportunity'
+        : careerGoal === 'Find a Job'
+        ? 'ready to contribute to high-impact engineering teams'
+        : careerGoal === 'Change My Career'
+        ? 'transitioning into a high-growth technical role'
+        : 'focused on mastering production-grade skills';
+
+    const templates = [
+      `${majorText} specialist${uniText} skilled in ${skillsPhrase}${proofPhrase}, ${goalAction}.`,
+      `Results-driven ${majorText} learner${uniText} building practical solutions with ${skillsPhrase}${proofPhrase} and ${goalAction}.`,
+      `Analytical ${majorText} candidate${uniText} combining ${skillsPhrase}${proofPhrase} to solve real-world challenges while ${goalAction}.`
+    ];
+
+    const nextIdx = bioVariant % templates.length;
+    setBio(templates[nextIdx]);
+    setBioVariant(bioVariant + 1);
+    setSaveMessage('AI Bio updated!');
+    setTimeout(() => setSaveMessage(''), 2000);
+  };
+
+  const handleQuickAddSkill = (skillName) => {
+    if (skills.some((s) => s.name.toLowerCase() === skillName.toLowerCase())) return;
+    setSkills([
+      ...skills,
+      { id: Date.now() + Math.random(), name: skillName, level: 'Intermediate' }
+    ]);
+  };
+
+  const handleQuickAddInterest = (interestName) => {
+    if (interests.some((i) => i.toLowerCase() === interestName.toLowerCase())) return;
+    setInterests([...interests, interestName]);
+  };
+
   const handleAddSkill = (e) => {
     e.preventDefault();
     const trimmed = newSkillName.trim();
@@ -191,6 +440,67 @@ function Profile({ onNavigate, onSaveProfile }) {
     setInterests(interests.filter((item) => item !== interestToRemove));
   };
 
+  const handleAddEducation = (e) => {
+    e.preventDefault();
+    if (!eduInstitution.trim()) return;
+    const newEdu = {
+      id: Date.now(),
+      institution: eduInstitution.trim(),
+      degree: eduDegree.trim() || effectiveField || 'Bachelor Degree',
+      year: eduYear,
+      proofName: eduProofName
+    };
+    setEducations([...educations, newEdu]);
+    setEduInstitution('');
+    setEduDegree('');
+    setEduYear('2026');
+    setEduProofName('');
+  };
+
+  const handleDeleteEducation = (id) => {
+    setEducations(educations.filter((item) => item.id !== id));
+  };
+
+  const handleAttachEducationProof = (id, file) => {
+    if (!file) return;
+    setEducations(
+      educations.map((item) =>
+        item.id === id ? { ...item, proofName: file.name } : item
+      )
+    );
+  };
+
+  const handleAddCredential = (e) => {
+    e.preventDefault();
+    if (!credTitle.trim()) return;
+    const newItem = {
+      id: Date.now(),
+      type: credType,
+      title: credTitle.trim(),
+      issuer: credIssuer.trim() || 'Self / Verified Platform',
+      year: credYear,
+      proofName: credProofName
+    };
+    setCredentials([...credentials, newItem]);
+    setCredTitle('');
+    setCredIssuer('');
+    setCredYear('2026');
+    setCredProofName('');
+  };
+
+  const handleDeleteCredential = (id) => {
+    setCredentials(credentials.filter((item) => item.id !== id));
+  };
+
+  const handleAttachCredentialProof = (id, file) => {
+    if (!file) return;
+    setCredentials(
+      credentials.map((item) =>
+        item.id === id ? { ...item, proofName: file.name } : item
+      )
+    );
+  };
+
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -210,7 +520,6 @@ function Profile({ onNavigate, onSaveProfile }) {
     }
   };
 
-  // حفظ البيانات وتحديث localStorage بنفس بنية AuthPage
   const buildUpdatedUser = () => ({
     ...savedUser,
     fullName,
@@ -221,8 +530,20 @@ function Profile({ onNavigate, onSaveProfile }) {
     careerGoal,
     interests,
     skills,
-    education,
-    experience,
+    educations,
+    credentials,
+    education: educations[0]
+      ? {
+          university: educations[0].institution,
+          graduationYear: educations[0].year
+        }
+      : { university: '', graduationYear: '2026' },
+    experience: credentials[0]
+      ? {
+          role: credentials[0].title,
+          organization: credentials[0].issuer
+        }
+      : { role: '', organization: '' },
     completionPercentage
   });
 
@@ -236,10 +557,30 @@ function Profile({ onNavigate, onSaveProfile }) {
     careerGoal,
     interests,
     skills,
-    education,
-    experience,
+    educations,
+    credentials,
     completionPercentage
   ]);
+
+  const goToWelcome = () => {
+    const updated = buildUpdatedUser();
+    localStorage.setItem('pathfinder_user', JSON.stringify(updated));
+    if (onBackToWelcome) {
+      onBackToWelcome();
+    } else if (onNavigate) {
+      onNavigate('welcome');
+    }
+  };
+
+  const goToAuth = () => {
+    const updated = buildUpdatedUser();
+    localStorage.setItem('pathfinder_user', JSON.stringify(updated));
+    if (onBackToAuth) {
+      onBackToAuth();
+    } else if (onNavigate) {
+      onNavigate('auth');
+    }
+  };
 
   const handleSaveChanges = (goToDashboard = false) => {
     const updated = buildUpdatedUser();
@@ -256,20 +597,19 @@ function Profile({ onNavigate, onSaveProfile }) {
     { id: 'skills', label: 'Skills', icon: Code2 },
     { id: 'interests', label: 'Interests', icon: Heart },
     { id: 'education', label: 'Education', icon: GraduationCap },
-    { id: 'experience', label: 'Experience', icon: Briefcase },
+    { id: 'experience', label: 'Credentials & Proof', icon: Award },
     { id: 'settings', label: 'Settings', icon: Settings }
   ];
 
   return (
     <div className="profile-page-wrapper">
       <div className="profile-main-container">
-        {/* العمود الأيسر: Sidebar ثابت بنفس شعار المشروع */}
         <aside className="profile-sidebar">
-          <div className="sidebar-brand">
+          <div className="sidebar-brand" onClick={goToWelcome}>
             <img src={logoImg} alt="PATHFINDER AI" className="sidebar-logo-img" />
             <div>
               <span className="sidebar-brand-text">PATHFINDER AI</span>
-              <span className="sidebar-brand-sub">Step 3 of 3 • Profile</span>
+              <span className="sidebar-brand-sub">Step 3 of 3 • Smart Profile</span>
             </div>
           </div>
 
@@ -295,6 +635,24 @@ function Profile({ onNavigate, onSaveProfile }) {
           <div className="sidebar-footer">
             <button
               type="button"
+              className="sidebar-back-link"
+              onClick={goToAuth}
+            >
+              <ArrowLeft size={15} />
+              <span>Account & Goal</span>
+            </button>
+
+            <button
+              type="button"
+              className="sidebar-back-link"
+              onClick={goToWelcome}
+            >
+              <Home size={15} />
+              <span>Back to Home</span>
+            </button>
+
+            <button
+              type="button"
               className="sidebar-dashboard-btn"
               onClick={() => handleSaveChanges(true)}
             >
@@ -304,13 +662,38 @@ function Profile({ onNavigate, onSaveProfile }) {
           </div>
         </aside>
 
-        {/* العمود الأوسط: بطاقة معلومات الملف الشخصي */}
         <main className="profile-content-card">
+          <div className="profile-step-nav-bar">
+            <button
+              type="button"
+              className="profile-step-pill"
+              onClick={goToWelcome}
+            >
+              <Home size={14} />
+              <span>Home</span>
+            </button>
+
+            <button
+              type="button"
+              className="profile-step-pill"
+              onClick={goToAuth}
+            >
+              <ArrowLeft size={14} />
+              <Sparkles size={14} />
+              <span>Account & Goal</span>
+            </button>
+
+            <span className="profile-step-pill active">
+              <User size={14} />
+              <span>3. Profile</span>
+            </span>
+          </div>
+
           <div className="profile-card-header">
             <div>
               <h1 className="profile-title">Personal Profile</h1>
               <p className="profile-subtitle">
-                Build your profile so PATHFINDER AI can personalize your assessments and roadmap.
+                Add your skills, degrees, courses, and proofs so PATHFINDER AI calibrates your score live.
               </p>
             </div>
             {saveMessage && (
@@ -344,7 +727,7 @@ function Profile({ onNavigate, onSaveProfile }) {
               </div>
 
               <div className="field-study-wrapper">
-                <label className="input-label">Field of Study</label>
+                <label className="input-label">Primary Field of Study</label>
                 <select
                   className="profile-select"
                   value={fieldOfStudy}
@@ -399,7 +782,19 @@ function Profile({ onNavigate, onSaveProfile }) {
             </div>
 
             <div className="mt-12">
-              <label className="input-label">Short Bio</label>
+              <div className="bio-label-row">
+                <label className="input-label" style={{ marginBottom: 0 }}>
+                  Short Bio
+                </label>
+                <button
+                  type="button"
+                  className="ai-bio-btn"
+                  onClick={handleGenerateSmartBio}
+                >
+                  <Wand2 size={13} />
+                  <span>AI Smart Bio</span>
+                </button>
+              </div>
               <input
                 type="text"
                 className="profile-input"
@@ -428,6 +823,24 @@ function Profile({ onNavigate, onSaveProfile }) {
               ))}
             </div>
 
+            {suggestedInterests.length > 0 && (
+              <div className="ai-suggest-row">
+                <span className="ai-suggest-label">
+                  <Sparkles size={12} /> AI Suggested:
+                </span>
+                {suggestedInterests.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className="ai-suggest-chip"
+                    onClick={() => handleQuickAddInterest(item)}
+                  >
+                    + {item}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <form onSubmit={handleAddInterest} className="inline-add-form">
               <input
                 type="text"
@@ -444,38 +857,73 @@ function Profile({ onNavigate, onSaveProfile }) {
           </section>
 
           <section id="section-skills" className="profile-section-block">
-            <label className="input-label">My Skills (self-assessment)</label>
+            <div className="skills-header-row">
+              <label className="input-label" style={{ marginBottom: 0 }}>
+                My Skills (affects live score & role match)
+              </label>
+              <span className="skills-count-pill">
+                {skills.length} Skills • +{Math.round(skillsScore)} pts
+              </span>
+            </div>
 
             <div className="skills-list">
-              {skills.map((skill) => (
-                <div key={skill.id} className="skill-row-item">
-                  <span className="skill-name-cell">{skill.name}</span>
-                  <div className="skill-controls-cell">
-                    <select
-                      className={`skill-level-select level-${skill.level.toLowerCase()}`}
-                      value={skill.level}
-                      onChange={(e) =>
-                        handleSkillLevelChange(skill.id, e.target.value)
-                      }
-                    >
-                      {SKILL_LEVELS.map((lvl) => (
-                        <option key={lvl} value={lvl}>
-                          {lvl}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="delete-skill-btn"
-                      onClick={() => handleDeleteSkill(skill.id)}
-                      title="Delete Skill"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+              {skills.map((skill) => {
+                const levelKey = skill.level.toLowerCase();
+                return (
+                  <div key={skill.id} className="skill-row-item">
+                    <div className="skill-info-col">
+                      <span className="skill-name-cell">{skill.name}</span>
+                      <div className="skill-mini-track">
+                        <div className={`skill-mini-fill level-${levelKey}`}></div>
+                      </div>
+                    </div>
+
+                    <div className="skill-controls-cell">
+                      <div className="skill-level-pills">
+                        {SKILL_LEVELS.map((lvl) => (
+                          <button
+                            key={lvl}
+                            type="button"
+                            className={`skill-pill-btn ${
+                              skill.level === lvl ? `active level-${lvl.toLowerCase()}` : ''
+                            }`}
+                            onClick={() => handleSkillLevelChange(skill.id, lvl)}
+                          >
+                            {lvl}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="delete-skill-btn"
+                        onClick={() => handleDeleteSkill(skill.id)}
+                        title="Delete Skill"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
+
+            {suggestedSkills.length > 0 && (
+              <div className="ai-suggest-row mt-10">
+                <span className="ai-suggest-label">
+                  <Sparkles size={12} /> Recommended for {fieldOfStudy}:
+                </span>
+                {suggestedSkills.map((recSkill) => (
+                  <button
+                    key={recSkill}
+                    type="button"
+                    className="ai-suggest-chip"
+                    onClick={() => handleQuickAddSkill(recSkill)}
+                  >
+                    + {recSkill}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <form onSubmit={handleAddSkill} className="inline-add-form mt-12">
               <input
@@ -504,60 +952,256 @@ function Profile({ onNavigate, onSaveProfile }) {
           </section>
 
           <section id="section-education" className="profile-section-block">
-            <label className="input-label">Education Details</label>
-            <div className="two-col-inputs">
-              <input
-                type="text"
-                className="profile-input"
-                placeholder="University / Institution Name"
-                value={education.university}
-                onChange={(e) =>
-                  setEducation({ ...education, university: e.target.value })
-                }
-              />
-              <input
-                type="text"
-                className="profile-input"
-                placeholder="Expected Graduation Year (e.g., 2026)"
-                value={education.graduationYear}
-                onChange={(e) =>
-                  setEducation({
-                    ...education,
-                    graduationYear: e.target.value
-                  })
-                }
-              />
+            <div className="skills-header-row">
+              <label className="input-label" style={{ marginBottom: 0 }}>
+                Academic Degrees & Specializations
+              </label>
+              <span className="skills-count-pill">
+                {educations.length} {educations.length === 1 ? 'Degree' : 'Degrees'}
+              </span>
             </div>
+
+            {educations.length > 0 && (
+              <div className="smart-records-list">
+                {educations.map((edu) => (
+                  <div key={edu.id} className="smart-record-card">
+                    <div className="record-icon-badge edu">
+                      <GraduationCap size={17} />
+                    </div>
+                    <div className="record-body">
+                      <div className="record-top-line">
+                        <strong>{edu.degree}</strong>
+                        <span className="record-year-pill">Class of {edu.year}</span>
+                      </div>
+                      <span className="record-sub-line">{edu.institution}</span>
+                      <div className="record-proof-row">
+                        {edu.proofName ? (
+                          <span className="verified-proof-pill">
+                            <FileCheck2 size={13} />
+                            <span>Verified: {edu.proofName}</span>
+                          </span>
+                        ) : (
+                          <label className="attach-proof-btn">
+                            <Upload size={12} />
+                            <span>Attach Transcript / Proof</span>
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              onChange={(e) =>
+                                handleAttachEducationProof(edu.id, e.target.files?.[0])
+                              }
+                              hidden
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="delete-skill-btn"
+                      onClick={() => handleDeleteEducation(edu.id)}
+                      title="Remove Degree"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={handleAddEducation} className="smart-builder-box">
+              <div className="builder-grid-3">
+                <input
+                  type="text"
+                  className="profile-input"
+                  placeholder="University / Institution Name"
+                  value={eduInstitution}
+                  onChange={(e) => setEduInstitution(e.target.value)}
+                />
+                <input
+                  type="text"
+                  className="profile-input"
+                  placeholder="Major / Degree (e.g., B.Sc. Computer Science)"
+                  value={eduDegree}
+                  onChange={(e) => setEduDegree(e.target.value)}
+                />
+                <select
+                  className="profile-select"
+                  value={eduYear}
+                  onChange={(e) => setEduYear(e.target.value)}
+                >
+                  {GRADUATION_YEARS.map((yr) => (
+                    <option key={yr} value={yr}>
+                      Grad Year: {yr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="builder-bottom-bar">
+                <label className="file-upload-pill">
+                  <Upload size={14} />
+                  <span>
+                    {eduProofName ? `Attached: ${eduProofName}` : 'Upload Degree / Proof (PDF or Image)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) => setEduProofName(e.target.files?.[0]?.name || '')}
+                    hidden
+                  />
+                </label>
+
+                <button type="submit" className="secondary-add-btn builder-submit">
+                  <Plus size={16} />
+                  <span>Add Degree</span>
+                </button>
+              </div>
+            </form>
           </section>
 
           <section id="section-experience" className="profile-section-block">
-            <label className="input-label">Experience / Training</label>
-            <div className="two-col-inputs">
-              <input
-                type="text"
-                className="profile-input"
-                placeholder="Role / Internship Title (Optional)"
-                value={experience.role}
-                onChange={(e) =>
-                  setExperience({ ...experience, role: e.target.value })
-                }
-              />
-              <input
-                type="text"
-                className="profile-input"
-                placeholder="Company / Organization"
-                value={experience.organization}
-                onChange={(e) =>
-                  setExperience({
-                    ...experience,
-                    organization: e.target.value
-                  })
-                }
-              />
+            <div className="skills-header-row">
+              <label className="input-label" style={{ marginBottom: 0 }}>
+                Experience, Courses, Certificates & Projects
+              </label>
+              <span className="skills-count-pill">
+                {verifiedProofsCount} Verified Proof{verifiedProofsCount === 1 ? '' : 's'}
+              </span>
             </div>
+
+            {credentials.length > 0 && (
+              <div className="smart-records-list">
+                {credentials.map((cred) => {
+                  const TypeMeta =
+                    CREDENTIAL_TYPES.find((t) => t.id === cred.type) ||
+                    CREDENTIAL_TYPES[0];
+                  const TypeIcon = TypeMeta.icon;
+                  return (
+                    <div key={cred.id} className="smart-record-card">
+                      <div className={`record-icon-badge type-${cred.type.toLowerCase()}`}>
+                        <TypeIcon size={17} />
+                      </div>
+                      <div className="record-body">
+                        <div className="record-top-line">
+                          <strong>{cred.title}</strong>
+                          <span className="record-type-tag">{cred.type}</span>
+                          <span className="record-year-pill">{cred.year}</span>
+                        </div>
+                        <span className="record-sub-line">{cred.issuer}</span>
+                        <div className="record-proof-row">
+                          {cred.proofName ? (
+                            <span className="verified-proof-pill">
+                              <FileCheck2 size={13} />
+                              <span>Verified Proof: {cred.proofName}</span>
+                            </span>
+                          ) : (
+                            <label className="attach-proof-btn">
+                              <Upload size={12} />
+                              <span>Upload Certificate / Proof</span>
+                              <input
+                                type="file"
+                                accept="image/*,.pdf"
+                                onChange={(e) =>
+                                  handleAttachCredentialProof(cred.id, e.target.files?.[0])
+                                }
+                                hidden
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="delete-skill-btn"
+                        onClick={() => handleDeleteCredential(cred.id)}
+                        title="Remove Item"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <form onSubmit={handleAddCredential} className="smart-builder-box">
+              <div className="builder-grid-4">
+                <select
+                  className="profile-select"
+                  value={credType}
+                  onChange={(e) => setCredType(e.target.value)}
+                >
+                  {CREDENTIAL_TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="text"
+                  className="profile-input"
+                  placeholder="Title (e.g., AWS Cloud Course, Frontend Intern)"
+                  value={credTitle}
+                  onChange={(e) => setCredTitle(e.target.value)}
+                />
+
+                <input
+                  type="text"
+                  className="profile-input"
+                  placeholder="Company / Platform (e.g., Coursera, Cisco)"
+                  value={credIssuer}
+                  onChange={(e) => setCredIssuer(e.target.value)}
+                />
+
+                <select
+                  className="profile-select"
+                  value={credYear}
+                  onChange={(e) => setCredYear(e.target.value)}
+                >
+                  {GRADUATION_YEARS.map((yr) => (
+                    <option key={yr} value={yr}>
+                      Year: {yr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="builder-bottom-bar">
+                <label className="file-upload-pill">
+                  <Upload size={14} />
+                  <span>
+                    {credProofName
+                      ? `Attached: ${credProofName}`
+                      : 'Attach Certificate / Proof (PDF or Image)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) => setCredProofName(e.target.files?.[0]?.name || '')}
+                    hidden
+                  />
+                </label>
+
+                <button type="submit" className="secondary-add-btn builder-submit">
+                  <Plus size={16} />
+                  <span>Add Credential</span>
+                </button>
+              </div>
+            </form>
           </section>
 
           <div id="section-settings" className="profile-actions-footer">
+            <button
+              type="button"
+              className="btn-save-outline"
+              onClick={goToAuth}
+            >
+              <ArrowLeft size={16} />
+              <span>Account & Goal</span>
+            </button>
+
             <button
               type="button"
               className="btn-save-outline"
@@ -578,9 +1222,8 @@ function Profile({ onNavigate, onSaveProfile }) {
           </div>
         </main>
 
-        {/* العمود الثالث: بطاقة نسبة اكتمال الملف */}
         <aside className="profile-completion-card">
-          <h2 className="completion-title">Profile Completion</h2>
+          <h2 className="completion-title">Live Profile Strength</h2>
 
           <div className="completion-ring-wrapper">
             <svg className="completion-svg" width="130" height="130">
@@ -612,20 +1255,48 @@ function Profile({ onNavigate, onSaveProfile }) {
                   item.completed ? 'is-done' : 'is-pending'
                 }`}
               >
-                {item.completed ? (
-                  <CheckCircle2 size={18} className="check-icon-green" />
-                ) : (
-                  <Circle size={18} className="check-icon-gray" />
-                )}
-                <span>{item.label}</span>
+                <div className="checklist-left">
+                  {item.completed ? (
+                    <CheckCircle2 size={16} className="check-icon-green" />
+                  ) : (
+                    <Circle size={16} className="check-icon-gray" />
+                  )}
+                  <span>{item.label}</span>
+                </div>
+                <span className="checklist-pts">{item.detail}</span>
               </li>
             ))}
           </ul>
 
+          <div className="ai-role-radar-box">
+            <div className="radar-box-header">
+              <Cpu size={14} />
+              <span>LIVE AI ROLE MATCH</span>
+            </div>
+
+            <div className="radar-roles-list">
+              {computedRoleMatches.map((role) => (
+                <div key={role.title} className="radar-role-item">
+                  <div className="radar-role-top">
+                    <span>{role.title}</span>
+                    <strong>{role.score}%</strong>
+                  </div>
+                  <div className="radar-role-bar">
+                    <div
+                      className="radar-role-fill"
+                      style={{ width: `${role.score}%` }}
+                    ></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="completion-tip-box">
-            {completionPercentage === 100
-              ? 'Your profile is 100% ready for AI career & skill matching!'
-              : 'Complete all items to unlock more accurate AI recommendations.'}
+            <Target size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+            {completionPercentage >= 95
+              ? 'Outstanding! Your verified skills & credentials are ready for AI matching.'
+              : 'Add skills, degrees, or upload proof certificates to watch your score climb.'}
           </div>
         </aside>
       </div>

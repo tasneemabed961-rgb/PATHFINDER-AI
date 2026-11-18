@@ -9,60 +9,71 @@ import Navbar from './components/Navbar';
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState('welcome');
+
+  const navigateTo = (screen) => {
+    const target = screen === 'auth' ? 'signup' : screen;
+    setCurrentScreen(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const showNavbar = [
-  'profile',
-  'dashboard',
-  'assessments',
-  'interviews',
-  'learning',
-  'careers'
-].includes(currentScreen);
+    'profile',
+    'dashboard',
+    'assessments',
+    'interviews',
+    'learning',
+    'careers'
+  ].includes(currentScreen);
 
   return (
     <>
-    {showNavbar && (
-  <Navbar
-    currentScreen={currentScreen}
-    onNavigate={(screen) => setCurrentScreen(screen)}
-  />
-)}
-    
+      {showNavbar && (
+        <Navbar
+          currentScreen={currentScreen}
+          onNavigate={navigateTo}
+        />
+      )}
+
       {currentScreen === 'welcome' && (
         <Welcome
-          onGetStarted={() => setCurrentScreen('signup')}
-          onLogin={() => setCurrentScreen('login')}
+          onGetStarted={() => navigateTo('signup')}
+          onLogin={() => navigateTo('login')}
+          onGoToProfile={() => navigateTo('profile')}
         />
       )}
 
       {(currentScreen === 'signup' || currentScreen === 'login') && (
         <AuthPage
           initialMode={currentScreen}
-          onBackToWelcome={() => setCurrentScreen('welcome')}
-          onComplete={() => setCurrentScreen('profile')}
+          onBackToWelcome={() => navigateTo('welcome')}
+          onGoToProfile={() => navigateTo('profile')}
+          onComplete={() => navigateTo('profile')}
         />
       )}
 
       {currentScreen === 'profile' && (
         <Profile
-          onNavigate={(screen) => setCurrentScreen(screen)}
+          onNavigate={navigateTo}
+          onBackToWelcome={() => navigateTo('welcome')}
+          onBackToAuth={() => navigateTo('signup')}
         />
       )}
 
       {currentScreen === 'dashboard' && (
         <Dashboard
-          onNavigate={(screen) => setCurrentScreen(screen)}
+          onNavigate={navigateTo}
         />
       )}
 
       {currentScreen === 'assessments' && (
         <SkillTesting
-          onNavigate={(screen) => setCurrentScreen(screen)}
+          onNavigate={navigateTo}
         />
       )}
 
       {currentScreen === 'interviews' && (
         <InterviewSimulator
-          onNavigate={(screen) => setCurrentScreen(screen)}
+          onNavigate={navigateTo}
         />
       )}
 
@@ -85,7 +96,7 @@ function App() {
           </h2>
 
           <button
-            onClick={() => setCurrentScreen('dashboard')}
+            onClick={() => navigateTo('dashboard')}
             style={{
               marginTop: '12px',
               padding: '10px 22px',

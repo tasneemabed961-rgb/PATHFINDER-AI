@@ -2,12 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Globe,
   ArrowRight,
-  Target,
-  TrendingUp,
-  Briefcase,
   Sparkles,
-  Cpu,
-  Zap,
   UserCheck,
   Play,
   Pause,
@@ -20,51 +15,11 @@ import {
   FileWarning,
   Mic,
   CheckCircle2,
-  Layers,
   AlertTriangle
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
 import heroBgImg from './assets/hero-bg.jpg';
 import './Welcome.css';
-
-const AI_PATH_PROFILES = {
-  coding: {
-    labelEn: 'Coding & Logic',
-    labelAr: 'البرمجة والمنطق',
-    roleEn: 'Full-Stack / Python Developer',
-    roleAr: 'مطور برمجيات وبايثون',
-    match: 94,
-    gapEn: 'Algorithm Optimization & System Design',
-    gapAr: 'تحسين الخوارزميات وتصميم الأنظمة',
-    firstStepEn: 'Start with Python Coding Challenge (Screen 5)',
-    firstStepAr: 'ابدأ بتحدي بايثون العملي في التقييمات',
-    seedSkills: ['Python', 'Problem Solving', 'Git']
-  },
-  data: {
-    labelEn: 'Data & Analytics',
-    labelAr: 'البيانات والتحليل',
-    roleEn: 'Data & Business Intelligence Analyst',
-    roleAr: 'محلل بيانات وذكاء أعمال',
-    match: 91,
-    gapEn: 'SQL Query Aggregation & Data Storytelling',
-    gapAr: 'تحليل استعلامات SQL وعرض البيانات',
-    firstStepEn: 'Run the Student Scores Dataset Lab',
-    firstStepAr: 'جرّب مختبر تحليل بيانات درجات الطلاب',
-    seedSkills: ['SQL', 'Data Analysis', 'Python']
-  },
-  security: {
-    labelEn: 'Networks & Security',
-    labelAr: 'الشبكات والأمن',
-    roleEn: 'Network & Cybersecurity Specialist',
-    roleAr: 'أخصائي شبكات وأمن سيبراني',
-    match: 89,
-    gapEn: 'Packet Analysis & Threat Defense',
-    gapAr: 'تحليل الحزم وحماية الشبكات',
-    firstStepEn: 'Simulate a Technical Security Interview',
-    firstStepAr: 'ابدأ محاكاة مقابلة تقنية في الشبكات',
-    seedSkills: ['Networking', 'Linux', 'Cybersecurity']
-  }
-};
 
 const DEMO_SLIDES = [
   {
@@ -99,150 +54,141 @@ const DEMO_SLIDES = [
   }
 ];
 
+const HERO_MORPH_WORDS = {
+  EN: ['Your Future.', 'Your Edge.', 'Your Career.'],
+  AR: ['مستقبلك.', 'تميّزك.', 'طموحك.']
+};
+
 const TRANSLATIONS = {
   EN: {
     tagline: 'Your Skills. Your Future.',
     line1: 'Your Skills.',
-    line2: 'Your Future.',
     line3: 'Your Path.',
-    desc: 'Discover your strengths, practice real-world skills, and find career opportunities that fit you.',
+    desc: 'Discover your strengths, practice real-world skills, and find career opportunities that fit you with precision AI.',
     getStarted: 'Get Started',
-    watchDemo: 'Watch AI Tour',
+    watchDemo: 'Interactive AI Tour',
     login: 'Log In',
     already: 'Already have an account?',
-    widgetBadge: 'LIVE AI CAREER PREVIEW',
-    widgetTitle: 'Test Pathfinder AI in 5 Seconds',
-    widgetSub: 'Select an interest to preview your AI-matched career path:',
-    matchLabel: 'AI Role Match',
-    gapLabel: 'Priority Skill Focus:',
-    startPath: 'Start This Path',
-    ribbon1: 'AI Skill Verification',
-    ribbon2: 'Interactive Interview Coach',
-    ribbon3: '7-Day Custom Roadmaps',
-    f1Title: 'Assess Skills',
-    f1Desc: 'Discover your strengths with smart assessments.',
-    f2Title: 'Grow Skills',
-    f2Desc: 'Get personalized learning and practical challenges.',
-    f3Title: 'Explore Careers',
-    f3Desc: 'Find the best opportunities for your goals.',
-    compareBadge: 'THE PATHFINDER DIFFERENCE',
-    compareTitle: 'From Career Guesswork to AI Precision',
-    compareSub: 'Select any card below to compare traditional obstacles against our AI engine',
-    tabTraditional: 'Without Guidance',
-    tabSmart: 'With PATHFINDER AI',
-    pitfallLabel: 'COMMON CAREER BOTTLENECK:',
-    solutionLabel: 'PATHFINDER AI ADVANTAGE:',
-    tradItems: [
-      {
-        badge: '40+ Hrs Lost',
-        title: 'Hidden Skill Blind Spots',
-        text: 'Guessing what employers expect without knowing your weak areas.',
-        insight: 'Without diagnostic feedback, students spend weeks studying topics they already know while missing critical technical gaps.'
-      },
-      {
-        badge: 'High Anxiety',
-        title: 'Unrehearsed Interview Answers',
-        text: 'Walking into interviews without vocal, structural, or STAR feedback.',
-        insight: 'Reading static interview questions online does not prepare you for real-time pressure or structured technical explanations.'
-      },
-      {
-        badge: 'Zero Proof',
-        title: 'Unverified Resume Claims',
-        text: 'Listing buzzwords on a CV with nothing to back up real execution.',
-        insight: 'Anyone can write Python or SQL on a resume—without tested proof, recruiters have no way to verify your actual capability.'
-      }
-    ],
+    smartTabTitle: 'The AI-Powered Edge',
+    smartTabSub: 'Click any core capability below to preview how our engine elevates your career:',
+    tradTabTitle: 'The Traditional Obstacles',
+    tradTabSub: 'See what holds standard job seekers back without intelligent guidance:',
     smartItems: [
       {
+        id: 'radar',
         badge: 'Instant Radar',
         title: 'Blind-Spot Diagnostics',
         text: 'Pinpoint exact technical gaps in seconds before you apply.',
-        insight: 'Our diagnostic engine benchmarks your profile against real role requirements and highlights the exact gap to fix first.'
+        insight: 'Our diagnostic engine benchmarks your profile against real role requirements and highlights the exact gap to fix first.',
+        previewTag: 'Gap Detected: SQL Joins (-18%)'
       },
       {
+        id: 'coaching',
         badge: 'Live Coaching',
         title: 'Voice & STAR Simulation',
         text: 'Rehearse with an AI interviewer that scores clarity and structure.',
-        insight: 'Speak or type your answers and receive instant breakdowns on Relevance, Clarity, Structure, and Concrete Examples.'
+        insight: 'Speak or type your answers and receive instant breakdowns on Relevance, Clarity, Structure, and Concrete Examples.',
+        previewTag: 'Clarity: 92% • STAR Ready'
       },
       {
+        id: 'proof',
         badge: 'Verified Proof',
         title: 'Execution-Backed Credentials',
         text: 'Back every skill with passed coding labs and shareable proof.',
-        insight: 'Every completed lab and interview updates your Skill Tree with verified metrics that stand out to hiring managers.'
+        insight: 'Every completed lab and interview updates your Skill Tree with verified metrics that stand out to hiring managers.',
+        previewTag: '3/3 Python Labs Verified'
+      }
+    ],
+    tradItems: [
+      {
+        id: 'guess',
+        badge: '40+ Hrs Lost',
+        title: 'Hidden Skill Blind Spots',
+        text: 'Guessing what employers expect without knowing your weak areas.',
+        insight: 'Without diagnostic feedback, students spend weeks studying topics they already know while missing critical technical gaps.',
+        previewTag: 'High Unfocused Effort'
+      },
+      {
+        id: 'anxiety',
+        badge: 'High Anxiety',
+        title: 'Unrehearsed Interview Answers',
+        text: 'Walking into interviews without vocal, structural, or STAR feedback.',
+        insight: 'Reading static interview questions online does not prepare you for real-time pressure or structured technical explanations.',
+        previewTag: 'No Feedback Loop'
+      },
+      {
+        id: 'zero',
+        badge: 'Zero Proof',
+        title: 'Unverified Resume Claims',
+        text: 'Listing buzzwords on a CV with nothing to back up real execution.',
+        insight: 'Anyone can write Python or SQL on a resume—without tested proof, recruiters have no way to verify your actual capability.',
+        previewTag: 'Low Recruiter Trust'
       }
     ]
   },
   AR: {
     tagline: 'مهاراتك. مستقبلك.',
     line1: 'مهاراتك.',
-    line2: 'مستقبلك.',
     line3: 'مسارك الذكي.',
-    desc: 'اكتشف نقاط قوتك، تدرّب على مهارات حقيقية، واعثر على الفرص المهنية الأنسب لطموحك.',
+    desc: 'اكتشف نقاط قوتك، تدرّب على مهارات حقيقية، واعثر على الفرص المهنية الأنسب لطموحك بدقة متناهية.',
     getStarted: 'ابدأ الآن',
-    watchDemo: 'شاهد جولة الذكاء الاصطناعي',
+    watchDemo: 'جولة الذكاء الاصطناعي التفاعلية',
     login: 'تسجيل الدخول',
     already: 'لديك حساب بالفعل؟',
-    widgetBadge: 'معاينة حية للذكاء الاصطناعي',
-    widgetTitle: 'جرّب ذكاء Pathfinder في 5 ثوانٍ',
-    widgetSub: 'اختر مجال اهتمامك ليعرض لك الذكاء الاصطناعي المسار الأنسب:',
-    matchLabel: 'نسبة التوافق المهني',
-    gapLabel: 'المهارة ذات الأولوية:',
-    startPath: 'ابدأ هذا المسار',
-    ribbon1: 'تقييم عملي بالذكاء الاصطناعي',
-    ribbon2: 'مدرب مقابلات تفاعلي',
-    ribbon3: 'خطط تطوير لـ 7 أيام',
-    f1Title: 'تقييم المهارات',
-    f1Desc: 'اكتشف نقاط قوتك عبر اختبارات ذكية وعملية.',
-    f2Title: 'تطوير القدرات',
-    f2Desc: 'احصل على خطط تعلم مخصصة وتحديات تطبيقية.',
-    f3Title: 'استكشاف الوظائف',
-    f3Desc: 'اعثر على أفضل الفرص المتوافقة مع أهدافك.',
-    compareBadge: 'الفرق الجوهري',
-    compareTitle: 'من التخمين العشوائي إلى دقة الذكاء الاصطناعي',
-    compareSub: 'اضغط على أي بطاقة لتقارن بين عقبات التعلّم التقليدي وحلول PATHFINDER AI',
-    tabTraditional: 'الطريقة التقليدية',
-    tabSmart: 'مع PATHFINDER AI',
-    pitfallLabel: 'عائق مهني شائع:',
-    solutionLabel: 'ميزة PATHFINDER AI:',
-    tradItems: [
-      {
-        badge: '+40 ساعة ضائعة',
-        title: 'ثغرات مهارية غير مرئية',
-        text: 'تخمين متطلبات سوق العمل دون معرفة نقاط ضعفك الحقيقية.',
-        insight: 'بدون تشخيص دقيق، يقضي الطالب أسابيع في دراسة مواضيع يتقنها أصلاً بينما يغفل عن المهارات التي يختبرها أصحاب العمل.'
-      },
-      {
-        badge: 'توتر المقابلات',
-        title: 'إجابات غير مهيأة للمقابلات',
-        text: 'دخول المقابلات دون تقييم مسبق لطريقة الشرح وبنية الإجابة.',
-        insight: 'قراءة الأسئلة النظرية وحدها لا تجهزك لضغط المقابلة الحقيقية أو صياغة أمثلة عملية مقنعة.'
-      },
-      {
-        badge: 'بدون إثبات',
-        title: 'ادعاءات غير موثقة بالسيرة',
-        text: 'كتابة أسماء مهارات في السيرة الذاتية دون دليل عملي يثبتها.',
-        insight: 'أي شخص يستطيع كتابة Python أو SQL في سيرته، لكن بدون اختبار عملي موثق يصعب إقناع جهات التوظيف.'
-      }
-    ],
+    smartTabTitle: 'مزايا الذكاء الاصطناعي المتقدمة',
+    smartTabSub: 'اضغط على أي ميزة أدناه لمعاينة كيف يحلل النظام مسارك المهني:',
+    tradTabTitle: 'عقبات التعلم التقليدي',
+    tradTabSub: 'تعرف على التحديات التي تواجه الباحثين عن عمل بالطرق القديمة:',
     smartItems: [
       {
+        id: 'radar',
         badge: 'تشخيص فوري',
         title: 'كشف الثغرات بدقة',
         text: 'تحديد الفجوات التقنية خلال ثوانٍ قبل التقديم للوظائف.',
-        insight: 'يقارن المحرك الذكي مستواك الحالي بمتطلبات الوظيفة المستهدفة ويحدد لك الأولوية القصوى للتحسين.'
+        insight: 'يقارن المحرك الذكي مستواك الحالي بمتطلبات الوظيفة المستهدفة ويحدد لك الأولوية القصوى للتحسين.',
+        previewTag: 'تحليل الفجوة: SQL (-18%)'
       },
       {
+        id: 'coaching',
         badge: 'تدريب صوتي',
         title: 'محاكاة المقابلات الذكية',
         text: 'تدرّب مع محاور AI يقيّم وضوح إجابتك وتنظيمها فوراً.',
-        insight: 'أجب بصوتك أو كتابةً واحصل على تحليل فوري للصلة والوضوح والبنية والأمثلة العملية.'
+        insight: 'أجب بصوتك أو كتابةً واحصل على تحليل فوري للصلة والوضوح والبنية والأمثلة العملية.',
+        previewTag: 'الوضوح: 92% • جاهز للمقابلة'
       },
       {
+        id: 'proof',
         badge: 'إثبات عملي',
         title: 'مهارات موثقة بالتطبيق',
         text: 'ادعم كل مهارة بنتائج مختبرات برمجة وبيانات حقيقية.',
-        insight: 'كل مختبر أو مقابلة تجتازها تُضاف تلقائياً إلى شجرة مهاراتك كدليل عملي موثق أمام الشركات.'
+        insight: 'كل مختبر أو مقابلة تجتازها تُضاف تلقائياً إلى شجرة مهاراتك كدليل عملي موثق أمام الشركات.',
+        previewTag: 'تم توثيق 3 مختبرات بنجاح'
+      }
+    ],
+    tradItems: [
+      {
+        id: 'guess',
+        badge: '+40 ساعة ضائعة',
+        title: 'ثغرات مهارية غير مرئية',
+        text: 'تخمين متطلبات سوق العمل دون معرفة نقاط ضعفك الحقيقية.',
+        insight: 'بدون تشخيص دقيق، يقضي الطالب أسابيع في دراسة مواضيع يتقنها أصلاً بينما يغفل عن المهارات الأساسية.',
+        previewTag: 'تشتت في الأولويات'
+      },
+      {
+        id: 'anxiety',
+        badge: 'توتر المقابلات',
+        title: 'إجابات غير مهيأة للمقابلات',
+        text: 'دخول المقابلات دون تقييم مسبق لطريقة الشرح وبنية الإجابة.',
+        insight: 'قراءة الأسئلة النظرية وحدها لا تجهزك لضغط المقابلة الحقيقية أو صياغة أمثلة عملية مقنعة.',
+        previewTag: 'غياب التقييم الفوري'
+      },
+      {
+        id: 'zero',
+        badge: 'بدون إثبات',
+        title: 'ادعاءات غير موثقة بالسيرة',
+        text: 'كتابة أسماء مهارات في السيرة الذاتية دون دليل عملي يثبتها.',
+        insight: 'أي شخص يستطيع كتابة مهارات في سيرته، لكن بدون اختبار عملي موثق يصعب إقناع جهات التوظيف.',
+        previewTag: 'بدون إثبات عملي'
       }
     ]
   }
@@ -251,17 +197,18 @@ const TRANSLATIONS = {
 function Welcome({ onGetStarted, onLogin }) {
   const [langDropdown, setLangDropdown] = useState(false);
   const [currentLang, setCurrentLang] = useState('EN');
-  const [selectedInterest, setSelectedInterest] = useState('coding');
   const [compareMode, setCompareMode] = useState('smart');
   const [activeCardIdx, setActiveCardIdx] = useState(0);
   const [savedUser, setSavedUser] = useState(null);
   const [showDemo, setShowDemo] = useState(false);
   const [demoIndex, setDemoIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [morphIdx, setMorphIdx] = useState(0);
+  const [glowPos, setGlowPos] = useState({ x: 50, y: 45 });
 
   const t = TRANSLATIONS[currentLang];
-  const activeProfile = AI_PATH_PROFILES[selectedInterest];
   const isArabic = currentLang === 'AR';
+  const morphWords = HERO_MORPH_WORDS[currentLang];
 
   useEffect(() => {
     try {
@@ -276,6 +223,13 @@ function Welcome({ onGetStarted, onLogin }) {
       setSavedUser(null);
     }
   }, []);
+
+  useEffect(() => {
+    const wordTimer = setInterval(() => {
+      setMorphIdx((prev) => (prev + 1) % morphWords.length);
+    }, 2800);
+    return () => clearInterval(wordTimer);
+  }, [morphWords.length]);
 
   useEffect(() => {
     if (!showDemo || !isPlaying) return undefined;
@@ -293,27 +247,19 @@ function Welcome({ onGetStarted, onLogin }) {
     if (onLogin) onLogin();
   };
 
-  const handleStartSelectedPath = () => {
-    localStorage.setItem(
-      'pathfinder_seed',
-      JSON.stringify({
-        interestKey: selectedInterest,
-        recommendedRole: activeProfile.roleEn,
-        suggestedSkills: activeProfile.seedSkills,
-        selectedAt: new Date().toISOString()
-      })
-    );
-    if (onGetStarted) onGetStarted();
-  };
-
   const openDemoTour = () => {
     setDemoIndex(0);
     setIsPlaying(true);
     setShowDemo(true);
   };
 
-  const userName = savedUser ? (savedUser.fullName || savedUser.name || '') : '';
-  const firstName = userName ? userName.split(' ')[0] : '';
+  const handleHeroMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setGlowPos({ x, y });
+  };
+
   const skillsCount = savedUser && Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
 
   const smartIcons = [ScanSearch, AudioWaveform, ShieldCheck];
@@ -355,160 +301,57 @@ function Welcome({ onGetStarted, onLogin }) {
         </nav>
 
         <div
-          className="hero-section"
+          className="hero-section-clean"
+          onMouseMove={handleHeroMouseMove}
           style={{
-            backgroundImage: isArabic
-              ? 'linear-gradient(to left, rgba(16, 31, 85, 0.9) 40%, rgba(16, 31, 85, 0.45) 100%), url(' + heroBgImg + ')'
-              : 'linear-gradient(to right, rgba(16, 31, 85, 0.9) 40%, rgba(16, 31, 85, 0.45) 100%), url(' + heroBgImg + ')'
+            backgroundImage: 'linear-gradient(rgba(16, 31, 85, 0.72), rgba(16, 31, 85, 0.86)), url(' + heroBgImg + ')'
           }}
         >
-          <div className="wlc-hero-grid">
-            <div className="hero-content">
-              {savedUser && (
-                <div className="wlc-returning-pill" onClick={handleLogin}>
-                  <UserCheck size={15} />
-                  <span>
-                    {isArabic
-                      ? 'أهلاً بعودتك! لديك ' + skillsCount + ' مهارات مسجلة'
-                      : 'Welcome back' + (firstName ? ', ' + firstName : '') + '! ' + skillsCount + ' skills tracked'}
-                  </span>
-                  <ArrowRight size={14} />
-                </div>
-              )}
+          <div
+            className="wlc-hero-ambient-glow"
+            style={{
+              background: 'radial-gradient(circle 340px at ' + glowPos.x + '% ' + glowPos.y + '%, rgba(139, 108, 255, 0.28), transparent 75%)'
+            }}
+          />
 
-              <h1 className="hero-heading">
-                {t.line1}<br />
-                {t.line2}<br />
-                <span className="highlight-path">{t.line3}</span>
-              </h1>
-
-              <p className="hero-description">{t.desc}</p>
-
-              <div className="hero-actions">
-                <button className="btn-get-started wlc-shimmer-btn" onClick={handleGetStarted}>
-                  {t.getStarted} <ArrowRight size={18} />
-                </button>
-                <button className="btn-login wlc-demo-trigger" onClick={openDemoTour}>
-                  <span className="wlc-play-dot">
-                    <Play size={12} fill="currentColor" />
-                  </span>
-                  {t.watchDemo}
-                </button>
+          <div className="hero-content-clean">
+            {savedUser && (
+              <div className="wlc-returning-pill" onClick={handleLogin}>
+                <UserCheck size={15} />
+                <span>
+                  {isArabic
+                    ? 'أهلاً بعودتك، مريم! لديك ' + skillsCount + ' مهارات مسجلة'
+                    : 'Welcome back, Maryam! ' + skillsCount + ' skills tracked'}
+                </span>
+                <ArrowRight size={14} />
               </div>
+            )}
 
-              <div className="hero-footer-login-text">
-                {t.already} <span onClick={handleLogin} className="login-link">{t.login}</span>
-              </div>
+            <h1 className="hero-heading-clean">
+              {t.line1}{' '}
+              <span className="highlight-path wlc-morph-word" key={currentLang + '-' + morphIdx}>
+                {morphWords[morphIdx]}
+              </span>{' '}
+              {t.line3}
+            </h1>
+
+            <p className="hero-description-clean">{t.desc}</p>
+
+            <div className="hero-actions-clean">
+              <button className="btn-get-started wlc-shimmer-btn" onClick={handleGetStarted}>
+                {t.getStarted} <ArrowRight size={18} />
+              </button>
+              <button className="btn-login wlc-demo-trigger" onClick={openDemoTour}>
+                <span className="wlc-play-dot">
+                  <Play size={12} fill="currentColor" />
+                </span>
+                {t.watchDemo}
+              </button>
             </div>
 
-            <aside className="wlc-ai-widget">
-              <div className="wlc-widget-badge">
-                <span className="wlc-live-pulse"></span>
-                <Sparkles size={14} />
-                <span>{t.widgetBadge}</span>
-              </div>
-
-              <h3>{t.widgetTitle}</h3>
-              <p className="wlc-widget-sub">{t.widgetSub}</p>
-
-              <div className="wlc-interest-pills">
-                {Object.entries(AI_PATH_PROFILES).map(([key, item]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={'wlc-pill-btn ' + (selectedInterest === key ? 'active' : '')}
-                    onClick={() => setSelectedInterest(key)}
-                  >
-                    {isArabic ? item.labelAr : item.labelEn}
-                  </button>
-                ))}
-              </div>
-
-              <div className="wlc-result-box">
-                <div className="wlc-result-top">
-                  <div>
-                    <span className="wlc-small-label">{t.matchLabel}</span>
-                    <h4>{isArabic ? activeProfile.roleAr : activeProfile.roleEn}</h4>
-                  </div>
-                  <div className="wlc-match-badge">{activeProfile.match}%</div>
-                </div>
-
-                <div className="wlc-progress-track">
-                  <div
-                    className="wlc-progress-fill"
-                    style={{ width: activeProfile.match + '%' }}
-                  />
-                </div>
-
-                <div className="wlc-gap-row">
-                  <Cpu size={15} />
-                  <span>
-                    <strong>{t.gapLabel}</strong>{' '}
-                    {isArabic ? activeProfile.gapAr : activeProfile.gapEn}
-                  </span>
-                </div>
-
-                <div className="wlc-step-row">
-                  <Zap size={15} />
-                  <span>{isArabic ? activeProfile.firstStepAr : activeProfile.firstStepEn}</span>
-                </div>
-
-                <button
-                  type="button"
-                  className="wlc-widget-cta"
-                  onClick={handleStartSelectedPath}
-                >
-                  {t.startPath} <ArrowRight size={16} />
-                </button>
-              </div>
-            </aside>
-          </div>
-        </div>
-
-        <div className="wlc-capabilities-ribbon">
-          <div className="wlc-ribbon-item">
-            <div className="wlc-ribbon-icon">
-              <ScanSearch size={16} />
+            <div className="hero-footer-login-text">
+              {t.already} <span onClick={handleLogin} className="login-link">{t.login}</span>
             </div>
-            <span>{t.ribbon1}</span>
-          </div>
-          <div className="wlc-ribbon-item">
-            <div className="wlc-ribbon-icon">
-              <Mic size={16} />
-            </div>
-            <span>{t.ribbon2}</span>
-          </div>
-          <div className="wlc-ribbon-item">
-            <div className="wlc-ribbon-icon">
-              <Layers size={16} />
-            </div>
-            <span>{t.ribbon3}</span>
-          </div>
-        </div>
-
-        <div className="features-section">
-          <div className="feature-card">
-            <div className="feature-icon-circle blue-bg">
-              <Target size={24} color="#6847F5" />
-            </div>
-            <h3>{t.f1Title}</h3>
-            <p>{t.f1Desc}</p>
-          </div>
-
-          <div className="feature-card">
-            <div className="feature-icon-circle purple-bg">
-              <TrendingUp size={24} color="#8B6CFF" />
-            </div>
-            <h3>{t.f2Title}</h3>
-            <p>{t.f2Desc}</p>
-          </div>
-
-          <div className="feature-card">
-            <div className="feature-icon-circle green-bg">
-              <Briefcase size={24} color="#10B981" />
-            </div>
-            <h3>{t.f3Title}</h3>
-            <p>{t.f3Desc}</p>
           </div>
         </div>
 
@@ -516,25 +359,26 @@ function Welcome({ onGetStarted, onLogin }) {
           <div className="wlc-compare-header">
             <div>
               <span className="wlc-compare-eyebrow">
-                <Sparkles size={13} /> {t.compareBadge}
+                <Sparkles size={13} /> {isArabic ? 'تجربة تفاعلية ذكية' : 'INTERACTIVE WORKSPACE'}
               </span>
-              <h3>{t.compareTitle}</h3>
-              <p className="wlc-compare-sub">{t.compareSub}</p>
+              <h3>{compareMode === 'smart' ? t.smartTabTitle : t.tradTabTitle}</h3>
+              <p className="wlc-compare-sub">{compareMode === 'smart' ? t.smartTabSub : t.tradTabSub}</p>
             </div>
+
             <div className="wlc-toggle-group">
               <button
                 type="button"
-                className={compareMode === 'traditional' ? 'active' : ''}
-                onClick={() => setCompareMode('traditional')}
+                className={compareMode === 'smart' ? 'active' : ''}
+                onClick={() => { setCompareMode('smart'); setActiveCardIdx(0); }}
               >
-                {t.tabTraditional}
+                <Sparkles size={14} /> {isArabic ? 'مزايا AI' : 'PATHFINDER AI'}
               </button>
               <button
                 type="button"
-                className={compareMode === 'smart' ? 'active' : ''}
-                onClick={() => setCompareMode('smart')}
+                className={compareMode === 'traditional' ? 'active' : ''}
+                onClick={() => { setCompareMode('traditional'); setActiveCardIdx(0); }}
               >
-                <Sparkles size={14} /> {t.tabSmart}
+                {isArabic ? 'الطريقة التقليدية' : 'Without Guidance'}
               </button>
             </div>
           </div>
@@ -552,7 +396,7 @@ function Welcome({ onGetStarted, onLogin }) {
                     compareMode +
                     (isSelected ? ' selected' : '')
                   }
-                  key={idx}
+                  key={item.id}
                   onClick={() => setActiveCardIdx(idx)}
                 >
                   <div className="wlc-vivid-orb"></div>
@@ -575,12 +419,27 @@ function Welcome({ onGetStarted, onLogin }) {
           </div>
 
           <div className={'wlc-spotlight-bar ' + compareMode} key={compareMode + '-' + activeCardIdx}>
-            <div className="wlc-spotlight-icon">
-              <ActiveSpotlightIcon size={18} />
+            <div className="wlc-spotlight-left">
+              <div className="wlc-spotlight-icon">
+                <ActiveSpotlightIcon size={18} />
+              </div>
+              <div className="wlc-spotlight-copy">
+                <strong>
+                  {compareMode === 'smart'
+                    ? (isArabic ? 'تحليل النظام الذكي: ' : 'PATHFINDER INSIGHT: ')
+                    : (isArabic ? 'عائق متوقع: ' : 'BOTTLENECK IMPACT: ')}
+                </strong>
+                <span>{activeSpotlight.insight}</span>
+              </div>
             </div>
-            <div className="wlc-spotlight-copy">
-              <strong>{compareMode === 'smart' ? t.solutionLabel : t.pitfallLabel}</strong>{' '}
-              <span>{activeSpotlight.insight}</span>
+
+            <div className={'wlc-spotlight-chip ' + compareMode}>
+              {compareMode === 'smart' && activeCardIdx === 1 && (
+                <span className="wlc-mini-bars">
+                  <span></span><span></span><span></span><span></span>
+                </span>
+              )}
+              <span>{activeSpotlight.previewTag}</span>
             </div>
           </div>
         </section>
