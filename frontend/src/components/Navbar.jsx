@@ -3,8 +3,13 @@ import {
   Home,
   ClipboardCheck,
   MessageSquare,
+  Network,
   BookOpen,
   Compass,
+  Briefcase,
+  FolderCheck,
+  Settings as SettingsIcon,
+  ShieldCheck,
   User
 } from 'lucide-react';
 
@@ -16,15 +21,23 @@ function Navbar({ currentScreen, onNavigate }) {
     { id: 'dashboard', label: 'Home', icon: Home },
     { id: 'assessments', label: 'Assessments', icon: ClipboardCheck },
     { id: 'interviews', label: 'Interviews', icon: MessageSquare },
+    { id: 'skilltree', label: 'Skill Tree', icon: Network },
     { id: 'learning', label: 'Learning', icon: BookOpen },
     { id: 'careers', label: 'Careers', icon: Compass },
-    { id: 'profile', label: 'Profile', icon: User }
+    { id: 'jobs', label: 'Jobs', icon: Briefcase },
+    { id: 'portfolio', label: 'Portfolio', icon: FolderCheck },
+    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'settings', label: 'Settings', icon: SettingsIcon },
+    { id: 'admin', label: 'Admin', icon: ShieldCheck }
   ];
 
   return (
     <nav className="main-navbar">
-
-      <div className="navbar-brand">
+      <div
+        className="navbar-brand"
+        onClick={() => onNavigate('dashboard')}
+        style={{ cursor: 'pointer' }}
+      >
         <img src={logoImg} alt="Pathfinder Logo" />
         <span>PATHFINDER AI</span>
       </div>
@@ -41,13 +54,12 @@ function Navbar({ currentScreen, onNavigate }) {
               }`}
               onClick={() => onNavigate(item.id)}
             >
-              <Icon size={18} />
+              <Icon size={16} />
               <span>{item.label}</span>
             </button>
           );
         })}
       </div>
-
     </nav>
   );
 }

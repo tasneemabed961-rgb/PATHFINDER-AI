@@ -1,0 +1,754 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Laptop,
+  Shield,
+  Database,
+  Code2,
+  Cpu,
+  BarChart3,
+  Megaphone,
+  Briefcase,
+  CheckCircle2,
+  GraduationCap,
+  Sparkles,
+  ArrowRight,
+  SlidersHorizontal,
+  TrendingUp,
+  Award,
+  Layers,
+  Target,
+  RotateCcw,
+  BookOpen,
+  FileCheck2,
+  Brain,
+  Mic
+} from 'lucide-react';
+import './CareerSimulator.css';
+
+const MASTER_CAREER_CATALOG = [
+  {
+    id: 'network-admin',
+    title: 'Network & Systems Administrator',
+    icon: Laptop,
+    domain: 'informationTechnology',
+    category: 'IT Infrastructure & Cloud',
+    salaryRange: '$58,000 – $84,000 / yr',
+    demandLabel: 'High Demand',
+    requiredSkills: ['networking', 'linux', 'cloud', 'cloud computing', 'troubleshooting', 'tcp/ip', 'windows server', 'technical support'],
+    preferredExamTrack: 'informationTechnology',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'Cisco CCNA / CompTIA Network+',
+    certBoost: 9,
+    roadmapTrack: 'interview',
+    coreFocus: ['Network Routing & DNS', 'Cloud Infrastructure', 'Incident Troubleshooting']
+  },
+  {
+    id: 'cloud-architect',
+    title: 'Cloud & DevOps Engineer',
+    icon: Cpu,
+    domain: 'informationTechnology',
+    category: 'Cloud & Automation',
+    salaryRange: '$76,000 – $115,000 / yr',
+    demandLabel: 'High Growth',
+    requiredSkills: ['cloud', 'cloud computing', 'linux', 'docker', 'git', 'devops', 'python', 'networking', 'ci/cd'],
+    preferredExamTrack: 'informationTechnology',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'AWS Solutions Architect / Azure Administrator',
+    certBoost: 10,
+    roadmapTrack: 'interview',
+    coreFocus: ['Containerization (Docker)', 'Cloud Security & IAM', 'Automated Pipelines']
+  },
+  {
+    id: 'cybersecurity-analyst',
+    title: 'Cybersecurity & SOC Analyst',
+    icon: Shield,
+    domain: 'cybersecurity',
+    category: 'Security & Risk Defense',
+    salaryRange: '$68,000 – $102,000 / yr',
+    demandLabel: 'Fastest Growing',
+    requiredSkills: ['cybersecurity', 'network security', 'linux', 'wireshark', 'threat analysis', 'risk assessment', 'firewall', 'security'],
+    preferredExamTrack: 'cybersecurity',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'Cisco CyberOps Associate / CompTIA Security+',
+    certBoost: 11,
+    roadmapTrack: 'interview',
+    coreFocus: ['Threat Modeling & SIEM', 'Access Control (RBAC)', 'Incident Containment']
+  },
+  {
+    id: 'data-analyst',
+    title: 'Data & Business Intelligence Analyst',
+    icon: Database,
+    domain: 'data',
+    category: 'Data & Analytics',
+    salaryRange: '$62,000 – $90,000 / yr',
+    demandLabel: 'Strong Demand',
+    requiredSkills: ['sql', 'database', 'python', 'pandas', 'power bi', 'data analysis', 'statistics', 'excel', 'tableau'],
+    preferredExamTrack: 'data',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'Google Data Analytics / Microsoft Power BI Analyst',
+    certBoost: 10,
+    roadmapTrack: 'sql',
+    coreFocus: ['SQL Aggregations & Joins', 'KPI Dashboarding', 'Statistical Storytelling']
+  },
+  {
+    id: 'ai-ml-engineer',
+    title: 'Machine Learning & AI Specialist',
+    icon: Brain,
+    domain: 'data',
+    category: 'Artificial Intelligence',
+    salaryRange: '$82,000 – $128,000 / yr',
+    demandLabel: 'Top Emerging Role',
+    requiredSkills: ['python', 'machine learning', 'artificial intelligence', 'statistics', 'data science', 'algorithms', 'pandas', 'deep learning'],
+    preferredExamTrack: 'data',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'IBM AI Engineering / DeepLearning.AI Specialization',
+    certBoost: 11,
+    roadmapTrack: 'python',
+    coreFocus: ['Predictive Modeling', 'Feature Engineering & Normalization', 'Model Evaluation']
+  },
+  {
+    id: 'fullstack-developer',
+    title: 'Full-Stack Software Engineer',
+    icon: Code2,
+    domain: 'softwareEngineering',
+    category: 'Software Engineering',
+    salaryRange: '$72,000 – $112,000 / yr',
+    demandLabel: 'Top Hiring Role',
+    requiredSkills: ['react', 'javascript', 'typescript', 'node.js', 'python', 'java', 'git', 'rest apis', 'sql', 'software design', 'testing'],
+    preferredExamTrack: 'softwareEngineering',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'IBM Full-Stack Cloud Developer / Meta Front-End',
+    certBoost: 10,
+    roadmapTrack: 'python',
+    coreFocus: ['Component Architecture', 'RESTful APIs & Databases', 'Automated Unit Testing']
+  },
+  {
+    id: 'algorithms-engineer',
+    title: 'Backend & Systems Software Developer',
+    icon: Code2,
+    domain: 'computerScience',
+    category: 'Computer Science Core',
+    salaryRange: '$75,000 – $116,000 / yr',
+    demandLabel: 'High Demand',
+    requiredSkills: ['algorithms', 'data structures', 'python', 'c++', 'java', 'programming', 'database', 'git', 'problem solving'],
+    preferredExamTrack: 'computerScience',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'Stanford Algorithms / AWS Developer Associate',
+    certBoost: 10,
+    roadmapTrack: 'python',
+    coreFocus: ['Algorithm Optimization', 'Database Indexing & Queries', 'Clean OOP Architecture']
+  },
+  {
+    id: 'embedded-engineer',
+    title: 'Embedded Systems & IoT Engineer',
+    icon: Cpu,
+    domain: 'computerEngineering',
+    category: 'Computer & Hardware Engineering',
+    salaryRange: '$70,000 – $104,000 / yr',
+    demandLabel: 'Specialized Demand',
+    requiredSkills: ['embedded systems', 'embedded c', 'c++', 'hardware', 'iot', 'computer systems', 'python', 'microcontrollers'],
+    preferredExamTrack: 'computerEngineering',
+    preferredInterviewMode: 'technical',
+    recommendedCert: 'ARM Accredited Engineer / Cisco IoT Fundamentals',
+    certBoost: 10,
+    roadmapTrack: 'python',
+    coreFocus: ['Sensor Telemetry & Thresholds', 'Digital Logic & Registers', 'Hardware-Software Protocols']
+  },
+  {
+    id: 'mis-analyst',
+    title: 'Business Systems & ERP Analyst',
+    icon: BarChart3,
+    domain: 'managementInformationSystems',
+    category: 'Management Information Systems',
+    salaryRange: '$64,000 – $94,000 / yr',
+    demandLabel: 'Steady Growth',
+    requiredSkills: ['business analysis', 'database systems', 'project management', 'data analysis', 'sql', 'erp', 'agile', 'communication'],
+    preferredExamTrack: 'managementInformationSystems',
+    preferredInterviewMode: 'hr',
+    recommendedCert: 'CBAP / SAP & Enterprise Systems Certification',
+    certBoost: 10,
+    roadmapTrack: 'sql',
+    coreFocus: ['Workflow Automation', 'Relational Database Modeling', 'BI Executive Reporting']
+  },
+  {
+    id: 'digital-strategist',
+    title: 'Digital Marketing & Growth Analyst',
+    icon: Megaphone,
+    domain: 'marketing',
+    category: 'Digital Marketing & Analytics',
+    salaryRange: '$54,000 – $82,000 / yr',
+    demandLabel: 'High Demand',
+    requiredSkills: ['seo', 'social media', 'analytics', 'content strategy', 'google analytics', 'communication', 'data analysis'],
+    preferredExamTrack: 'marketing',
+    preferredInterviewMode: 'hr',
+    recommendedCert: 'Google Digital Marketing & E-Commerce Certificate',
+    certBoost: 10,
+    roadmapTrack: 'interview',
+    coreFocus: ['Conversion Funnel Analytics', 'SEO & Campaign Optimization', 'Audience Segmentation']
+  },
+  {
+    id: 'product-project-lead',
+    title: 'Associate Product & Project Coordinator',
+    icon: Briefcase,
+    domain: 'business',
+    category: 'Business & Tech Leadership',
+    salaryRange: '$62,000 – $96,000 / yr',
+    demandLabel: 'Leadership Track',
+    requiredSkills: ['management', 'leadership', 'strategy', 'decision making', 'agile', 'project management', 'communication'],
+    preferredExamTrack: 'business',
+    preferredInterviewMode: 'hr',
+    recommendedCert: 'Google Project Management / Certified ScrumMaster',
+    certBoost: 10,
+    roadmapTrack: 'interview',
+    coreFocus: ['Agile Sprint Delivery', 'Stakeholder Alignment', 'Data-Driven Prioritization']
+  }
+];
+
+function detectUserDomain(fieldOfStudy) {
+  const f = String(fieldOfStudy || '').toLowerCase();
+  if (f.includes('cyber') || f.includes('security')) return 'cybersecurity';
+  if (f.includes('data') || f.includes('artificial intelligence') || f.includes('machine learning')) return 'data';
+  if (f.includes('management information') || f.includes('information systems')) return 'managementInformationSystems';
+  if (f.includes('software engineering')) return 'softwareEngineering';
+  if (f.includes('computer science')) return 'computerScience';
+  if (f.includes('computer engineering')) return 'computerEngineering';
+  if (f.includes('information technology') || f === 'it') return 'informationTechnology';
+  if (f.includes('marketing')) return 'marketing';
+  if (f.includes('business') || f.includes('management')) return 'business';
+  return 'general';
+}
+
+function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, simulateRoadmapDone) {
+  const userSkills = Array.isArray(user.skills) ? user.skills : [];
+  const educations = Array.isArray(user.educations) ? user.educations : [];
+  const credentials = Array.isArray(user.credentials) ? user.credentials : [];
+  const userDomain = detectUserDomain(user.fieldOfStudy);
+
+  const verifiedDocsCount =
+    educations.filter((e) => Boolean(e.proofName)).length +
+    credentials.filter((c) => Boolean(c.proofName)).length;
+
+  const assessmentProgress = user.assessmentProgress || {};
+  const specProgressMap = assessmentProgress.specializations || {};
+
+  const interviewResults = Array.isArray(user.interviewResults)
+    ? user.interviewResults
+    : [];
+
+  const sessionsObj = interviewSessionsData?.sessions || {};
+
+  const evaluated = MASTER_CAREER_CATALOG.map((career) => {
+    const matchedSkills = [];
+    const missingSkills = [];
+    let skillPoints = 0;
+
+    career.requiredSkills.forEach((reqSkill) => {
+      const found = userSkills.find((sk) => {
+        const skName = (typeof sk === 'string' ? sk : sk.name || '').toLowerCase();
+        return skName.includes(reqSkill) || reqSkill.includes(skName);
+      });
+
+      if (found) {
+        const level = typeof found === 'string' ? 'Intermediate' : found.level || 'Beginner';
+        const displayName = typeof found === 'string' ? found : found.name;
+        if (!matchedSkills.some((m) => m.name.toLowerCase() === displayName.toLowerCase())) {
+          matchedSkills.push({ name: displayName, level });
+        }
+        skillPoints += level === 'Advanced' ? 7 : level === 'Intermediate' ? 5 : 3;
+      } else {
+        missingSkills.push(reqSkill);
+      }
+    });
+
+    const cappedSkillPoints = Math.min(34, skillPoints);
+
+    const domainMatch =
+      userDomain === career.domain
+        ? 18
+        : userDomain === 'general'
+        ? 8
+        : 4;
+
+    const trackSpec = specProgressMap[career.preferredExamTrack] || {};
+    const passedLevels = Array.isArray(trackSpec.passedLevels) ? trackSpec.passedLevels : [];
+    const examScore =
+      typeof trackSpec.latestScore === 'number'
+        ? trackSpec.latestScore
+        : assessmentProgress.challengeType === career.preferredExamTrack
+        ? assessmentProgress.latestScore || 0
+        : 0;
+
+    let anyPassedLevels = 0;
+    Object.values(specProgressMap).forEach((sp) => {
+      if (Array.isArray(sp.passedLevels)) anyPassedLevels += sp.passedLevels.length;
+    });
+
+    const examPoints = Math.min(
+      20,
+      passedLevels.length * 4 + (examScore >= 70 ? 4 : 0) + Math.min(4, anyPassedLevels)
+    );
+
+    const relevantInterviews = interviewResults.filter(
+      (r) => r.mode === career.preferredInterviewMode
+    );
+    const activeInterviewPool =
+      relevantInterviews.length > 0 ? relevantInterviews : interviewResults;
+
+    let interviewPoints = 0;
+    let avgInterviewScore = 0;
+
+    if (activeInterviewPool.length > 0) {
+      avgInterviewScore = Math.round(
+        activeInterviewPool.reduce((sum, r) => sum + (r.overall || 0), 0) /
+          activeInterviewPool.length
+      );
+      interviewPoints = Math.min(14, Math.round((avgInterviewScore / 100) * 14));
+    } else {
+      const sessionKeys = Object.keys(sessionsObj);
+      if (sessionKeys.length > 0) {
+        interviewPoints = Math.min(8, sessionKeys.length * 3);
+      }
+    }
+
+    const proofPoints = Math.min(6, verifiedDocsCount * 3);
+    const baseBaseline = 26;
+
+    const certBonus = simulatedCerts[career.id] ? career.certBoost : 0;
+    const roadmapBonus = simulateRoadmapDone ? 5 : 0;
+
+    const rawFit =
+      baseBaseline +
+      cappedSkillPoints +
+      domainMatch +
+      examPoints +
+      interviewPoints +
+      proofPoints +
+      certBonus +
+      roadmapBonus;
+
+    const fitScore = Math.max(32, Math.min(98, rawFit));
+
+    const evidenceReasons = [];
+
+    if (matchedSkills.length > 0) {
+      const topSkillNames = matchedSkills
+        .slice(0, 3)
+        .map((s) => `${s.name} (${s.level})`)
+        .join(', ');
+      evidenceReasons.push(
+        `Verified skill match from your profile: ${topSkillNames}.`
+      );
+    } else {
+      evidenceReasons.push(
+        `Aligns with core foundations in ${career.category}; adding matching skills in Profile will refine this score.`
+      );
+    }
+
+    if (passedLevels.length > 0 || examScore > 0) {
+      evidenceReasons.push(
+        `Demonstrated assessment performance: ${passedLevels.length} level(s) passed with a best score of ${examScore}%.`
+      );
+    } else if (anyPassedLevels > 0) {
+      evidenceReasons.push(
+        `Cross-domain problem solving proven by passing ${anyPassedLevels} exam level(s) in Skill Testing.`
+      );
+    } else {
+      evidenceReasons.push(
+        `No exam recorded yet in this track — taking Skill Testing will validate your technical readiness.`
+      );
+    }
+
+    if (activeInterviewPool.length > 0) {
+      evidenceReasons.push(
+        `Interview Simulator evidence: ${activeInterviewPool.length} evaluated response(s) averaging ${avgInterviewScore}%.`
+      );
+    } else if (userDomain === career.domain && user.fieldOfStudy) {
+      evidenceReasons.push(
+        `Direct academic alignment with your declared field of study (${user.fieldOfStudy}).`
+      );
+    } else {
+      evidenceReasons.push(
+        `Completing a ${career.preferredInterviewMode.toUpperCase()} mock interview will unlock communication fit metrics.`
+      );
+    }
+
+    let dynamicNextStep = '';
+    if (matchedSkills.length === 0) {
+      dynamicNextStep = `Add foundational skills (${career.requiredSkills.slice(0, 2).join(', ')}) to your Profile and start Day 1 of the Learning Roadmap.`;
+    } else if (passedLevels.length === 0) {
+      dynamicNextStep = `Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.`;
+    } else if (activeInterviewPool.length === 0) {
+      dynamicNextStep = `Practice a ${career.preferredInterviewMode.toUpperCase()} session in the Interview Simulator to validate role readiness.`;
+    } else if (missingSkills.length > 0) {
+      dynamicNextStep = `Close remaining skill gaps in ${missingSkills.slice(0, 2).join(' & ')} via the 7-Day Learning Roadmap.`;
+    } else {
+      dynamicNextStep = `You meet core benchmarks — pursue ${career.recommendedCert} to stand out to employers.`;
+    }
+
+    return {
+      ...career,
+      fitScore,
+      matchedSkills,
+      missingSkills: missingSkills.slice(0, 3),
+      evidenceReasons,
+      dynamicNextStep,
+      evidenceBreakdown: {
+        skillsScore: cappedSkillPoints,
+        domainScore: domainMatch,
+        examScore: examPoints,
+        interviewScore: interviewPoints
+      }
+    };
+  });
+
+  return evaluated.sort((a, b) => b.fitScore - a.fitScore);
+}
+
+function CareerSimulator({ onNavigate }) {
+  const savedUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const interviewSessionsData = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) || { sessions: {} };
+    } catch {
+      return { sessions: {} };
+    }
+  }, []);
+
+  const [simulatedCerts, setSimulatedCerts] = useState({});
+  const [simulateRoadmapDone, setSimulateRoadmapDone] = useState(false);
+  const [compareAllMode, setCompareAllMode] = useState(false);
+
+  const rankedCareers = useMemo(() => {
+    return analyzeUserCareerEvidence(
+      savedUser,
+      interviewSessionsData,
+      simulatedCerts,
+      simulateRoadmapDone
+    );
+  }, [savedUser, interviewSessionsData, simulatedCerts, simulateRoadmapDone]);
+
+  const topRecommendedCareers = useMemo(() => {
+    return rankedCareers.slice(0, 4);
+  }, [rankedCareers]);
+
+  const [selectedCareerId, setSelectedCareerId] = useState(null);
+
+  const selectedCareer = useMemo(() => {
+    if (selectedCareerId) {
+      const found = rankedCareers.find((c) => c.id === selectedCareerId);
+      if (found) return found;
+    }
+    return topRecommendedCareers[0];
+  }, [selectedCareerId, rankedCareers, topRecommendedCareers]);
+
+  const handleToggleCertSim = (careerId) => {
+    setSimulatedCerts((prev) => ({
+      ...prev,
+      [careerId]: !prev[careerId]
+    }));
+  };
+
+  const handleResetSimulations = () => {
+    setSimulatedCerts({});
+    setSimulateRoadmapDone(false);
+  };
+
+  const hasActiveSimulations =
+    Object.values(simulatedCerts).some(Boolean) || simulateRoadmapDone;
+
+  const userSkillsCount = Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
+
+  return (
+    <div className="career-page-wrapper">
+      <div className="cs-bg-glow cs-glow-1" />
+      <div className="cs-bg-glow cs-glow-2" />
+
+      <div className="career-container">
+        <header className="career-header-card">
+          <div className="cs-header-left">
+            <div className="cs-eyebrow-pill">
+              <Sparkles size={13} />
+              <span>EVIDENCE-BASED CAREER ENGINE · SCREEN 09</span>
+            </div>
+
+            <div className="cs-title-row">
+              <div className="cs-step-badge">9</div>
+              <div>
+                <h1 className="cs-page-title">
+                  Career Path <span>Simulator</span>
+                </h1>
+                <p className="cs-page-subtitle">
+                  Dynamically ranked from your live Profile ({userSkillsCount} skills), Skill Testing results, and AI Interview performance.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="cs-header-actions">
+            <button
+              type="button"
+              className={`cs-compare-toggle-btn ${compareAllMode ? 'active' : ''}`}
+              onClick={() => setCompareAllMode(!compareAllMode)}
+            >
+              <SlidersHorizontal size={14} />
+              <span>{compareAllMode ? 'Top Matches View' : 'Compare All 11 Roles'}</span>
+            </button>
+
+            {hasActiveSimulations && (
+              <button
+                type="button"
+                className="cs-reset-btn"
+                onClick={handleResetSimulations}
+                title="Reset simulated boosts"
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+          </div>
+        </header>
+
+        <section className="cs-main-shell">
+          <div className="cs-section-top">
+            <div>
+              <h2 className="cs-section-title">
+                {compareAllMode ? 'All Evaluated Career Paths' : 'Top Personalized Career Matches'}
+              </h2>
+              <p className="cs-section-subtitle">
+                Calculated from your actual skill evidence, exam scores, and interview feedback. Click any role to inspect full evidence.
+              </p>
+            </div>
+
+            <div className="cs-sim-controls-strip">
+              <button
+                type="button"
+                className={`cs-whatif-pill ${simulateRoadmapDone ? 'active' : ''}`}
+                onClick={() => setSimulateRoadmapDone(!simulateRoadmapDone)}
+              >
+                <TrendingUp size={13} />
+                <span>
+                  {simulateRoadmapDone
+                    ? '7-Day Roadmap Applied (+5%)'
+                    : 'Simulate 7-Day Roadmap (+5%)'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="cs-paths-grid">
+            {topRecommendedCareers.map((career, index) => {
+              const IconComp = career.icon;
+              const isSelected = career.id === selectedCareer.id;
+              const isHighFit = career.fitScore >= 70;
+
+              return (
+                <div
+                  key={career.id}
+                  className={`cs-path-card ${isSelected ? 'selected' : ''}`}
+                  onClick={() => setSelectedCareerId(career.id)}
+                >
+                  <div className="cs-path-card-top">
+                    <div className="cs-path-icon-box">
+                      <IconComp size={24} />
+                    </div>
+                    <span className="cs-demand-tag">
+                      {index === 0 ? 'Best Match' : career.demandLabel}
+                    </span>
+                  </div>
+
+                  <h3 className="cs-path-title">{career.title}</h3>
+                  <span className="cs-path-category">{career.category}</span>
+
+                  <div className="cs-fit-row">
+                    <span className={`cs-fit-score ${isHighFit ? 'high' : 'mid'}`}>
+                      Fit: {career.fitScore}%
+                    </span>
+                    <div className="cs-fit-mini-bar">
+                      <div
+                        className={`cs-fit-mini-fill ${isHighFit ? 'high' : 'mid'}`}
+                        style={{ width: `${career.fitScore}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {!compareAllMode ? (
+            <div className="cs-details-split-grid">
+              <div className="cs-why-card">
+                <div className="cs-why-header">
+                  <div>
+                    <span className="cs-kicker">DATA-DRIVEN EVIDENCE</span>
+                    <h3>Why {selectedCareer.title}?</h3>
+                  </div>
+                  <span className="cs-salary-badge">
+                    <Briefcase size={13} /> {selectedCareer.salaryRange}
+                  </span>
+                </div>
+
+                <ul className="cs-reasons-list">
+                  {selectedCareer.evidenceReasons.map((reason, idx) => (
+                    <li key={idx}>
+                      <CheckCircle2 size={18} className="cs-reason-check" />
+                      <span>{reason}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="cs-gaps-chips-row">
+                  <span className="cs-gaps-label">
+                    <FileCheck2 size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                    Skills to Strengthen:
+                  </span>
+                  {(selectedCareer.missingSkills.length > 0
+                    ? selectedCareer.missingSkills
+                    : selectedCareer.coreFocus
+                  ).map((skillItem, i) => (
+                    <span key={i} className="cs-gap-chip">
+                      {skillItem}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="cs-next-step-card">
+                <div className="cs-next-top">
+                  <span className="cs-kicker">RECOMMENDED ACTION</span>
+                  <h3>Next Step</h3>
+                </div>
+
+                <div className="cs-next-highlight">
+                  <div className="cs-grad-icon">
+                    <GraduationCap size={24} />
+                  </div>
+                  <p>{selectedCareer.dynamicNextStep}</p>
+                </div>
+
+                <div className="cs-cert-simulator-box">
+                  <div className="cs-cert-info">
+                    <Award size={16} />
+                    <div>
+                      <span>Target Industry Credential</span>
+                      <strong>{selectedCareer.recommendedCert}</strong>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`cs-sim-cert-btn ${
+                      simulatedCerts[selectedCareer.id] ? 'active' : ''
+                    }`}
+                    onClick={() => handleToggleCertSim(selectedCareer.id)}
+                  >
+                    {simulatedCerts[selectedCareer.id]
+                      ? `Credential Simulated (+${selectedCareer.certBoost}% Fit)`
+                      : `Simulate Credential (+${selectedCareer.certBoost}%)`}
+                  </button>
+                </div>
+
+                {onNavigate && (
+                  <div className="cs-next-actions">
+                    <button
+                      type="button"
+                      className="cs-primary-action-btn"
+                      onClick={() => onNavigate('learning')}
+                    >
+                      <BookOpen size={15} />
+                      <span>Open 7-Day Learning Plan</span>
+                      <ArrowRight size={15} />
+                    </button>
+
+                    <div className="cs-secondary-actions-row">
+                      <button
+                        type="button"
+                        className="cs-outline-action-btn"
+                        onClick={() => onNavigate('assessments')}
+                      >
+                        <Target size={14} />
+                        <span>Skill Testing</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="cs-outline-action-btn"
+                        onClick={() => onNavigate('interviews')}
+                      >
+                        <Mic size={14} />
+                        <span>AI Interview</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="cs-matrix-wrapper">
+              <table className="cs-matrix-table">
+                <thead>
+                  <tr>
+                    <th>Career Path</th>
+                    <th>Evidence Fit</th>
+                    <th>Matched Skills</th>
+                    <th>Est. Salary</th>
+                    <th>Personalized Next Step</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankedCareers.map((item) => (
+                    <tr
+                      key={item.id}
+                      className={item.id === selectedCareer.id ? 'selected-row' : ''}
+                      onClick={() => setSelectedCareerId(item.id)}
+                    >
+                      <td>
+                        <strong>{item.title}</strong>
+                        <small>{item.category}</small>
+                      </td>
+                      <td>
+                        <span className={`cs-table-fit ${item.fitScore >= 70 ? 'high' : 'mid'}`}>
+                          {item.fitScore}%
+                        </span>
+                      </td>
+                      <td>
+                        {item.matchedSkills.length > 0
+                          ? item.matchedSkills.map((s) => s.name).join(', ')
+                          : 'Domain / Baseline Match'}
+                      </td>
+                      <td>{item.salaryRange}</td>
+                      <td>{item.dynamicNextStep}</td>
+                      <td>
+                        {onNavigate && (
+                          <button
+                            type="button"
+                            className="cs-table-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onNavigate('learning');
+                            }}
+                          >
+                            Train <ArrowRight size={13} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export default CareerSimulator;

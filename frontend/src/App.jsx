@@ -5,6 +5,13 @@ import Profile from './Profile';
 import Dashboard from './Dashboard';
 import SkillTesting from './SkillTesting';
 import InterviewSimulator from './InterviewSimulator';
+import SkillTree from './SkillTree';
+import LearningRoadmap from './LearningRoadmap';
+import CareerSimulator from './CareerSimulator';
+import JobMatching from './JobMatching';
+import DigitalPortfolio from './DigitalPortfolio';
+import Settings from './Settings';
+import AdminDashboard from './AdminDashboard';
 import Navbar from './components/Navbar';
 
 function App() {
@@ -21,8 +28,12 @@ function App() {
     'dashboard',
     'assessments',
     'interviews',
+    'skilltree',
     'learning',
-    'careers'
+    'careers',
+    'jobs',
+    'portfolio',
+    'settings'
   ].includes(currentScreen);
 
   return (
@@ -77,40 +88,46 @@ function App() {
         />
       )}
 
-      {(currentScreen === 'learning' ||
-        currentScreen === 'careers') && (
-        <div
-          style={{
-            minHeight: '100vh',
-            background: '#F2F0FF',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            fontFamily: 'Poppins, sans-serif',
-            color: '#101F55'
-          }}
-        >
-          <h2 style={{ textTransform: 'capitalize' }}>
-            {currentScreen} Screen
-          </h2>
+      {currentScreen === 'skilltree' && (
+        <SkillTree
+          onNavigate={navigateTo}
+        />
+      )}
 
-          <button
-            onClick={() => navigateTo('dashboard')}
-            style={{
-              marginTop: '12px',
-              padding: '10px 22px',
-              background: '#6847F5',
-              color: '#FFFFFF',
-              border: 'none',
-              borderRadius: '10px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}
-          >
-            ← Back to Dashboard
-          </button>
-        </div>
+      {currentScreen === 'learning' && (
+        <LearningRoadmap
+          onNavigate={navigateTo}
+        />
+      )}
+
+      {currentScreen === 'careers' && (
+        <CareerSimulator
+          onNavigate={navigateTo}
+        />
+      )}
+
+      {currentScreen === 'jobs' && (
+        <JobMatching
+          onNavigate={navigateTo}
+        />
+      )}
+
+      {currentScreen === 'portfolio' && (
+        <DigitalPortfolio
+          onNavigate={navigateTo}
+        />
+      )}
+
+      {currentScreen === 'settings' && (
+        <Settings
+          onNavigate={navigateTo}
+        />
+      )}
+
+      {currentScreen === 'admin' && (
+        <AdminDashboard
+          onNavigate={navigateTo}
+        />
       )}
     </>
   );
