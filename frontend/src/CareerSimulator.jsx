@@ -15,7 +15,6 @@ import {
   SlidersHorizontal,
   TrendingUp,
   Award,
-  Layers,
   Target,
   RotateCcw,
   BookOpen,
@@ -23,6 +22,7 @@ import {
   Brain,
   Mic
 } from 'lucide-react';
+import { resolveUserDomain } from './utils/domainEngine';
 import './CareerSimulator.css';
 
 const MASTER_CAREER_CATALOG = [
@@ -204,25 +204,68 @@ const MASTER_CAREER_CATALOG = [
   }
 ];
 
-function detectUserDomain(fieldOfStudy) {
-  const f = String(fieldOfStudy || '').toLowerCase();
-  if (f.includes('cyber') || f.includes('security')) return 'cybersecurity';
-  if (f.includes('data') || f.includes('artificial intelligence') || f.includes('machine learning')) return 'data';
-  if (f.includes('management information') || f.includes('information systems')) return 'managementInformationSystems';
-  if (f.includes('software engineering')) return 'softwareEngineering';
-  if (f.includes('computer science')) return 'computerScience';
-  if (f.includes('computer engineering')) return 'computerEngineering';
-  if (f.includes('information technology') || f === 'it') return 'informationTechnology';
-  if (f.includes('marketing')) return 'marketing';
-  if (f.includes('business') || f.includes('management')) return 'business';
-  return 'general';
+function buildDynamicDomainRoles(domain) {
+  const fieldLabel = domain.displayTitle || domain.title;
+  const domainSkillsLower = domain.skills.map((s) => s.toLowerCase());
+  const roleTitles =
+    Array.isArray(domain.roles) && domain.roles.length > 0
+      ? domain.roles.map((r) => (typeof r === 'string' ? r : r.title))
+      : [
+          `${fieldLabel} Specialist`,
+          `Junior ${fieldLabel} Analyst`,
+          `${fieldLabel} Consultant`,
+          `${fieldLabel} Coordinator`
+        ];
+
+  const extras = [
+    `${fieldLabel} Research & Strategy Associate`,
+    `${fieldLabel} Operations & Quality Specialist`
+  ];
+  while (roleTitles.length < 4) {
+    roleTitles.push(extras[roleTitles.length % extras.length]);
+  }
+
+  const icons = [Briefcase, GraduationCap, BarChart3, Sparkles];
+
+  return roleTitles.slice(0, 4).map((roleTitle, idx) => ({
+    id: `custom-domain-${domain.id}-${idx}`,
+    title: roleTitle,
+    icon: icons[idx % icons.length],
+    domain: domain.id,
+    category: fieldLabel,
+    salaryRange: '$52,000 – $86,000 / yr',
+    demandLabel: idx === 0 ? 'Top Domain Fit' : idx === 1 ? 'High Demand' : 'Strong Growth',
+    requiredSkills: [
+      ...domainSkillsLower,
+      fieldLabel.toLowerCase(),
+      'communication',
+      'research',
+      'analysis'
+    ],
+    preferredExamTrack: domain.id,
+    preferredInterviewMode: 'technical',
+    recommendedCert: `Certified ${fieldLabel} Professional Credential`,
+    certBoost: 10,
+    roadmapTrack: `domain_${domain.id}`,
+    coreFocus: domain.skills.slice(0, 3)
+  }));
 }
 
 function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, simulateRoadmapDone) {
   const userSkills = Array.isArray(user.skills) ? user.skills : [];
   const educations = Array.isArray(user.educations) ? user.educations : [];
   const credentials = Array.isArray(user.credentials) ? user.credentials : [];
-  const userDomain = detectUserDomain(user.fieldOfStudy);
+  const resolvedDomain = resolveUserDomain(user);
+  const userDomain = resolvedDomain.id;
+
+  const dynamicRoles = buildDynamicDomainRoles(resolvedDomain);
+  const existingTitlesLower = new Set(
+    MASTER_CAREER_CATALOG.map((c) => c.title.toLowerCase())
+  );
+  const mergedCatalog = [
+    ...dynamicRoles.filter((r) => !existingTitlesLower.has(r.title.toLowerCase())),
+    ...MASTER_CAREER_CATALOG
+  ];
 
   const verifiedDocsCount =
     educations.filter((e) => Boolean(e.proofName)).length +
@@ -237,7 +280,7 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
 
   const sessionsObj = interviewSessionsData?.sessions || {};
 
-  const evaluated = MASTER_CAREER_CATALOG.map((career) => {
+  const evaluated = mergedCatalog.map((career) => {
     const matchedSkills = [];
     const missingSkills = [];
     let skillPoints = 0;
@@ -245,7 +288,7 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
     career.requiredSkills.forEach((reqSkill) => {
       const found = userSkills.find((sk) => {
         const skName = (typeof sk === 'string' ? sk : sk.name || '').toLowerCase();
-        return skName.includes(reqSkill) || reqSkill.includes(skName);
+        return skName && (skName.includes(reqSkill) || reqSkill.includes(skName));
       });
 
       if (found) {
@@ -264,10 +307,10 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
 
     const domainMatch =
       userDomain === career.domain
-        ? 18
+        ? 22
         : userDomain === 'general'
         ? 8
-        : 4;
+        : 2;
 
     const trackSpec = specProgressMap[career.preferredExamTrack] || {};
     const passedLevels = Array.isArray(trackSpec.passedLevels) ? trackSpec.passedLevels : [];
@@ -350,11 +393,11 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
       );
     } else if (anyPassedLevels > 0) {
       evidenceReasons.push(
-        `Cross-domain problem solving proven by passing ${anyPassedLevels} exam level(s) in Skill Testing.`
+        `Cross-domain analytical readiness proven by passing ${anyPassedLevels} exam level(s) in Skill Testing.`
       );
     } else {
       evidenceReasons.push(
-        `No exam recorded yet in this track — taking Skill Testing will validate your technical readiness.`
+        `No exam recorded yet in ${career.category} — taking Skill Testing will validate your readiness.`
       );
     }
 
@@ -362,13 +405,13 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
       evidenceReasons.push(
         `Interview Simulator evidence: ${activeInterviewPool.length} evaluated response(s) averaging ${avgInterviewScore}%.`
       );
-    } else if (userDomain === career.domain && user.fieldOfStudy) {
+    } else if (userDomain === career.domain && (user.fieldOfStudy || resolvedDomain.displayTitle)) {
       evidenceReasons.push(
-        `Direct academic alignment with your declared field of study (${user.fieldOfStudy}).`
+        `Direct academic alignment with your specialization (${user.fieldOfStudy || resolvedDomain.displayTitle}).`
       );
     } else {
       evidenceReasons.push(
-        `Completing a ${career.preferredInterviewMode.toUpperCase()} mock interview will unlock communication fit metrics.`
+        `Completing a mock interview in ${career.category} will unlock communication fit metrics.`
       );
     }
 
@@ -378,7 +421,7 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
     } else if (passedLevels.length === 0) {
       dynamicNextStep = `Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.`;
     } else if (activeInterviewPool.length === 0) {
-      dynamicNextStep = `Practice a ${career.preferredInterviewMode.toUpperCase()} session in the Interview Simulator to validate role readiness.`;
+      dynamicNextStep = `Practice a session in the Interview Simulator to validate role readiness.`;
     } else if (missingSkills.length > 0) {
       dynamicNextStep = `Close remaining skill gaps in ${missingSkills.slice(0, 2).join(' & ')} via the 7-Day Learning Roadmap.`;
     } else {
@@ -415,7 +458,11 @@ function CareerSimulator({ onNavigate }) {
 
   const interviewSessionsData = useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) || { sessions: {} };
+      return (
+        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v4')) ||
+        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) ||
+        { sessions: {} }
+      );
     } catch {
       return { sessions: {} };
     }
@@ -475,7 +522,7 @@ function CareerSimulator({ onNavigate }) {
           <div className="cs-header-left">
             <div className="cs-eyebrow-pill">
               <Sparkles size={13} />
-              <span>EVIDENCE-BASED CAREER ENGINE · SCREEN 09</span>
+              <span>EVIDENCE-BASED CAREER ENGINE · {(savedUser.fieldOfStudy || 'ALL DOMAINS').toUpperCase()}</span>
             </div>
 
             <div className="cs-title-row">
@@ -498,7 +545,7 @@ function CareerSimulator({ onNavigate }) {
               onClick={() => setCompareAllMode(!compareAllMode)}
             >
               <SlidersHorizontal size={14} />
-              <span>{compareAllMode ? 'Top Matches View' : 'Compare All 11 Roles'}</span>
+              <span>{compareAllMode ? 'Top Matches View' : `Compare All ${rankedCareers.length} Roles`}</span>
             </button>
 
             {hasActiveSimulations && (

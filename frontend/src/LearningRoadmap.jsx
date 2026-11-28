@@ -16,9 +16,10 @@ import {
   Clock,
   Layers
 } from 'lucide-react';
+import { resolveUserDomain } from './utils/domainEngine';
 import './LearningRoadmap.css';
 
-const ROADMAP_TRACKS = {
+const STATIC_ROADMAP_TRACKS = {
   sql: {
     id: 'sql',
     title: 'SQL Basics & Databases',
@@ -211,81 +212,81 @@ const ROADMAP_TRACKS = {
 
   interview: {
     id: 'interview',
-    title: 'Cybersecurity, Cloud & Career Prep',
-    tag: 'CISCO · GOOGLE · IBM SKILLSBUILD',
+    title: 'Career Communication & STAR Prep',
+    tag: 'COURSERA · IBM SKILLSBUILD · LINKEDIN',
     duration: '7 Days · 35 mins/day',
-    description: 'Strengthen Technical Knowledge, Cloud/Security fundamentals, and structured interview communication.',
+    description: 'Strengthen structured communication, portfolio storytelling, and interview readiness across any domain.',
     days: [
       {
         day: 1,
-        title: 'Networking & Systems Fundamentals',
-        summary: 'Review IP addressing, DNS, OSI layers, and troubleshooting workflows for technical interviews.',
-        task: 'Explain step-by-step how DNS resolution and TCP/IP work when loading a secure website.',
+        title: 'Core Domain Pitch & Positioning',
+        summary: 'Craft a clear 60-second professional introduction highlighting your strengths and specialization.',
+        task: 'Write and rehearse a concise introduction tailored to your target role and field of study.',
         duration: '35 mins',
         resources: [
-          { title: 'Networking Basics', type: 'Cisco Networking Academy', tag: 'Official Cisco Badge', url: 'https://www.netacad.com/courses/networking-basics' },
-          { title: 'The Bits and Bytes of Computer Networking', type: 'Coursera · Google', tag: 'Google IT Support', url: 'https://www.coursera.org/learn/computer-networking' },
-          { title: 'Technical Interview Practice', type: 'PATHFINDER Simulator', tag: 'Test Your Explanation', isInternalInterview: true }
+          { title: 'Successful Career Development', type: 'Coursera · U. System of Georgia', tag: 'Interview Mastery', url: 'https://www.coursera.org/learn/career-success' },
+          { title: 'Professional Skills & Communication', type: 'IBM SkillsBuild', tag: 'Workplace Readiness', url: 'https://skillsbuild.org/students/course-catalog/professional-skills' },
+          { title: 'HR Mock Interview Practice', type: 'PATHFINDER Simulator', tag: 'Test Your Introduction', isInternalInterview: true }
         ]
       },
       {
         day: 2,
-        title: 'Cybersecurity & Defense-in-Depth',
-        summary: 'Master authentication vs. authorization, firewalls, RBAC, and incident response protocols.',
-        task: 'Practice answering security architecture and incident containment questions clearly.',
+        title: 'STAR Behavioral Storytelling',
+        summary: 'Structure teamwork, leadership, and problem-solving stories with Situation, Task, Action, Result.',
+        task: 'Outline 3 real examples from university projects or coursework showing measurable impact.',
         duration: '35 mins',
         resources: [
-          { title: 'Introduction to Cybersecurity', type: 'Cisco Networking Academy', tag: 'Cisco Verified Course', url: 'https://www.netacad.com/courses/introduction-to-cybersecurity' },
-          { title: 'Google Cybersecurity Certificate', type: 'Coursera · Google', tag: 'Industry Standard', url: 'https://www.coursera.org/professional-certificates/google-cybersecurity' },
-          { title: 'IBM Cybersecurity Fundamentals', type: 'IBM SkillsBuild', tag: 'Digital Credential', url: 'https://skillsbuild.org/students/course-catalog/cybersecurity' }
-        ]
-      },
-      {
-        day: 3,
-        title: 'Cloud Infrastructure & DevOps',
-        summary: 'Understand cloud scalability, containerization, APIs, and modern software delivery.',
-        task: 'Describe how frontend, backend APIs, and cloud databases communicate in production.',
-        duration: '40 mins',
-        resources: [
-          { title: 'Introduction to Cloud Computing', type: 'Coursera · IBM', tag: 'IBM Cloud Track', url: 'https://www.coursera.org/learn/introduction-to-cloud' },
-          { title: 'Microsoft Azure Fundamentals', type: 'Microsoft Learn', tag: 'AZ-900 Official Path', url: 'https://learn.microsoft.com/en-us/training/paths/microsoft-azure-fundamentals-describe-cloud-concepts/' },
-          { title: 'AWS Cloud Practitioner Essentials', type: 'Coursera · AWS', tag: 'Amazon Web Services', url: 'https://www.coursera.org/learn/aws-cloud-practitioner-essentials' }
-        ]
-      },
-      {
-        day: 4,
-        title: 'STAR Behavioral Storytelling',
-        summary: 'Structure teamwork, conflict, and leadership stories with Situation, Task, Action, Result.',
-        task: 'Outline 3 real examples from university projects showing measurable technical impact.',
-        duration: '30 mins',
-        resources: [
-          { title: 'Successful Career Development', type: 'Coursera · U. System of Georgia', tag: 'Interview Mastery', url: 'https://www.coursera.org/learn/career-success' },
-          { title: 'Professional Skills & Communication', type: 'IBM SkillsBuild', tag: 'Workplace Readiness', url: 'https://skillsbuild.org/students/course-catalog/professional-skills' },
+          { title: 'Interviewing and Resume Writing', type: 'Coursera · U. of Maryland', tag: 'Career Specialization', url: 'https://www.coursera.org/specializations/resume-writing-interviewing' },
+          { title: 'LinkedIn Career & Interview Prep', type: 'LinkedIn Learning', tag: 'Expert Frameworks', url: 'https://www.linkedin.com/learning/topics/job-interviewing' },
           { title: 'HR Mock Interview Session', type: 'PATHFINDER Simulator', tag: 'Practice STAR Answers', isInternalInterview: true }
         ]
       },
       {
-        day: 5,
-        title: 'Practice Exercises: Technical & HR',
-        summary: 'Combine written and voice mock questions under realistic clarity and concept criteria.',
-        task: 'Score 75+ on at least 3 consecutive questions in the AI Interview Simulator.',
+        day: 3,
+        title: 'Critical Thinking & Case Scenarios',
+        summary: 'Break down ambiguous problems into clear diagnostic steps and actionable recommendations.',
+        task: 'Complete 3 domain-specific questions in the AI Interview Simulator with structured reasoning.',
         duration: '40 mins',
         resources: [
-          { title: 'Coding Interview Preparation', type: 'Coursera · Meta', tag: 'Meta Career Track', url: 'https://www.coursera.org/learn/coding-interview-preparation' },
-          { title: 'LinkedIn Career & Interview Prep', type: 'LinkedIn Learning', tag: 'Expert Frameworks', url: 'https://www.linkedin.com/learning/topics/job-interviewing' },
+          { title: 'Critical Thinking Skills for the Professional', type: 'Coursera · UC Davis', tag: 'Analytical Frameworks', url: 'https://www.coursera.org/learn/critical-thinking-skills' },
+          { title: 'Problem Solving & Decision Making', type: 'IBM SkillsBuild', tag: 'Verified Credential', url: 'https://skillsbuild.org/' },
+          { title: 'Domain Interview Practice', type: 'PATHFINDER Simulator', tag: 'Written or Voice Mode', isInternalInterview: true }
+        ]
+      },
+      {
+        day: 4,
+        title: 'Workplace Collaboration & Feedback',
+        summary: 'Communicate clearly across diverse teams, manage deadlines, and respond constructively to feedback.',
+        task: 'Practice answering conflict resolution and deadline prioritization questions in Voice mode.',
+        duration: '30 mins',
+        resources: [
+          { title: 'Teamwork Skills: Communicating Effectively', type: 'Coursera · U. of Colorado', tag: 'Collaboration Track', url: 'https://www.coursera.org/learn/teamwork-skills-effective-communication' },
+          { title: 'Agile & Cross-Functional Workflows', type: 'IBM SkillsBuild', tag: 'Modern Workplace', url: 'https://skillsbuild.org/' },
           { title: 'Voice Interview Practice', type: 'PATHFINDER Simulator', tag: 'Mic & Transcript Mode', isInternalInterview: true }
         ]
       },
       {
-        day: 6,
-        title: 'Mini Project: Portfolio & Pitch',
-        summary: 'Present architecture decisions, challenges solved, and tools used in your capstone project.',
-        task: 'Deliver a 5-question full simulation run covering both technical depth and teamwork.',
+        day: 5,
+        title: 'Practice Exercises: Written & Voice',
+        summary: 'Combine written and voice mock questions under realistic clarity and concept criteria.',
+        task: 'Score 75+ on at least 3 consecutive questions in the AI Interview Simulator.',
         duration: '40 mins',
         resources: [
-          { title: 'Software Engineering Capstone', type: 'Coursera · IBM', tag: 'Portfolio Showcase', url: 'https://www.coursera.org/professional-certificates/ibm-full-stack-cloud-developer' },
-          { title: 'Cisco Career Advice & Prep', type: 'Cisco Networking Academy', tag: 'Tech Resume & Pitch', url: 'https://www.netacad.com/careers/career-advice' },
+          { title: 'The Art of Job Interviewing', type: 'edX', tag: 'Interactive Practice', url: 'https://www.edx.org/learn/job-interviews' },
+          { title: 'Communication Strategies for a Virtual Age', type: 'Coursera · U. of Toronto', tag: 'Executive Presence', url: 'https://www.coursera.org/learn/communication-strategies-virtual-age' },
           { title: 'Full Mock Interview Run', type: 'PATHFINDER Simulator', tag: 'Complete 5 Questions', isInternalInterview: true }
+        ]
+      },
+      {
+        day: 6,
+        title: 'Mini Project: Portfolio & Case Pitch',
+        summary: 'Present methodology, challenges solved, and outcomes in your academic or personal portfolio.',
+        task: 'Deliver a 5-question full simulation run covering both domain depth and teamwork.',
+        duration: '40 mins',
+        resources: [
+          { title: 'Personal Branding & Portfolio Building', type: 'Coursera · U. of Virginia', tag: 'Portfolio Showcase', url: 'https://www.coursera.org/learn/personal-branding' },
+          { title: 'Coursera Career Academy', type: 'Coursera', tag: 'Role-Based Certificates', url: 'https://www.coursera.org/career-academy' },
+          { title: 'Verified Digital Portfolio', type: 'PATHFINDER Portfolio', tag: 'Review Your Credentials', isInternalTest: true }
         ]
       },
       {
@@ -296,8 +297,8 @@ const ROADMAP_TRACKS = {
         duration: '20 mins',
         isAssessmentDay: true,
         resources: [
-          { title: 'Cisco Digital Badges Directory', type: 'Cisco Networking Academy', tag: 'Verify Credentials', url: 'https://www.netacad.com/careers/digital-badges' },
           { title: 'Coursera Career Academy', type: 'Coursera', tag: 'Role-Based Certificates', url: 'https://www.coursera.org/career-academy' },
+          { title: 'IBM SkillsBuild Credentials', type: 'IBM SkillsBuild', tag: 'Digital Badges', url: 'https://skillsbuild.org/' },
           { title: 'PATHFINDER Diagnostic Skill Test', type: 'PATHFINDER Assessment', tag: 'Verify Radar Score', isInternalTest: true }
         ]
       }
@@ -305,7 +306,111 @@ const ROADMAP_TRACKS = {
   }
 };
 
-const STORAGE_KEY = 'pathfinder_learning_roadmap_v1';
+function buildCustomDomainTrack(domain) {
+  const fieldLabel = domain.displayTitle || domain.title;
+  const s1 = domain.skills[0] || `${fieldLabel} Foundations`;
+  const s2 = domain.skills[1] || `${fieldLabel} Methodology`;
+  const s3 = domain.skills[2] || `${fieldLabel} Analysis`;
+  const s4 = domain.skills[3] || 'Professional Communication';
+  const queryEncoded = encodeURIComponent(fieldLabel);
+
+  return {
+    id: `domain_${domain.id}`,
+    title: `${fieldLabel} Mastery Track`,
+    tag: `TAILORED FOR ${fieldLabel.toUpperCase()}`,
+    duration: '7 Days · 35 mins/day',
+    description: `Build core competencies in ${fieldLabel}, practice applied case tasks, and validate your readiness.`,
+    days: [
+      {
+        day: 1,
+        title: `${s1} Foundations`,
+        summary: `Review key terminology, core principles, and foundational frameworks in ${fieldLabel}.`,
+        task: `Summarize 3 essential principles in ${s1} and write a practical real-world example for each.`,
+        duration: '35 mins',
+        resources: [
+          { title: `${fieldLabel} Specialization Courses`, type: 'Coursera', tag: 'University & Industry', url: `https://www.coursera.org/search?query=${queryEncoded}` },
+          { title: `${fieldLabel} Professional Courses`, type: 'edX', tag: 'Academic Track', url: `https://www.edx.org/search?q=${queryEncoded}` },
+          { title: `Beginner ${fieldLabel} Assessment`, type: 'PATHFINDER Assessment', tag: 'Diagnostic Check', isInternalTest: true }
+        ]
+      },
+      {
+        day: 2,
+        title: `${s2} & Applied Techniques`,
+        summary: `Deepen your practical execution in ${s2} using standard workflows and quality criteria.`,
+        task: `Complete a structured exercise applying ${s2} to a realistic ${fieldLabel} scenario.`,
+        duration: '40 mins',
+        resources: [
+          { title: `Applied ${s2} Workshops`, type: 'Coursera', tag: 'Hands-On Module', url: `https://www.coursera.org/search?query=${encodeURIComponent(s2)}` },
+          { title: `${fieldLabel} Essential Training`, type: 'LinkedIn Learning', tag: 'Industry Skills', url: `https://www.linkedin.com/learning/search?keywords=${queryEncoded}` },
+          { title: `${fieldLabel} Mock Interview`, type: 'PATHFINDER Simulator', tag: 'Practice Explaining Concepts', isInternalInterview: true }
+        ]
+      },
+      {
+        day: 3,
+        title: `${s3} & Case Evaluation`,
+        summary: `Learn how specialists in ${fieldLabel} evaluate evidence, diagnose issues, and justify decisions.`,
+        task: `Analyze a sample ${fieldLabel} case study and outline 3 clear, evidence-backed recommendations.`,
+        duration: '40 mins',
+        resources: [
+          { title: `Critical Analysis in ${fieldLabel}`, type: 'Coursera', tag: 'Analytical Track', url: `https://www.coursera.org/search?query=${encodeURIComponent(s3)}` },
+          { title: 'Critical Thinking & Problem Solving', type: 'IBM SkillsBuild', tag: 'Verified Credential', url: 'https://skillsbuild.org/' },
+          { title: `Intermediate ${fieldLabel} Exam`, type: 'PATHFINDER Assessment', tag: 'Level 2 Challenge', isInternalTest: true }
+        ]
+      },
+      {
+        day: 4,
+        title: `${s4} & Stakeholder Clarity`,
+        summary: `Translate specialized ${fieldLabel} insights into clear, persuasive written and spoken communication.`,
+        task: `Practice answering 3 ${fieldLabel} questions in Voice mode focusing on clarity and structure.`,
+        duration: '35 mins',
+        resources: [
+          { title: 'Effective Professional Communication', type: 'Coursera', tag: 'Communication Track', url: 'https://www.coursera.org/learn/wharton-communication-skills' },
+          { title: 'Professional Skills & Workplace Readiness', type: 'IBM SkillsBuild', tag: 'Digital Badge', url: 'https://skillsbuild.org/students/course-catalog/professional-skills' },
+          { title: 'Voice Interview Simulator', type: 'PATHFINDER Simulator', tag: 'Mic & Transcript Practice', isInternalInterview: true }
+        ]
+      },
+      {
+        day: 5,
+        title: `Practice Drills in ${fieldLabel}`,
+        summary: `Reinforce speed, accuracy, and domain depth across mixed conceptual and practical scenarios.`,
+        task: `Complete a full set of ${fieldLabel} questions in the Interview Simulator and aim for 75%+ average.`,
+        duration: '40 mins',
+        resources: [
+          { title: `Advanced ${fieldLabel} Topics`, type: 'edX', tag: 'University Modules', url: `https://www.edx.org/search?q=${queryEncoded}` },
+          { title: `${fieldLabel} Career Pathways`, type: 'Coursera Career Academy', tag: 'Role Preparation', url: 'https://www.coursera.org/career-academy' },
+          { title: `${fieldLabel} Interview Practice`, type: 'PATHFINDER Simulator', tag: 'Written & Voice', isInternalInterview: true }
+        ]
+      },
+      {
+        day: 6,
+        title: `Mini Project: ${fieldLabel} Portfolio Piece`,
+        summary: `Synthesize your skills into a concrete deliverable you can showcase in your Verified Digital Portfolio.`,
+        task: `Draft a complete ${fieldLabel} case brief or project summary and add it to your Profile credentials.`,
+        duration: '50 mins',
+        resources: [
+          { title: `${fieldLabel} Guided Projects`, type: 'Coursera', tag: 'Portfolio Project', url: `https://www.coursera.org/search?query=${queryEncoded}%20project` },
+          { title: 'Personal Branding & Portfolio Showcase', type: 'Coursera', tag: 'Career Readiness', url: 'https://www.coursera.org/learn/personal-branding' },
+          { title: `Advanced ${fieldLabel} Exam`, type: 'PATHFINDER Assessment', tag: 'Level 3 Challenge', isInternalTest: true }
+        ]
+      },
+      {
+        day: 7,
+        title: 'Retake Skill Assessment',
+        summary: `Validate your ${fieldLabel} progress in Skill Testing and unlock higher mastery tiers on your Skill Tree.`,
+        task: `Complete your diagnostic assessment in Skill Testing and verify your updated radar chart score.`,
+        duration: '20 mins',
+        isAssessmentDay: true,
+        resources: [
+          { title: `${fieldLabel} Professional Certificates`, type: 'Coursera', tag: 'Career Credential', url: `https://www.coursera.org/search?query=${queryEncoded}` },
+          { title: 'IBM SkillsBuild Credentials', type: 'IBM SkillsBuild', tag: 'Digital Badges', url: 'https://skillsbuild.org/' },
+          { title: 'PATHFINDER Diagnostic Skill Test', type: 'PATHFINDER Assessment', tag: 'Verify Radar Score', isInternalTest: true }
+        ]
+      }
+    ]
+  };
+}
+
+const STORAGE_KEY = 'pathfinder_learning_roadmap_v2';
 
 function LearningRoadmap({ onNavigate }) {
   const savedUser = useMemo(() => {
@@ -316,19 +421,41 @@ function LearningRoadmap({ onNavigate }) {
     }
   }, []);
 
-  const defaultTrackId = useMemo(() => {
-    const field = String(savedUser.fieldOfStudy || '').toLowerCase();
-    if (field.includes('data') || field.includes('management information')) {
-      return 'sql';
+  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
+
+  const roadmapTracks = useMemo(() => {
+    const customDomainTrack = buildCustomDomainTrack(domain);
+    const isTechDomain = [
+      'softwareEngineering',
+      'data',
+      'cybersecurity',
+      'informationTechnology'
+    ].includes(domain.id);
+
+    if (isTechDomain) {
+      return {
+        [customDomainTrack.id]: customDomainTrack,
+        sql: STATIC_ROADMAP_TRACKS.sql,
+        python: STATIC_ROADMAP_TRACKS.python,
+        interview: STATIC_ROADMAP_TRACKS.interview
+      };
     }
-    if (field.includes('computer science') || field.includes('software')) {
+
+    return {
+      [customDomainTrack.id]: customDomainTrack,
+      interview: STATIC_ROADMAP_TRACKS.interview
+    };
+  }, [domain]);
+
+  const defaultTrackId = useMemo(() => {
+    if (domain.id === 'data' || domain.id === 'managementInformationSystems') {
+      return roadmapTracks.sql ? 'sql' : `domain_${domain.id}`;
+    }
+    if (domain.id === 'softwareEngineering') {
       return 'python';
     }
-    if (field.includes('cyber') || field.includes('information technology') || field.includes('network')) {
-      return 'interview';
-    }
-    return 'sql';
-  }, [savedUser.fieldOfStudy]);
+    return `domain_${domain.id}`;
+  }, [domain, roadmapTracks]);
 
   const [savedState, setSavedState] = useState(() => {
     try {
@@ -340,15 +467,22 @@ function LearningRoadmap({ onNavigate }) {
     return {
       activeTrack: defaultTrackId,
       tracks: {
-        sql: { completedDays: [1, 2], selectedDay: 3 },
+        [defaultTrackId]: { completedDays: [1], selectedDay: 2 },
+        sql: { completedDays: [1], selectedDay: 2 },
         python: { completedDays: [1], selectedDay: 2 },
         interview: { completedDays: [1], selectedDay: 2 }
       }
     };
   });
 
-  const activeTrackId = savedState.activeTrack || defaultTrackId;
-  const currentTrack = ROADMAP_TRACKS[activeTrackId] || ROADMAP_TRACKS.sql;
+  const activeTrackId =
+    savedState.activeTrack && roadmapTracks[savedState.activeTrack]
+      ? savedState.activeTrack
+      : defaultTrackId;
+
+  const currentTrack =
+    roadmapTracks[activeTrackId] || Object.values(roadmapTracks)[0];
+
   const trackProgress = savedState.tracks?.[activeTrackId] || {
     completedDays: [],
     selectedDay: 1
@@ -463,7 +597,7 @@ function LearningRoadmap({ onNavigate }) {
           <div className="rm-header-left">
             <div className="rm-eyebrow-pill">
               <Sparkles size={13} />
-              <span>PERSONALIZED STUDY PLAN · SCREEN 08</span>
+              <span>PERSONALIZED STUDY PLAN · {(domain.displayTitle || domain.title).toUpperCase()}</span>
             </div>
 
             <div className="rm-title-row">
@@ -473,7 +607,7 @@ function LearningRoadmap({ onNavigate }) {
                   Learning <span>Roadmap</span>
                 </h1>
                 <p className="rm-page-subtitle">
-                  Complete daily tasks backed by certified courses from Coursera, Cisco Networking Academy, IBM, and Harvard CS50.
+                  Complete daily tasks tailored to {domain.displayTitle || domain.title} backed by certified courses and hands-on assessments.
                 </p>
               </div>
             </div>
@@ -515,7 +649,7 @@ function LearningRoadmap({ onNavigate }) {
           </div>
 
           <div className="rm-track-pills">
-            {Object.values(ROADMAP_TRACKS).map((track) => (
+            {Object.values(roadmapTracks).map((track) => (
               <button
                 key={track.id}
                 type="button"
@@ -687,7 +821,7 @@ function LearningRoadmap({ onNavigate }) {
                 <div className="rm-resources-footer-note">
                   <Sparkles size={15} />
                   <span>
-                    Verified courses from Coursera, Cisco Networking Academy, IBM, Microsoft & Harvard CS50.
+                    Verified courses from Coursera, edX, IBM SkillsBuild, LinkedIn Learning & PATHFINDER Assessments.
                   </span>
                 </div>
 

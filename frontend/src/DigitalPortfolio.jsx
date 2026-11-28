@@ -20,6 +20,7 @@ import {
   FileText,
   X
 } from 'lucide-react';
+import { resolveUserDomain } from './utils/domainEngine';
 import './DigitalPortfolio.css';
 
 const PORTFOLIO_STORAGE_KEY = 'pathfinder_digital_portfolio_v1';
@@ -33,9 +34,16 @@ function DigitalPortfolio({ onNavigate }) {
     }
   }, []);
 
+  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
+  const fieldLabel = domain.displayTitle || domain.title;
+
   const roadmapState = useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem('pathfinder_learning_roadmap_v1')) || {};
+      return (
+        JSON.parse(localStorage.getItem('pathfinder_learning_roadmap_v2')) ||
+        JSON.parse(localStorage.getItem('pathfinder_learning_roadmap_v1')) ||
+        {}
+      );
     } catch {
       return {};
     }
@@ -76,8 +84,8 @@ function DigitalPortfolio({ onNavigate }) {
 
   const displayName = savedUser.fullName || 'Sara Ahmed';
   const displayHeadline = savedUser.fieldOfStudy
-    ? `${savedUser.fieldOfStudy} Student`
-    : 'Computer Science Student';
+    ? `${savedUser.fieldOfStudy} Candidate`
+    : `${fieldLabel} Candidate`;
 
   const initials = useMemo(() => {
     return displayName
@@ -131,37 +139,41 @@ function DigitalPortfolio({ onNavigate }) {
           evidence:
             totalPassedLevels > 0
               ? `Assessment Score: ${computedScore}%`
-              : `Proficiency Level: ${level} · Practical Challenge: Completed`,
+              : `Proficiency Level: ${level} · ${fieldLabel} Verified`,
           verified: true
         };
       });
     }
 
-    return [
-      {
-        id: 'default-py',
-        name: 'Python',
-        evidence: `Assessment Score: ${latestScore || 82}%`,
-        verified: true
-      },
-      {
-        id: 'default-sql',
-        name: 'SQL',
-        evidence: 'Assessment Score: 75%',
-        verified: true
-      },
-      {
-        id: 'default-net',
-        name: 'Networking',
-        evidence: 'Practical Challenge: Completed',
-        verified: true
-      }
-    ];
-  }, [savedUser]);
+    return domain.skills.slice(0, 3).map((skillName, idx) => ({
+      id: `domain-default-${idx}`,
+      name: skillName,
+      evidence:
+        latestScore > 0
+          ? `Assessment Score: ${Math.max(72, latestScore - idx * 4)}%`
+          : `${fieldLabel} Core Competency`,
+      verified: true
+    }));
+  }, [savedUser, domain, fieldLabel]);
 
   const projectsList = useMemo(() => {
     const derivedProjects = [];
     const tracks = roadmapState.tracks || {};
+    const activeDomainTrackKey = `domain_${domain.id}`;
+
+    if (
+      Array.isArray(tracks[activeDomainTrackKey]?.completedDays) &&
+      tracks[activeDomainTrackKey].completedDays.includes(6)
+    ) {
+      derivedProjects.push({
+        id: 'proj-domain-capstone',
+        title: `${fieldLabel} Applied Portfolio Deliverable`,
+        tech: domain.skills.slice(0, 3).join(' · '),
+        description: `Completed end-to-end ${fieldLabel} practical case brief and methodology showcase.`,
+        verifiedBy: 'Learning Roadmap Day 6 Mini Project',
+        repoUrl: ''
+      });
+    }
 
     if (Array.isArray(tracks.sql?.completedDays) && tracks.sql.completedDays.includes(6)) {
       derivedProjects.push({
@@ -185,27 +197,43 @@ function DigitalPortfolio({ onNavigate }) {
       });
     }
 
+    const userProjectCreds = (Array.isArray(savedUser.credentials) ? savedUser.credentials : [])
+      .filter((c) => c.type === 'Project')
+      .map((c, idx) => ({
+        id: `profile-proj-${idx}`,
+        title: c.title,
+        tech: `${fieldLabel} · ${c.issuer || 'Verified Build'}`,
+        description: `Verified domain project completed in ${c.year || '2026'}.`,
+        verifiedBy: c.proofName ? `Verified Proof (${c.proofName})` : 'Profile Project Entry',
+        repoUrl: ''
+      }));
+
     const baseProjects = [
       {
-        id: 'proj-pathfinder',
-        title: 'PATHFINDER AI Career Readiness System',
-        tech: 'React · Evidence Engine · Data Visualization',
-        description: 'End-to-end diagnostic platform evaluating technical assessments, interview metrics, and skill trees.',
+        id: 'proj-domain-showcase',
+        title: `${fieldLabel} Applied Case & Research Portfolio`,
+        tech: domain.skills.slice(0, 3).join(' · ') || fieldLabel,
+        description: `Structured portfolio demonstrating practical mastery in ${domain.skills.slice(0, 2).join(' and ') || fieldLabel}.`,
         verifiedBy: 'Verified Capstone Build',
         repoUrl: ''
       },
       {
-        id: 'proj-network-lab',
-        title: 'Enterprise VLAN & Packet Diagnostics Lab',
-        tech: 'TCP/IP · Wireshark · Linux',
-        description: 'Configured segmented subnet routing and resolved latency bottlenecks across simulated nodes.',
+        id: 'proj-pathfinder',
+        title: `PATHFINDER AI ${fieldLabel} Readiness Evaluation`,
+        tech: `${fieldLabel} · Diagnostic Assessment · AI Interview`,
+        description: `Completed structured competency diagnostics and role-readiness calibration in ${fieldLabel}.`,
         verifiedBy: 'Practical Challenge Verified',
         repoUrl: ''
       }
     ];
 
-    return [...portfolioPrefs.customProjects, ...derivedProjects, ...baseProjects];
-  }, [roadmapState, portfolioPrefs.customProjects]);
+    return [
+      ...portfolioPrefs.customProjects,
+      ...userProjectCreds,
+      ...derivedProjects,
+      ...baseProjects
+    ];
+  }, [roadmapState, portfolioPrefs.customProjects, savedUser.credentials, domain, fieldLabel]);
 
   const certificatesList = useMemo(() => {
     const userCreds = Array.isArray(savedUser.credentials) ? savedUser.credentials : [];
@@ -232,7 +260,7 @@ function DigitalPortfolio({ onNavigate }) {
           id: `edu-${idx}`,
           title: `${edu.degree}${edu.major ? ` in ${edu.major}` : ''}`,
           issuer: edu.institution || 'University Record',
-          date: edu.graduationYear || '2026',
+          date: edu.year || edu.graduationYear || '2026',
           verified: Boolean(edu.proofName),
           proofLabel: edu.proofName ? 'Academic Transcript Verified' : 'Academic Record'
         });
@@ -241,9 +269,13 @@ function DigitalPortfolio({ onNavigate }) {
 
     Object.entries(specs).forEach(([specKey, val]) => {
       if (Array.isArray(val.passedLevels) && val.passedLevels.length > 0) {
+        const label =
+          specKey === domain.id || specKey === 'custom'
+            ? fieldLabel
+            : specKey.toUpperCase();
         items.push({
           id: `exam-badge-${specKey}`,
-          title: `PATHFINDER Verified Assessment: ${specKey.toUpperCase()}`,
+          title: `PATHFINDER Verified Assessment: ${label}`,
           issuer: 'PATHFINDER AI Diagnostic Engine',
           date: `Best Score: ${val.latestScore || 80}%`,
           verified: true,
@@ -255,16 +287,16 @@ function DigitalPortfolio({ onNavigate }) {
     if (items.length === 0) {
       items.push({
         id: 'default-cert-1',
-        title: 'SQL & Relational Databases Diagnostic Badge',
+        title: `${fieldLabel} Competency Diagnostic Badge`,
         issuer: 'PATHFINDER AI · Industry Benchmark',
-        date: 'Score: 78%',
+        date: 'Verified Profile',
         verified: true,
         proofLabel: 'Cryptographically Timestamped'
       });
     }
 
     return items;
-  }, [savedUser]);
+  }, [savedUser, domain.id, fieldLabel]);
 
   const handleToggleVisibility = () => {
     setPortfolioPrefs((prev) => ({
@@ -299,7 +331,7 @@ function DigitalPortfolio({ onNavigate }) {
     const created = {
       id: `custom-proj-${Date.now()}`,
       title: newProject.title.trim(),
-      tech: newProject.tech.trim() || 'Full-Stack / Technical Build',
+      tech: newProject.tech.trim() || `${fieldLabel} · Applied Deliverable`,
       description:
         newProject.description.trim() ||
         'Verified portfolio project added by candidate.',
@@ -324,6 +356,12 @@ function DigitalPortfolio({ onNavigate }) {
     return Code2;
   };
 
+  const avatarSrc = savedUser.profilePicture || savedUser.avatar;
+  const uniName =
+    savedUser.university ||
+    (Array.isArray(savedUser.educations) && savedUser.educations[0]?.institution) ||
+    '';
+
   return (
     <div className="portfolio-page-wrapper">
       <div className="dp-bg-glow dp-glow-1" />
@@ -334,7 +372,7 @@ function DigitalPortfolio({ onNavigate }) {
           <div className="dp-header-left">
             <div className="dp-eyebrow-pill">
               <Sparkles size={13} />
-              <span>CREDENTIAL SHOWCASE · SCREEN 11</span>
+              <span>CREDENTIAL SHOWCASE · {fieldLabel.toUpperCase()}</span>
             </div>
 
             <div className="dp-title-row">
@@ -344,7 +382,7 @@ function DigitalPortfolio({ onNavigate }) {
                   Verified Digital <span>Portfolio</span>
                 </h1>
                 <p className="dp-page-subtitle">
-                  Showcase your verified skills, completed projects, and credentials with employers via a shareable link or PDF export.
+                  Showcase your verified {fieldLabel} skills, completed projects, and credentials with employers via a shareable link or PDF export.
                 </p>
               </div>
             </div>
@@ -368,9 +406,9 @@ function DigitalPortfolio({ onNavigate }) {
         <section className="dp-main-card">
           <div className="dp-profile-top-row">
             <div className="dp-candidate-identity">
-              {savedUser.avatar ? (
+              {avatarSrc ? (
                 <img
-                  src={savedUser.avatar}
+                  src={avatarSrc}
                   alt={displayName}
                   className="dp-avatar-img"
                 />
@@ -386,8 +424,8 @@ function DigitalPortfolio({ onNavigate }) {
                   </span>
                 </div>
                 <p className="dp-candidate-role">{displayHeadline}</p>
-                {savedUser.university && (
-                  <span className="dp-candidate-uni">{savedUser.university}</span>
+                {uniName && (
+                  <span className="dp-candidate-uni">{uniName}</span>
                 )}
               </div>
             </div>
@@ -623,7 +661,7 @@ function DigitalPortfolio({ onNavigate }) {
                 <input
                   type="text"
                   required
-                  placeholder="e.g., Smart Hospital Appointment System"
+                  placeholder={`e.g., ${fieldLabel} Capstone Case Study`}
                   value={newProject.title}
                   onChange={(e) =>
                     setNewProject({ ...newProject, title: e.target.value })
@@ -632,10 +670,10 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>Technologies Used</label>
+                <label>Tools / Core Competencies Used</label>
                 <input
                   type="text"
-                  placeholder="e.g., React, Node.js, PostgreSQL"
+                  placeholder={`e.g., ${domain.skills.slice(0, 3).join(', ')}`}
                   value={newProject.tech}
                   onChange={(e) =>
                     setNewProject({ ...newProject, tech: e.target.value })
@@ -656,10 +694,10 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>GitHub / Live Demo Link (Optional)</label>
+                <label>Portfolio / Demo Link (Optional)</label>
                 <input
                   type="url"
-                  placeholder="https://github.com/..."
+                  placeholder="https://..."
                   value={newProject.repoUrl}
                   onChange={(e) =>
                     setNewProject({ ...newProject, repoUrl: e.target.value })

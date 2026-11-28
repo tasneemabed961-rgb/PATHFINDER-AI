@@ -5,14 +5,14 @@ import {
   Star, Volume2, Play, Square, Headphones, Sparkles, AudioLines,
   Trophy, FileText, ChevronRight, AlertCircle, Pause, Target, Zap
 } from 'lucide-react';
-
+import { resolveUserDomain } from './utils/domainEngine';
 import './InterviewSimulator.css';
 
 // ==========================================
-// INTERVIEW QUESTIONS
+// DEFAULT INTERVIEW QUESTIONS (SOFTWARE)
 // ==========================================
 
-const interviewQuestions = {
+const defaultInterviewQuestions = {
   technical: [
     {
       question: 'What is the difference between a list and a tuple in Python?',
@@ -38,56 +38,6 @@ const interviewQuestions = {
       question: 'What is an API and why is it important?',
       hint: 'Think about communication between different applications.',
       keywords: ['api', 'application', 'communication', 'request', 'data']
-    },
-    {
-      question: 'Can you explain the concept of object-oriented programming?',
-      hint: 'Mention classes, objects, inheritance, and encapsulation.',
-      keywords: ['object', 'class', 'inheritance', 'encapsulation', 'methods']
-    },
-    {
-      question: 'What is the difference between SQL and NoSQL databases?',
-      hint: 'Compare their structure, flexibility, and common use cases.',
-      keywords: ['sql', 'nosql', 'relational', 'document', 'tables', 'database']
-    },
-    {
-      question: 'How do you make a website responsive?',
-      hint: 'Think about CSS, media queries, and different screen sizes.',
-      keywords: ['responsive', 'css', 'media', 'mobile', 'screen', 'flexible']
-    },
-    {
-      question: 'What is version control and why do developers use Git?',
-      hint: 'Talk about collaboration, history, and tracking changes.',
-      keywords: ['git', 'version', 'control', 'commit', 'branch', 'changes']
-    },
-    {
-      question: 'What is the difference between synchronous and asynchronous programming?',
-      hint: 'Explain how tasks are executed and how waiting is handled.',
-      keywords: ['synchronous', 'asynchronous', 'execute', 'wait', 'promise']
-    },
-    {
-      question: 'How would you improve the performance of a slow application?',
-      hint: 'Consider optimization, database queries, and resource usage.',
-      keywords: ['performance', 'optimize', 'database', 'memory', 'loading']
-    },
-    {
-      question: 'What is the purpose of testing in software development?',
-      hint: 'Mention bugs, reliability, quality, and different testing types.',
-      keywords: ['testing', 'bugs', 'quality', 'reliability', 'unit']
-    },
-    {
-      question: 'Explain what React components are and how they work.',
-      hint: 'Think about reusable UI elements, props, and state.',
-      keywords: ['react', 'components', 'reusable', 'props', 'state']
-    },
-    {
-      question: 'What is the difference between authentication and authorization?',
-      hint: 'Think about identity verification versus access permissions.',
-      keywords: ['authentication', 'authorization', 'identity', 'access', 'security']
-    },
-    {
-      question: 'Describe a technical project you have worked on and the challenges you faced.',
-      hint: 'Explain the project, your contribution, the tools, and how you solved problems.',
-      keywords: ['project', 'problem', 'solution', 'team', 'developed', 'technology']
     }
   ],
 
@@ -128,44 +78,9 @@ const interviewQuestions = {
       keywords: ['team', 'collaboration', 'communication', 'role', 'result']
     },
     {
-      question: 'How do you handle disagreements with colleagues?',
-      hint: 'Focus on listening, respect, and finding solutions.',
-      keywords: ['disagreement', 'listen', 'respect', 'solution', 'communication']
-    },
-    {
       question: 'How do you prioritize multiple tasks with tight deadlines?',
       hint: 'Mention planning, urgency, organization, and time management.',
       keywords: ['prioritize', 'tasks', 'deadline', 'planning', 'time']
-    },
-    {
-      question: 'Tell me about a mistake you made and what you learned from it.',
-      hint: 'Show responsibility, reflection, and personal growth.',
-      keywords: ['mistake', 'learned', 'responsibility', 'improve', 'experience']
-    },
-    {
-      question: 'What motivates you to do your best work?',
-      hint: 'Think about goals, learning, challenges, and achievements.',
-      keywords: ['motivation', 'goals', 'learning', 'achievement', 'passion']
-    },
-    {
-      question: 'How do you receive and respond to constructive feedback?',
-      hint: 'Explain how you listen, reflect, and apply suggestions.',
-      keywords: ['feedback', 'listen', 'improve', 'suggestions', 'growth']
-    },
-    {
-      question: 'How would your previous teammates describe you?',
-      hint: 'Choose qualities and support them with real examples.',
-      keywords: ['team', 'reliable', 'communication', 'support', 'qualities']
-    },
-    {
-      question: 'What kind of work environment helps you perform best?',
-      hint: 'Discuss teamwork, communication, and working preferences.',
-      keywords: ['environment', 'teamwork', 'communication', 'support', 'focus']
-    },
-    {
-      question: 'Do you have any questions for us?',
-      hint: 'Ask about the team, company culture, responsibilities, or growth opportunities.',
-      keywords: ['company', 'team', 'culture', 'opportunities', 'growth']
     }
   ],
 
@@ -177,8 +92,8 @@ const interviewQuestions = {
     },
     {
       question: 'What skills can you bring to our team?',
-      hint: 'Mention your technical and communication skills.',
-      keywords: ['skills', 'technical', 'communication', 'team', 'contribute']
+      hint: 'Mention your field-specific and communication skills.',
+      keywords: ['skills', 'communication', 'team', 'contribute', 'knowledge']
     },
     {
       question: 'What do you hope to learn during this internship?',
@@ -186,59 +101,19 @@ const interviewQuestions = {
       keywords: ['learn', 'experience', 'skills', 'career', 'development']
     },
     {
-      question: 'Tell us about a university project you have completed.',
-      hint: 'Describe your contribution, tools, and final result.',
-      keywords: ['project', 'university', 'team', 'tools', 'result']
+      question: 'Tell us about a university project or assignment you have completed.',
+      hint: 'Describe your contribution, methods/tools, and final result.',
+      keywords: ['project', 'university', 'team', 'result', 'analysis']
     },
     {
-      question: 'How do you approach learning a completely new technology?',
+      question: 'How do you approach learning a completely new concept or tool in your field?',
       hint: 'Discuss research, practice, documentation, and experimentation.',
-      keywords: ['learn', 'technology', 'practice', 'research', 'documentation']
+      keywords: ['learn', 'practice', 'research', 'documentation', 'apply']
     },
     {
-      question: 'How would you handle a task you do not know how to complete?',
+      question: 'How would you handle a task you do not know how to complete at first?',
       hint: 'Explain how you research, ask questions, and solve problems.',
       keywords: ['task', 'research', 'questions', 'help', 'solution']
-    },
-    {
-      question: 'What programming languages or tools are you most comfortable using?',
-      hint: 'Mention your strongest tools and how you have used them.',
-      keywords: ['programming', 'languages', 'tools', 'experience', 'projects']
-    },
-    {
-      question: 'How do you manage your university responsibilities and deadlines?',
-      hint: 'Talk about planning, organization, and time management.',
-      keywords: ['university', 'time', 'planning', 'deadlines', 'organization']
-    },
-    {
-      question: 'Describe a situation where you had to solve a difficult problem.',
-      hint: 'Explain the challenge, your approach, and the result.',
-      keywords: ['problem', 'challenge', 'solution', 'approach', 'result']
-    },
-    {
-      question: 'What do you know about our company?',
-      hint: 'Show that you researched its products, mission, and work.',
-      keywords: ['company', 'research', 'products', 'mission', 'work']
-    },
-    {
-      question: 'Do you prefer working independently or with a team?',
-      hint: 'Explain your preference and how you adapt to both.',
-      keywords: ['independently', 'team', 'collaboration', 'flexibility', 'work']
-    },
-    {
-      question: 'How do you respond when you receive feedback on your work?',
-      hint: 'Show that you are open to learning and improving.',
-      keywords: ['feedback', 'improve', 'learning', 'suggestions', 'growth']
-    },
-    {
-      question: 'What would you do if you disagreed with your supervisor?',
-      hint: 'Discuss professional communication and respectful problem-solving.',
-      keywords: ['supervisor', 'communication', 'respect', 'discuss', 'solution']
-    },
-    {
-      question: 'What are your expectations from your internship mentor?',
-      hint: 'Talk about guidance, constructive feedback, and development.',
-      keywords: ['mentor', 'guidance', 'feedback', 'learning', 'development']
     },
     {
       question: 'Why should we select you for this internship?',
@@ -248,11 +123,7 @@ const interviewQuestions = {
   ]
 };
 
-// ==========================================
-// TECHNICAL ANSWER RUBRICS
-// ==========================================
-
-const technicalRubrics = [
+const defaultTechnicalRubrics = [
   [
     ['list', 'lists', 'square brackets'],
     ['tuple', 'tuples', 'parentheses'],
@@ -281,98 +152,59 @@ const technicalRubrics = [
     ['communication', 'communicate', 'connect'],
     ['request', 'response'],
     ['data', 'exchange']
-  ],
-  [
-    ['class', 'classes'],
-    ['object', 'objects'],
-    ['inheritance', 'inherit'],
-    ['encapsulation', 'encapsulate']
-  ],
-  [
-    ['sql', 'relational'],
-    ['nosql', 'non relational'],
-    ['tables', 'rows', 'columns'],
-    ['document', 'flexible', 'schema']
-  ],
-  [
-    ['responsive', 'adapt'],
-    ['css'],
-    ['media queries', 'media query'],
-    ['mobile', 'screen sizes', 'different devices']
-  ],
-  [
-    ['git', 'version control'],
-    ['commit', 'history', 'track changes'],
-    ['branch', 'branches'],
-    ['collaboration', 'team']
-  ],
-  [
-    ['synchronous', 'blocking', 'one after another'],
-    ['asynchronous', 'non blocking'],
-    ['wait', 'waiting'],
-    ['promise', 'async', 'await', 'callback']
-  ],
-  [
-    ['performance', 'slow', 'speed'],
-    ['optimize', 'optimization'],
-    ['database', 'queries'],
-    ['memory', 'loading', 'resources']
-  ],
-  [
-    ['testing', 'test cases'],
-    ['bugs', 'errors'],
-    ['quality', 'reliability'],
-    ['unit', 'integration', 'automated']
-  ],
-  [
-    ['react', 'component'],
-    ['reusable', 'reuse'],
-    ['props'],
-    ['state']
-  ],
-  [
-    ['authentication', 'identity', 'verify'],
-    ['authorization', 'permission', 'permissions'],
-    ['access'],
-    ['security', 'user']
-  ],
-  [
-    ['project'],
-    ['challenge', 'problem'],
-    ['solution', 'solved'],
-    ['tools', 'technology', 'developed']
   ]
 ];
 
-const modes = [
-  {
-    id: 'technical',
-    title: 'Technical Interview',
-    description: 'Challenge your technical knowledge.',
-    icon: Brain,
-    color: 'technical'
-  },
-  {
-    id: 'hr',
-    title: 'HR Interview',
-    description: 'Practice professional conversations.',
-    icon: Users,
-    color: 'hr'
-  },
-  {
-    id: 'internship',
-    title: 'Internship Interview',
-    description: 'Get ready for your first opportunity.',
-    icon: GraduationCap,
-    color: 'internship'
-  }
-];
+function buildDynamicInterviewPack(domain) {
+  const fieldLabel = domain.displayTitle || domain.title;
+  const customTech = domain.interview?.technical;
+
+  const technicalQuestions = Array.isArray(customTech) && customTech.length > 0
+    ? customTech
+    : defaultInterviewQuestions.technical;
+
+  const technicalRubrics = Array.isArray(customTech) && customTech.length > 0
+    ? customTech.map(item => item.rubric || item.keywords.map(k => [k]))
+    : defaultTechnicalRubrics;
+
+  const tailoredHr = [
+    {
+      question: `Tell me about yourself and why you chose ${fieldLabel} as your specialization.`,
+      hint: `Focus on your academic background in ${fieldLabel}, strengths, and future ambitions.`,
+      keywords: ['background', 'experience', 'skills', 'goals', 'career', ...fieldLabel.toLowerCase().split(/\s+/)]
+    },
+    ...defaultInterviewQuestions.hr.slice(1)
+  ];
+
+  const tailoredInternship = [
+    {
+      question: `Why are you interested in an internship in ${fieldLabel}?`,
+      hint: `Connect your ${fieldLabel} coursework and interests with real-world industry practice.`,
+      keywords: ['internship', 'interest', 'learning', 'career', 'opportunity', ...fieldLabel.toLowerCase().split(/\s+/)]
+    },
+    {
+      question: `What core skills from ${fieldLabel} can you bring to our team?`,
+      hint: `Mention your strongest ${fieldLabel} skills (${domain.skills.slice(0, 3).join(', ')}) and teamwork.`,
+      keywords: ['skills', 'team', 'contribute', ...domain.skills.map(s => s.toLowerCase())]
+    },
+    ...defaultInterviewQuestions.internship.slice(2)
+  ];
+
+  return {
+    questions: {
+      technical: technicalQuestions,
+      hr: tailoredHr,
+      internship: tailoredInternship
+    },
+    technicalRubrics
+  };
+}
 
 // ==========================================
 // STORAGE
 // ==========================================
 
-const STORAGE_KEY = 'pathfinder_interview_sessions_v3';
+const STORAGE_KEY = 'pathfinder_interview_sessions_v4';
 
 const emptySession = () => ({
   questionIndex: 0,
@@ -384,52 +216,20 @@ const emptySession = () => ({
   feedbackHistoryByQuestion: {}
 });
 
-const getSessionKey = (mode, type) => `${mode}_${type}`;
+const getSessionKey = (domainId, mode, type) => `${domainId}_${mode}_${type}`;
 
 const getSavedSessions = () => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-
     if (saved) {
       const parsed = JSON.parse(saved);
-
       if (parsed && parsed.sessions) {
         return parsed;
-      }
-    }
-
-    // Migrate the old session format.
-    const legacy = localStorage.getItem('pathfinder_interview_session');
-
-    if (legacy) {
-      const old = JSON.parse(legacy);
-
-      if (
-        old &&
-        ['technical', 'hr', 'internship'].includes(old.mode) &&
-        ['written', 'voice'].includes(old.interviewType)
-      ) {
-        const key = getSessionKey(old.mode, old.interviewType);
-
-        return {
-          activeKey: key,
-          sessions: {
-            [key]: {
-              ...emptySession(),
-              questionIndex: old.questionIndex || 0,
-              answer: old.answer || '',
-              feedback: old.feedback || null,
-              completed: !!old.completed,
-              sessionScores: old.sessionScores || []
-            }
-          }
-        };
       }
     }
   } catch (error) {
     console.error('Could not restore interview sessions:', error);
   }
-
   return { activeKey: null, sessions: {} };
 };
 
@@ -445,7 +245,7 @@ const saveSessions = data => {
 // EVALUATION
 // ==========================================
 
-const evaluateLocalAnswer = (answer, mode, questionIndex, question) => {
+const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRubrics) => {
   const cleanAnswer = answer.trim();
   const lower = cleanAnswer.toLowerCase();
   const words = cleanAnswer.split(/\s+/);
@@ -499,7 +299,7 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question) => {
     const groups = technicalRubrics[questionIndex] || [];
 
     const matchedGroups = groups.filter(group =>
-      group.some(term => lower.includes(term))
+      group.some(term => lower.includes(term.toLowerCase()))
     );
 
     conceptCoverage = groups.length
@@ -608,10 +408,48 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question) => {
 // ==========================================
 
 function InterviewSimulator({ onNavigate }) {
+  const userData = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
+    } catch {
+      return {};
+    }
+  })();
+
+  const domain = resolveUserDomain(userData);
+  const fieldLabel = domain.displayTitle || domain.title;
+  const { questions: interviewQuestions, technicalRubrics } = buildDynamicInterviewPack(domain);
+
+  const modes = [
+    {
+      id: 'technical',
+      title: `${fieldLabel} Interview`,
+      description: `Challenge your ${fieldLabel} knowledge.`,
+      icon: Brain,
+      color: 'technical'
+    },
+    {
+      id: 'hr',
+      title: 'HR Interview',
+      description: 'Practice professional conversations.',
+      icon: Users,
+      color: 'hr'
+    },
+    {
+      id: 'internship',
+      title: 'Internship Interview',
+      description: 'Get ready for your first opportunity.',
+      icon: GraduationCap,
+      color: 'internship'
+    }
+  ];
+
   const [initialData] = useState(() => getSavedSessions());
 
   const initialKey = initialData.activeKey;
-  const initialParts = initialKey ? initialKey.split('_') : [];
+  const initialParts = initialKey && initialKey.startsWith(`${domain.id}_`)
+    ? initialKey.replace(`${domain.id}_`, '').split('_')
+    : [];
 
   const [mode, setMode] = useState(
     ['technical', 'hr', 'internship'].includes(initialParts[0])
@@ -680,21 +518,16 @@ function InterviewSimulator({ onNavigate }) {
 
   const currentAttempt = attemptsByQuestion[questionIndex] || 0;
 
-  // Only successful answers can move to the next question.
   const canProceed = feedback
     ? mode === 'technical'
       ? feedback.status === 'correct'
       : feedback.status === 'strong'
     : false;
 
-  // ==========================================
-  // SAVE SESSION
-  // ==========================================
-
   const persistSession = (overrides = {}) => {
     if (!interviewType) return;
 
-    const key = getSessionKey(mode, interviewType);
+    const key = getSessionKey(domain.id, mode, interviewType);
     const existing = getSavedSessions();
 
     const session = {
@@ -724,7 +557,6 @@ function InterviewSimulator({ onNavigate }) {
 
   useEffect(() => {
     if (!interviewType) return;
-
     persistSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -738,10 +570,6 @@ function InterviewSimulator({ onNavigate }) {
     attemptsByQuestion,
     feedbackHistoryByQuestion
   ]);
-
-  // ==========================================
-  // CLEANUP
-  // ==========================================
 
   useEffect(() => {
     return () => {
@@ -770,10 +598,6 @@ function InterviewSimulator({ onNavigate }) {
     };
   }, [audioUrl]);
 
-  // ==========================================
-  // QUESTION VOICE
-  // ==========================================
-
   const speakQuestion = () => {
     if (!('speechSynthesis' in window)) {
       setVoiceError('Your browser does not support voice playback.');
@@ -783,7 +607,6 @@ function InterviewSimulator({ onNavigate }) {
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(currentQuestion.question);
-
     utterance.lang = 'en-US';
     utterance.rate = 0.9;
     utterance.pitch = 1;
@@ -799,10 +622,6 @@ function InterviewSimulator({ onNavigate }) {
     window.speechSynthesis?.cancel();
     setIsSpeaking(false);
   };
-
-  // ==========================================
-  // VOICE RECORDING
-  // ==========================================
 
   const startRecording = async () => {
     setVoiceError('');
@@ -828,7 +647,6 @@ function InterviewSimulator({ onNavigate }) {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
       streamRef.current = stream;
 
       const recorder = new MediaRecorder(stream);
@@ -861,20 +679,16 @@ function InterviewSimulator({ onNavigate }) {
 
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
-
         recognition.lang = 'en-US';
         recognition.continuous = true;
         recognition.interimResults = true;
 
         recognition.onresult = event => {
           let transcript = '';
-
           for (let i = 0; i < event.results.length; i++) {
             transcript += event.results[i][0].transcript + ' ';
           }
-
           const cleanTranscript = transcript.trim();
-
           setAnswer(cleanTranscript);
           answerRef.current = cleanTranscript;
         };
@@ -910,7 +724,6 @@ function InterviewSimulator({ onNavigate }) {
           ? 'Microphone permission was denied. Please allow microphone access.'
           : 'Unable to access your microphone. Please check your device.'
       );
-
       setIsRecording(false);
     }
   };
@@ -920,7 +733,6 @@ function InterviewSimulator({ onNavigate }) {
       try {
         recognitionRef.current.stop();
       } catch (error) {}
-
       recognitionRef.current = null;
     }
 
@@ -933,10 +745,6 @@ function InterviewSimulator({ onNavigate }) {
       setIsRecording(false);
     }
   };
-
-  // ==========================================
-  // EVALUATE ANSWER
-  // ==========================================
 
   const evaluateAnswer = () => {
     const cleanAnswer = answer.trim();
@@ -961,7 +769,8 @@ function InterviewSimulator({ onNavigate }) {
       cleanAnswer,
       mode,
       questionIndex,
-      currentQuestion
+      currentQuestion,
+      technicalRubrics
     );
 
     const nextAttemptNumber = currentAttempt + 1;
@@ -978,7 +787,6 @@ function InterviewSimulator({ onNavigate }) {
       [questionIndex]: [...oldHistory, result]
     };
 
-    // Keep the best score for this question.
     const updatedScores = [...sessionScores];
     const previousBest = updatedScores[questionIndex] || 0;
 
@@ -992,7 +800,6 @@ function InterviewSimulator({ onNavigate }) {
     setFeedbackHistoryByQuestion(updatedHistory);
     setSessionScores(updatedScores);
 
-    // Save everything immediately.
     persistSession({
       answer: cleanAnswer,
       feedback: result,
@@ -1001,27 +808,27 @@ function InterviewSimulator({ onNavigate }) {
       sessionScores: updatedScores
     });
 
-    // Save each attempt in the user profile.
     try {
-      const userData = JSON.parse(
+      const latestUser = JSON.parse(
         localStorage.getItem('pathfinder_user') || '{}'
       );
 
-      const previousResults = Array.isArray(userData.interviewResults)
-        ? userData.interviewResults
+      const previousResults = Array.isArray(latestUser.interviewResults)
+        ? latestUser.interviewResults
         : [];
 
       const resultId =
-        `${mode}_${interviewType}_${questionIndex}_${Date.now()}`;
+        `${domain.id}_${mode}_${interviewType}_${questionIndex}_${Date.now()}`;
 
       localStorage.setItem(
         'pathfinder_user',
         JSON.stringify({
-          ...userData,
+          ...latestUser,
           interviewResults: [
             ...previousResults,
             {
               ...result,
+              specialization: fieldLabel,
               resultId,
               attemptNumber: nextAttemptNumber
             }
@@ -1032,10 +839,6 @@ function InterviewSimulator({ onNavigate }) {
       console.error('Could not save interview results:', error);
     }
   };
-
-  // ==========================================
-  // RETRY ANSWER
-  // ==========================================
 
   const retryAnswer = () => {
     if (!feedback || canProceed) return;
@@ -1048,7 +851,6 @@ function InterviewSimulator({ onNavigate }) {
     setAudioUrl(null);
     setVoiceError('');
 
-    // Keep the same question and keep all previous attempts.
     persistSession({
       questionIndex,
       answer: '',
@@ -1060,13 +862,9 @@ function InterviewSimulator({ onNavigate }) {
     });
   };
 
-  // ==========================================
-  // LOAD / SWITCH SESSION
-  // ==========================================
-
   const loadSession = (newMode, newType) => {
     const data = getSavedSessions();
-    const key = getSessionKey(newMode, newType);
+    const key = getSessionKey(domain.id, newMode, newType);
     const session = data.sessions[key] || emptySession();
 
     saveSessions({
@@ -1112,12 +910,7 @@ function InterviewSimulator({ onNavigate }) {
     loadSession(mode, type);
   };
 
-  // ==========================================
-  // NEXT QUESTION
-  // ==========================================
-
   const nextQuestion = () => {
-    // Never allow moving forward after a failed or partial answer.
     if (!canProceed) return;
 
     stopSpeaking();
@@ -1150,13 +943,8 @@ function InterviewSimulator({ onNavigate }) {
     }
   };
 
-  // ==========================================
-  // RESTART
-  // ==========================================
-
   const restartInterview = () => {
     stopSpeaking();
-
     if (isRecording) stopRecording();
 
     const fresh = emptySession();
@@ -1186,20 +974,15 @@ function InterviewSimulator({ onNavigate }) {
       )
     : 0;
 
-  // ==========================================
-  // RENDER
-  // ==========================================
-
   return (
     <div className="interview-page">
 
       {/* HERO HEADER */}
-
       <header className="interview-hero">
         <div className="hero-content">
           <div className="interview-eyebrow">
             <Sparkles size={15} />
-            YOUR NEXT CAREER STARTS HERE
+            TAILORED FOR {fieldLabel.toUpperCase()}
           </div>
 
           <h1>
@@ -1240,7 +1023,6 @@ function InterviewSimulator({ onNavigate }) {
       </header>
 
       {/* INTERVIEW TYPE SELECTION */}
-
       <section className="interview-type-section">
         <div className="section-heading">
           <div>
@@ -1302,7 +1084,6 @@ function InterviewSimulator({ onNavigate }) {
       </section>
 
       {/* INTERVIEW CATEGORY */}
-
       {interviewType && (
         <section className="interview-modes">
           <div className="section-heading">
@@ -1341,11 +1122,8 @@ function InterviewSimulator({ onNavigate }) {
       )}
 
       {/* MAIN WORKSPACE */}
-
       {interviewType && (
         <main className="interview-workspace">
-
-          {/* PROGRESS */}
 
           <div className="interview-session-top">
             <div className="session-info">
@@ -1382,7 +1160,6 @@ function InterviewSimulator({ onNavigate }) {
           </div>
 
           {/* QUESTION PANEL */}
-
           <section className="interview-question-card">
             <div className="ai-interviewer-heading">
               <div className="bot-icon"><Bot size={28} /></div>
@@ -1411,7 +1188,7 @@ function InterviewSimulator({ onNavigate }) {
                 <h2>You Did It!</h2>
 
                 <p>
-                  Congratulations! You completed your interview.
+                  Congratulations! You completed your {fieldLabel} interview.
                   Every practice session brings you one step closer
                   to your dream career.
                 </p>
@@ -1450,7 +1227,7 @@ function InterviewSimulator({ onNavigate }) {
 
                   <span className="question-level">
                     <Sparkles size={14} />
-                    Interview Practice
+                    {fieldLabel}
                   </span>
                 </div>
 
@@ -1483,8 +1260,6 @@ function InterviewSimulator({ onNavigate }) {
                     </button>
                   </div>
                 )}
-
-                {/* ANSWER SECTION */}
 
                 <div className="answer-section">
 
@@ -1604,14 +1379,10 @@ function InterviewSimulator({ onNavigate }) {
                     </div>
                   )}
 
-                  {/* HINT */}
-
                   <div className="answer-hint">
                     <Lightbulb size={18} />
                     <span>{currentQuestion.hint}</span>
                   </div>
-
-                  {/* ERROR */}
 
                   {voiceError && (
                     <div className="voice-warning">
@@ -1620,8 +1391,6 @@ function InterviewSimulator({ onNavigate }) {
                     </div>
                   )}
 
-                  {/* ATTEMPT COUNTER */}
-
                   {currentAttempt > 0 && (
                     <div className="voice-warning">
                       <AlertCircle size={17} />
@@ -1629,8 +1398,6 @@ function InterviewSimulator({ onNavigate }) {
                       Keep improving your answer!
                     </div>
                   )}
-
-                  {/* ACTION BUTTONS */}
 
                   {!feedback ? (
                     <button
@@ -1668,7 +1435,6 @@ function InterviewSimulator({ onNavigate }) {
           </section>
 
           {/* FEEDBACK PANEL */}
-
           <aside className="interview-feedback-card">
             <div className="feedback-title">
               <div className="feedback-title-icon">
@@ -1722,12 +1488,10 @@ function InterviewSimulator({ onNavigate }) {
 
                   <p>
                     {mode === 'technical'
-                      ? 'Your answer was checked against the key technical concepts.'
+                      ? `Your answer was checked against key ${fieldLabel} concepts.`
                       : 'Your answer was assessed for relevance and communication quality.'
                     }
                   </p>
-
-                  {/* CLEAR RESULT */}
 
                   <div className="tip-item">
                     {canProceed
@@ -1751,8 +1515,6 @@ function InterviewSimulator({ onNavigate }) {
                   </div>
                 </div>
 
-                {/* SCORE BREAKDOWN */}
-
                 <div className="score-breakdown">
                   <h4>Score Breakdown</h4>
 
@@ -1775,8 +1537,6 @@ function InterviewSimulator({ onNavigate }) {
                   ))}
                 </div>
 
-                {/* TECHNICAL CONCEPT CHECK */}
-
                 {mode === 'technical' && (
                   <div className="improvement-tips">
                     <h4><Target size={18} /> Concept Check</h4>
@@ -1794,8 +1554,6 @@ function InterviewSimulator({ onNavigate }) {
                     </div>
                   </div>
                 )}
-
-                {/* SUGGESTIONS */}
 
                 <div className="improvement-tips">
                   <h4>
@@ -1818,7 +1576,6 @@ function InterviewSimulator({ onNavigate }) {
       )}
 
       {/* EMPTY STATE */}
-
       {!interviewType && (
         <section className="interview-start-empty">
           <div className="empty-icon"><Sparkles size={35} /></div>
@@ -1827,7 +1584,7 @@ function InterviewSimulator({ onNavigate }) {
 
           <p>
             Choose Written or Voice Interview above to begin
-            your personalized practice session.
+            your personalized {fieldLabel} practice session.
           </p>
 
           <div className="empty-steps">
@@ -1841,7 +1598,6 @@ function InterviewSimulator({ onNavigate }) {
       )}
 
       {/* FOOTER */}
-
       <footer className="interview-footer">
         <div className="footer-message">
           <div className="footer-icon"><Lightbulb size={20} /></div>

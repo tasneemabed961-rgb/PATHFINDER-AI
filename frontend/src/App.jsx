@@ -13,6 +13,7 @@ import DigitalPortfolio from './DigitalPortfolio';
 import Settings from './Settings';
 import AdminDashboard from './AdminDashboard';
 import Navbar from './components/Navbar';
+import ScreenStepperBar from './components/ScreenStepperBar';
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState('welcome');
@@ -35,6 +36,8 @@ function App() {
     'portfolio',
     'settings'
   ].includes(currentScreen);
+
+  const showStepper = showNavbar || currentScreen === 'admin';
 
   return (
     <>
@@ -126,6 +129,13 @@ function App() {
 
       {currentScreen === 'admin' && (
         <AdminDashboard
+          onNavigate={navigateTo}
+        />
+      )}
+
+      {showStepper && (
+        <ScreenStepperBar
+          currentScreen={currentScreen}
           onNavigate={navigateTo}
         />
       )}

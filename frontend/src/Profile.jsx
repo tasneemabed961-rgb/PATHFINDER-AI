@@ -25,10 +25,12 @@ import {
   Upload,
   Award,
   BookOpen,
-  FolderGit2
+  FolderGit2,
+  RefreshCw
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
 import './Profile.css';
+import { resolveUserDomain } from './utils/domainEngine';
 
 const FIELD_OPTIONS = [
   'Information Technology',
@@ -72,73 +74,112 @@ const GRADUATION_YEARS = [
 
 const FIELD_RECOMMENDATIONS = {
   'Information Technology': {
-    skills: ['Linux', 'Cloud Computing', 'Docker', 'Technical Support', 'Bash'],
-    interests: ['Cloud Infrastructure', 'DevOps', 'IT Security'],
+    skills: ['Linux', 'Cloud Computing', 'Docker', 'Technical Support', 'Bash', 'Networking'],
+    interests: ['Cloud Infrastructure', 'DevOps', 'IT Security', 'Enterprise Systems'],
     roles: [
       { title: 'Junior Cloud & Systems Engineer', base: 62, keywords: ['linux', 'cloud', 'networking', 'docker'] },
       { title: 'IT Operations & Infrastructure Intern', base: 65, keywords: ['networking', 'linux', 'python', 'sql'] }
     ]
   },
   'Computer Science': {
-    skills: ['Data Structures', 'Algorithms', 'Java', 'C++', 'Git'],
-    interests: ['Distributed Systems', 'AI Research', 'Backend Architecture'],
+    skills: ['Data Structures', 'Algorithms', 'Python', 'Java', 'C++', 'Git'],
+    interests: ['Distributed Systems', 'AI Research', 'Backend Architecture', 'Software Engineering'],
     roles: [
       { title: 'Software Engineer Intern', base: 64, keywords: ['python', 'java', 'algorithms', 'data structures', 'git'] },
       { title: 'Backend Systems Developer', base: 60, keywords: ['python', 'sql', 'java', 'c++'] }
     ]
   },
   'Software Engineering': {
-    skills: ['React', 'Node.js', 'TypeScript', 'REST APIs', 'Git'],
-    interests: ['Full-Stack Web', 'UI/UX Engineering', 'System Design'],
+    skills: ['React', 'Node.js', 'TypeScript', 'REST APIs', 'Git', 'SQL'],
+    interests: ['Full-Stack Web', 'UI/UX Engineering', 'System Design', 'Scalable Web Apps'],
     roles: [
       { title: 'Full-Stack Web Developer', base: 64, keywords: ['react', 'node.js', 'typescript', 'sql', 'python'] },
       { title: 'Frontend Software Engineer', base: 62, keywords: ['react', 'typescript', 'ui/ux', 'git'] }
     ]
   },
   Cybersecurity: {
-    skills: ['Network Security', 'Linux', 'Wireshark', 'Penetration Testing', 'Cryptography'],
-    interests: ['Ethical Hacking', 'SOC Analysis', 'Zero-Trust Security'],
+    skills: ['Network Security', 'Linux', 'Wireshark', 'Penetration Testing', 'Cryptography', 'SIEM'],
+    interests: ['Ethical Hacking', 'SOC Analysis', 'Zero-Trust Security', 'Incident Response'],
     roles: [
       { title: 'Junior SOC / Security Analyst', base: 65, keywords: ['networking', 'network security', 'linux', 'wireshark', 'python'] },
       { title: 'Penetration Testing Intern', base: 61, keywords: ['penetration testing', 'linux', 'cryptography', 'networking'] }
     ]
   },
   'Data Science & AI': {
-    skills: ['Machine Learning', 'Pandas', 'TensorFlow', 'Data Visualization', 'Statistics'],
-    interests: ['Generative AI', 'Deep Learning', 'Predictive Analytics'],
+    skills: ['Python', 'Machine Learning', 'Pandas', 'TensorFlow', 'Data Visualization', 'Statistics'],
+    interests: ['Generative AI', 'Deep Learning', 'Predictive Analytics', 'NLP'],
     roles: [
       { title: 'Junior AI / ML Engineer', base: 64, keywords: ['python', 'machine learning', 'pandas', 'tensorflow', 'sql'] },
       { title: 'Data Analyst Intern', base: 66, keywords: ['python', 'sql', 'pandas', 'data visualization'] }
     ]
   },
   'Computer Engineering': {
-    skills: ['Embedded C', 'Microcontrollers', 'Verilog', 'Linux', 'IoT'],
-    interests: ['Embedded Systems', 'Robotics', 'Hardware Acceleration'],
+    skills: ['Embedded C', 'Microcontrollers', 'Verilog', 'Linux', 'IoT', 'C++'],
+    interests: ['Embedded Systems', 'Robotics', 'Hardware Acceleration', 'Edge Computing'],
     roles: [
       { title: 'Embedded Systems Engineer', base: 63, keywords: ['embedded c', 'microcontrollers', 'linux', 'iot', 'python'] },
       { title: 'IoT Solutions Developer', base: 61, keywords: ['iot', 'networking', 'python', 'linux'] }
     ]
   },
   'Management Information Systems': {
-    skills: ['Power BI', 'Business Analysis', 'Excel', 'Agile', 'Database Design'],
-    interests: ['Product Management', 'Business Intelligence', 'Digital Transformation'],
+    skills: [
+      'SQL & Business Intelligence',
+      'ERP Systems (SAP / Oracle)',
+      'Power BI',
+      'Business Analysis',
+      'Systems Analysis & SDLC',
+      'Excel Advanced Analytics',
+      'Agile Project Management'
+    ],
+    interests: [
+      'Enterprise Digital Transformation',
+      'Business Intelligence & KPI Dashboards',
+      'Product Management',
+      'ERP Implementation & Consulting',
+      'IT Governance & Strategy'
+    ],
     roles: [
-      { title: 'Junior Business & Data Analyst', base: 65, keywords: ['sql', 'power bi', 'business analysis', 'excel'] },
-      { title: 'Associate Product Manager', base: 60, keywords: ['agile', 'business analysis', 'sql'] }
-    ]
-  },
-  Other: {
-    skills: ['Communication', 'Project Management', 'Data Analysis', 'Problem Solving', 'Git'],
-    interests: ['Tech Innovation', 'Product Strategy', 'Automation'],
-    roles: [
-      { title: 'Junior Technical Associate', base: 60, keywords: ['python', 'sql', 'problem solving'] },
-      { title: 'Digital Solutions Intern', base: 62, keywords: ['data analysis', 'communication', 'project management'] }
+      { title: 'Junior Business & Data Analyst', base: 66, keywords: ['sql', 'sql & business intelligence', 'power bi', 'business analysis', 'excel'] },
+      { title: 'ERP & Systems Analyst', base: 64, keywords: ['erp systems (sap / oracle)', 'systems analysis & sdlc', 'business analysis', 'sql'] },
+      { title: 'Associate Product Manager', base: 61, keywords: ['agile', 'agile project management', 'business analysis', 'product management'] }
     ]
   }
 };
 
+function getRecommendationsForField(fieldOption, rawCustomText) {
+  if (fieldOption !== 'Other' && FIELD_RECOMMENDATIONS[fieldOption]) {
+    return FIELD_RECOMMENDATIONS[fieldOption];
+  }
+  const resolved = resolveUserDomain({
+    fieldOfStudy: rawCustomText || fieldOption
+  });
+  return {
+    skills: resolved.skills,
+    interests: resolved.interests,
+    roles: resolved.roles
+  };
+}
+
+function resolveFieldOption(rawField) {
+  if (!rawField) return 'Information Technology';
+  const lower = rawField.toLowerCase();
+  if (lower.includes('mis') || lower.includes('management information')) {
+    return 'Management Information Systems';
+  }
+  const exact = FIELD_OPTIONS.find((f) => f.toLowerCase() === lower);
+  return exact || 'Other';
+}
+
 function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const savedUser = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
+
+  const initialFieldOption = resolveFieldOption(savedUser.fieldOfStudy);
+  const initialCustomText =
+    initialFieldOption === 'Other' ? savedUser.fieldOfStudy || '' : '';
+  const initialRecs = getRecommendationsForField(
+    initialFieldOption,
+    initialCustomText
+  );
 
   const initialSkills =
     Array.isArray(savedUser.skills) && savedUser.skills.length > 0
@@ -147,11 +188,11 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             ? { id: idx + 1, name: s, level: 'Intermediate' }
             : s
         )
-      : [
-          { id: 1, name: 'Python', level: 'Intermediate' },
-          { id: 2, name: 'SQL', level: 'Beginner' },
-          { id: 3, name: 'Networking', level: 'Advanced' }
-        ];
+      : initialRecs.skills.slice(0, 3).map((name, idx) => ({
+          id: idx + 1,
+          name,
+          level: idx === 0 ? 'Intermediate' : 'Beginner'
+        }));
 
   const initialEducations =
     Array.isArray(savedUser.educations)
@@ -161,7 +202,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
           {
             id: 1,
             institution: savedUser.education.university,
-            degree: savedUser.fieldOfStudy || 'Information Technology',
+            degree: savedUser.fieldOfStudy || initialFieldOption,
             year: savedUser.education.graduationYear || '2026',
             proofName: ''
           }
@@ -193,17 +234,17 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const [profilePicture, setProfilePicture] = useState(
     savedUser.profilePicture || ''
   );
-  const [fieldOfStudy, setFieldOfStudy] = useState(
-    savedUser.fieldOfStudy || 'Information Technology'
-  );
-  const [customField, setCustomField] = useState('');
+  const [fieldOfStudy, setFieldOfStudy] = useState(initialFieldOption);
+  const [customField, setCustomField] = useState(initialCustomText);
 
   const [careerGoal, setCareerGoal] = useState(
     savedUser.goal || savedUser.careerGoal || 'Improve My Skills'
   );
 
   const [interests, setInterests] = useState(
-    savedUser.interests || ['Networking', 'Cybersecurity']
+    Array.isArray(savedUser.interests) && savedUser.interests.length > 0
+      ? savedUser.interests
+      : initialRecs.interests.slice(0, 2)
   );
   const [newInterest, setNewInterest] = useState('');
 
@@ -229,8 +270,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const effectiveField =
     fieldOfStudy === 'Other' ? customField.trim() : fieldOfStudy.trim();
 
-  const currentRecs =
-    FIELD_RECOMMENDATIONS[fieldOfStudy] || FIELD_RECOMMENDATIONS.Other;
+  const currentRecs = getRecommendationsForField(fieldOfStudy, customField);
 
   const suggestedSkills = currentRecs.skills.filter(
     (rec) => !skills.some((s) => s.name.toLowerCase() === rec.toLowerCase())
@@ -239,6 +279,57 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const suggestedInterests = currentRecs.interests.filter(
     (rec) => !interests.some((i) => i.toLowerCase() === rec.toLowerCase())
   );
+
+  const handleFieldChange = (newField) => {
+    setFieldOfStudy(newField);
+    const nextRecs = getRecommendationsForField(newField, customField);
+
+    const allDefaultInterests = Object.values(FIELD_RECOMMENDATIONS).flatMap(
+      (r) => r.interests
+    );
+    const hasOnlyPresetInterests = interests.every((item) =>
+      allDefaultInterests.some((d) => d.toLowerCase() === item.toLowerCase())
+    );
+    if (hasOnlyPresetInterests) {
+      setInterests(nextRecs.interests.slice(0, 2));
+    }
+
+    const allDefaultSkills = Object.values(FIELD_RECOMMENDATIONS).flatMap(
+      (r) => r.skills
+    );
+    const hasOnlyPresetSkills = skills.every((sk) =>
+      allDefaultSkills.some((d) => d.toLowerCase() === sk.name.toLowerCase())
+    );
+    if (hasOnlyPresetSkills) {
+      setSkills(
+        nextRecs.skills.slice(0, 3).map((name, idx) => ({
+          id: Date.now() + idx,
+          name,
+          level: idx === 0 ? 'Intermediate' : 'Beginner'
+        }))
+      );
+    }
+
+    const displayField =
+      newField === 'Other' ? customField.trim() || 'Custom Specialization' : newField;
+    setSaveMessage(`Synced suggestions for ${displayField}`);
+    setTimeout(() => setSaveMessage(''), 2200);
+  };
+
+  const handleApplyDomainPreset = () => {
+    const nextRecs = getRecommendationsForField(fieldOfStudy, customField);
+    const displayLabel = effectiveField || fieldOfStudy;
+    setInterests(nextRecs.interests.slice(0, 3));
+    setSkills(
+      nextRecs.skills.slice(0, 4).map((name, idx) => ({
+        id: Date.now() + idx,
+        name,
+        level: idx < 2 ? 'Intermediate' : 'Beginner'
+      }))
+    );
+    setSaveMessage(`Loaded ${displayLabel} starter kit!`);
+    setTimeout(() => setSaveMessage(''), 2200);
+  };
 
   const verifiedProofsCount =
     educations.filter((e) => Boolean(e.proofName)).length +
@@ -328,7 +419,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     let bonus = 0;
     skills.forEach((sk) => {
       const lower = sk.name.toLowerCase();
-      if (role.keywords.includes(lower)) {
+      if (role.keywords.some((kw) => lower.includes(kw) || kw.includes(lower))) {
         bonus += sk.level === 'Advanced' ? 7 : sk.level === 'Intermediate' ? 5 : 3;
       } else {
         bonus += 1;
@@ -343,7 +434,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const handleGenerateSmartBio = () => {
     const latestEdu = educations[0];
     const majorText =
-      (latestEdu && latestEdu.degree) || effectiveField || 'Technology';
+      (latestEdu && latestEdu.degree) || effectiveField || 'Professional Studies';
     const uniText =
       latestEdu && latestEdu.institution
         ? ` at ${latestEdu.institution} (Class of ${latestEdu.year})`
@@ -352,7 +443,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     const skillsPhrase =
       topSkills.length > 0
         ? topSkills.join(', ')
-        : 'modern technical problem-solving';
+        : 'modern domain problem-solving';
     const proofPhrase =
       verifiedProofsCount > 0
         ? ` backed by ${verifiedProofsCount} verified credential${verifiedProofsCount > 1 ? 's' : ''}`
@@ -361,9 +452,9 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
       careerGoal === 'Find an Internship'
         ? 'seeking an impactful internship opportunity'
         : careerGoal === 'Find a Job'
-        ? 'ready to contribute to high-impact engineering teams'
+        ? 'ready to contribute to high-impact teams'
         : careerGoal === 'Change My Career'
-        ? 'transitioning into a high-growth technical role'
+        ? 'transitioning into a high-growth role'
         : 'focused on mastering production-grade skills';
 
     const templates = [
@@ -520,35 +611,39 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     }
   };
 
-  const buildUpdatedUser = () => ({
-    ...savedUser,
-    fullName,
-    bio,
-    profilePicture,
-    fieldOfStudy: effectiveField,
-    goal: careerGoal,
-    careerGoal,
-    interests,
-    skills,
-    educations,
-    credentials,
-    education: educations[0]
-      ? {
-          university: educations[0].institution,
-          graduationYear: educations[0].year
-        }
-      : { university: '', graduationYear: '2026' },
-    experience: credentials[0]
-      ? {
-          role: credentials[0].title,
-          organization: credentials[0].issuer
-        }
-      : { role: '', organization: '' },
-    completionPercentage
-  });
+  const buildUpdatedUser = () => {
+    const latestStorage = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
+    return {
+      ...latestStorage,
+      fullName,
+      bio,
+      profilePicture,
+      fieldOfStudy: effectiveField,
+      goal: careerGoal,
+      careerGoal,
+      interests,
+      skills,
+      educations,
+      credentials,
+      education: educations[0]
+        ? {
+            university: educations[0].institution,
+            graduationYear: educations[0].year
+          }
+        : { university: '', graduationYear: '2026' },
+      experience: credentials[0]
+        ? {
+            role: credentials[0].title,
+            organization: credentials[0].issuer
+          }
+        : { role: '', organization: '' },
+      completionPercentage
+    };
+  };
 
   useEffect(() => {
     localStorage.setItem('pathfinder_user', JSON.stringify(buildUpdatedUser()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     fullName,
     bio,
@@ -600,6 +695,8 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     { id: 'experience', label: 'Credentials & Proof', icon: Award },
     { id: 'settings', label: 'Settings', icon: Settings }
   ];
+
+  const activeFieldDisplay = effectiveField || fieldOfStudy;
 
   return (
     <div className="profile-page-wrapper">
@@ -727,11 +824,27 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
               </div>
 
               <div className="field-study-wrapper">
-                <label className="input-label">Primary Field of Study</label>
+                <div className="bio-label-row">
+                  <label className="input-label" style={{ marginBottom: 0 }}>
+                    Primary Field of Study
+                  </label>
+                  <button
+                    type="button"
+                    className="ai-bio-btn"
+                    onClick={handleApplyDomainPreset}
+                    title="Auto-fill starter skills & interests for this major"
+                  >
+                    <RefreshCw size={12} />
+                    <span>
+                      Load {activeFieldDisplay === 'Management Information Systems' ? 'MIS' : activeFieldDisplay} Starter Kit
+                    </span>
+                  </button>
+                </div>
+
                 <select
                   className="profile-select"
                   value={fieldOfStudy}
-                  onChange={(e) => setFieldOfStudy(e.target.value)}
+                  onChange={(e) => handleFieldChange(e.target.value)}
                 >
                   {FIELD_OPTIONS.map((field) => (
                     <option key={field} value={field}>
@@ -744,7 +857,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                   <input
                     type="text"
                     className="profile-input mt-8"
-                    placeholder="Type your major / field of study..."
+                    placeholder="Type your major / field of study (e.g., English Language, Marketing, Nursing)..."
                     value={customField}
                     onChange={(e) => setCustomField(e.target.value)}
                   />
@@ -806,7 +919,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
           </section>
 
           <section id="section-interests" className="profile-section-block">
-            <label className="input-label">Interests</label>
+            <label className="input-label">Interests ({activeFieldDisplay})</label>
             <div className="tags-container">
               {interests.map((interest) => (
                 <span key={interest} className="interest-tag">
@@ -826,7 +939,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             {suggestedInterests.length > 0 && (
               <div className="ai-suggest-row">
                 <span className="ai-suggest-label">
-                  <Sparkles size={12} /> AI Suggested:
+                  <Sparkles size={12} /> AI Suggested for {activeFieldDisplay}:
                 </span>
                 {suggestedInterests.map((item) => (
                   <button
@@ -845,7 +958,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
               <input
                 type="text"
                 className="profile-input"
-                placeholder="Add an interest (e.g., AI, Cloud, UI/UX)..."
+                placeholder={`Add an interest in ${activeFieldDisplay}...`}
                 value={newInterest}
                 onChange={(e) => setNewInterest(e.target.value)}
               />
@@ -910,7 +1023,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             {suggestedSkills.length > 0 && (
               <div className="ai-suggest-row mt-10">
                 <span className="ai-suggest-label">
-                  <Sparkles size={12} /> Recommended for {fieldOfStudy}:
+                  <Sparkles size={12} /> Recommended for {activeFieldDisplay}:
                 </span>
                 {suggestedSkills.map((recSkill) => (
                   <button
@@ -929,7 +1042,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
               <input
                 type="text"
                 className="profile-input"
-                placeholder="Add a skill (e.g., React, Java, Linux)..."
+                placeholder="Add a skill..."
                 value={newSkillName}
                 onChange={(e) => setNewSkillName(e.target.value)}
               />
@@ -1021,7 +1134,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="Major / Degree (e.g., B.Sc. Computer Science)"
+                  placeholder={`Major / Degree (e.g., B.A. / B.Sc. ${activeFieldDisplay})`}
                   value={eduDegree}
                   onChange={(e) => setEduDegree(e.target.value)}
                 />
@@ -1142,7 +1255,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="Title (e.g., AWS Cloud Course, Frontend Intern)"
+                  placeholder="Title (e.g., Internship, Workshop, Research Project)"
                   value={credTitle}
                   onChange={(e) => setCredTitle(e.target.value)}
                 />
@@ -1150,7 +1263,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="Company / Platform (e.g., Coursera, Cisco)"
+                  placeholder="Company / Platform (e.g., Coursera, University)"
                   value={credIssuer}
                   onChange={(e) => setCredIssuer(e.target.value)}
                 />

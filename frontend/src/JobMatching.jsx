@@ -10,7 +10,6 @@ import {
   MapPin,
   Clock,
   DollarSign,
-  ExternalLink,
   X,
   ArrowRight,
   BookOpen,
@@ -18,6 +17,7 @@ import {
   Building2,
   Check
 } from 'lucide-react';
+import { resolveUserDomain } from './utils/domainEngine';
 import './JobMatching.css';
 
 const JOBS_CATALOG = [
@@ -203,6 +203,100 @@ const JOBS_CATALOG = [
   }
 ];
 
+function buildDynamicDomainJobs(domain) {
+  const fieldLabel = domain.displayTitle || domain.title;
+  const domainSkillsLower = domain.skills.map((s) => s.toLowerCase());
+  const roleTitles =
+    Array.isArray(domain.roles) && domain.roles.length > 0
+      ? domain.roles.map((r) => (typeof r === 'string' ? r : r.title))
+      : [
+          `Junior ${fieldLabel} Specialist`,
+          `${fieldLabel} Intern`,
+          `${fieldLabel} Coordinator`,
+          `${fieldLabel} Consultant`
+        ];
+
+  const extras = [
+    `${fieldLabel} Research & Operations Intern`,
+    `Associate ${fieldLabel} Analyst`
+  ];
+  while (roleTitles.length < 4) {
+    roleTitles.push(extras[roleTitles.length % extras.length]);
+  }
+
+  const templates = [
+    {
+      company: 'CedarBridge Global Partners',
+      type: 'Internship',
+      workMode: 'Hybrid',
+      location: 'Beirut / Hybrid',
+      salary: '$850 – $1,250 / mo',
+      posted: '1 day ago'
+    },
+    {
+      company: 'Horizon MENA Advisory',
+      type: 'Full-Time',
+      workMode: 'Remote',
+      location: 'Remote (MENA / Global)',
+      salary: '$1,500 – $2,200 / mo',
+      posted: '2 days ago'
+    },
+    {
+      company: 'Levant Talent & Innovation Hub',
+      type: 'Full-Time',
+      workMode: 'Hybrid',
+      location: 'Beirut Digital District',
+      salary: '$1,650 – $2,400 / mo',
+      posted: '3 days ago'
+    },
+    {
+      company: 'Atlas Knowledge Solutions',
+      type: 'Internship',
+      workMode: 'Remote',
+      location: 'Remote',
+      salary: '$900 – $1,300 / mo',
+      posted: '4 days ago'
+    }
+  ];
+
+  return roleTitles.slice(0, 4).map((title, idx) => {
+    const tpl = templates[idx % templates.length];
+    const s1 = domain.skills[0] || `${fieldLabel} Core`;
+    const s2 = domain.skills[1] || 'Analytical Research';
+    const s3 = domain.skills[2] || 'Stakeholder Communication';
+
+    return {
+      id: `job-domain-${domain.id}-${idx}`,
+      title,
+      company: tpl.company,
+      type: tpl.type,
+      workMode: tpl.workMode,
+      location: tpl.location,
+      salary: tpl.salary,
+      posted: tpl.posted,
+      domain: domain.id,
+      requiredSkills: [
+        ...domainSkillsLower,
+        fieldLabel.toLowerCase(),
+        'communication',
+        'analysis',
+        'research'
+      ],
+      growthSkills: [
+        `Advanced ${s2} workflows`,
+        `Cross-functional ${fieldLabel} reporting`
+      ],
+      preferredExamTrack: domain.id,
+      description: `Join our ${fieldLabel} team to apply ${s1}, ${s2}, and structured problem-solving on real client and organizational deliverables.`,
+      responsibilities: [
+        `Execute core ${fieldLabel} tasks leveraging ${s1} and ${s2}.`,
+        `Collaborate with cross-functional teams to maintain high quality and clarity in ${s3}.`,
+        `Prepare structured reports, documentation, and actionable recommendations.`
+      ]
+    };
+  });
+}
+
 const APPLICATION_STATUSES = [
   'Not Applied',
   'Applied',
@@ -212,18 +306,6 @@ const APPLICATION_STATUSES = [
 
 const TRACKER_STORAGE_KEY = 'pathfinder_job_tracker_v1';
 
-function detectUserDomain(fieldOfStudy) {
-  const f = String(fieldOfStudy || '').toLowerCase();
-  if (f.includes('cyber') || f.includes('security')) return 'cybersecurity';
-  if (f.includes('data') || f.includes('artificial intelligence')) return 'data';
-  if (f.includes('management information')) return 'managementInformationSystems';
-  if (f.includes('software engineering')) return 'softwareEngineering';
-  if (f.includes('computer science')) return 'computerScience';
-  if (f.includes('computer engineering')) return 'computerEngineering';
-  if (f.includes('information technology') || f === 'it') return 'informationTechnology';
-  return 'general';
-}
-
 function JobMatching({ onNavigate }) {
   const savedUser = useMemo(() => {
     try {
@@ -232,6 +314,8 @@ function JobMatching({ onNavigate }) {
       return {};
     }
   }, []);
+
+  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
 
   const [trackerState, setTrackerState] = useState(() => {
     try {
@@ -262,9 +346,16 @@ function JobMatching({ onNavigate }) {
 
   const matchedJobs = useMemo(() => {
     const userSkills = Array.isArray(savedUser.skills) ? savedUser.skills : [];
-    const userDomain = detectUserDomain(savedUser.fieldOfStudy);
+    const userDomain = domain.id;
     const assessmentProgress = savedUser.assessmentProgress || {};
     const specs = assessmentProgress.specializations || {};
+
+    const dynamicJobs = buildDynamicDomainJobs(domain);
+    const existingTitles = new Set(JOBS_CATALOG.map((j) => j.title.toLowerCase()));
+    const combinedCatalog = [
+      ...dynamicJobs.filter((j) => !existingTitles.has(j.title.toLowerCase())),
+      ...JOBS_CATALOG
+    ];
 
     let totalPassedLevels = 0;
     Object.values(specs).forEach((s) => {
@@ -275,7 +366,7 @@ function JobMatching({ onNavigate }) {
       ? savedUser.interviewResults
       : [];
 
-    return JOBS_CATALOG.map((job) => {
+    return combinedCatalog.map((job) => {
       const matchedUserSkills = [];
       const missingUserSkills = [];
       let skillPoints = 0;
@@ -283,7 +374,7 @@ function JobMatching({ onNavigate }) {
       job.requiredSkills.forEach((req) => {
         const found = userSkills.find((sk) => {
           const name = (typeof sk === 'string' ? sk : sk.name || '').toLowerCase();
-          return name.includes(req) || req.includes(name);
+          return name && (name.includes(req) || req.includes(name));
         });
 
         if (found) {
@@ -300,10 +391,10 @@ function JobMatching({ onNavigate }) {
 
       const domainBonus =
         userDomain === job.domain
-          ? 16
+          ? 20
           : userDomain === 'general'
           ? 8
-          : 4;
+          : 2;
 
       const trackSpec = specs[job.preferredExamTrack] || {};
       const trackPassed = Array.isArray(trackSpec.passedLevels)
@@ -330,10 +421,10 @@ function JobMatching({ onNavigate }) {
         whyItMatches.push(`Strong foundational alignment with ${job.type} track`);
       }
 
-      if (userDomain === job.domain && savedUser.fieldOfStudy) {
-        whyItMatches.push(`${savedUser.fieldOfStudy} domain knowledge`);
+      if (userDomain === job.domain && (savedUser.fieldOfStudy || domain.displayTitle)) {
+        whyItMatches.push(`${savedUser.fieldOfStudy || domain.displayTitle} domain knowledge`);
       } else {
-        whyItMatches.push(`Transferable problem-solving & technical workflow`);
+        whyItMatches.push(`Transferable problem-solving & professional workflow`);
       }
 
       if (totalPassedLevels > 0 || interviewResults.length > 0) {
@@ -360,7 +451,7 @@ function JobMatching({ onNavigate }) {
         matchedUserSkills
       };
     }).sort((a, b) => b.matchPercent - a.matchPercent);
-  }, [savedUser]);
+  }, [savedUser, domain]);
 
   const filteredJobs = useMemo(() => {
     return matchedJobs.filter((job) => {
@@ -442,7 +533,7 @@ function JobMatching({ onNavigate }) {
           <div className="jm-header-left">
             <div className="jm-eyebrow-pill">
               <Sparkles size={13} />
-              <span>SMART OPPORTUNITY ENGINE · SCREEN 10</span>
+              <span>SMART OPPORTUNITY ENGINE · {(domain.displayTitle || domain.title).toUpperCase()}</span>
             </div>
 
             <div className="jm-title-row">
@@ -452,7 +543,7 @@ function JobMatching({ onNavigate }) {
                   Job <span>Matching</span>
                 </h1>
                 <p className="jm-page-subtitle">
-                  Opportunities ranked live from your skills, exam scores, and interview readiness — with built-in application tracking.
+                  Opportunities ranked live for {domain.displayTitle || domain.title} from your skills, exam scores, and interview readiness.
                 </p>
               </div>
             </div>

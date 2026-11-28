@@ -21,109 +21,185 @@ import {
   ShieldCheck,
   Lightbulb
 } from 'lucide-react';
+import { resolveUserDomain } from './utils/domainEngine';
 import './SkillTree.css';
 
-const BASE_AXES = [
-  {
-    id: 'programming',
-    label: 'Programming',
-    baseScore: 65,
-    target: 88,
-    keywords: ['python', 'java', 'c++', 'react', 'node.js', 'typescript', 'javascript', 'embedded c', 'computer science', 'software engineering'],
-    tip: 'Complete Python & coding challenges in Skill Testing to strengthen your implementation score.'
-  },
-  {
-    id: 'database',
-    label: 'Database',
-    baseScore: 60,
-    target: 82,
-    keywords: ['sql', 'database', 'database design', 'pandas', 'power bi', 'data analysis', 'data science', 'management information systems'],
-    tip: 'Master relational design, SQL queries, and data analytics tasks to close this skill gap.'
-  },
-  {
-    id: 'problemSolving',
-    label: 'Problem Solving',
-    baseScore: 64,
-    target: 85,
-    keywords: ['algorithms', 'data structures', 'problem solving', 'machine learning', 'statistics'],
-    tip: 'Pass Intermediate & Advanced levels in Skill Testing and Technical Interview scenarios.'
-  },
-  {
-    id: 'communication',
-    label: 'Communication',
-    baseScore: 64,
-    target: 85,
-    keywords: ['communication', 'agile', 'project management', 'business analysis'],
-    tip: 'Practice HR and Internship sessions in the Interview Simulator (especially Voice mode) to boost clarity.'
-  },
-  {
-    id: 'technicalKnowledge',
-    label: 'Technical Knowledge',
-    baseScore: 62,
-    target: 84,
-    keywords: ['networking', 'linux', 'cloud', 'cloud computing', 'docker', 'network security', 'wireshark', 'cybersecurity', 'information technology', 'computer engineering'],
-    tip: 'Verify domain credentials in your Profile and pass Technical Interview concept checks.'
-  },
-  {
-    id: 'adaptability',
-    label: 'Adaptability',
-    baseScore: 58,
-    target: 78,
-    keywords: ['git', 'iot', 'devops', 'rest apis', 'ui/ux'],
-    tip: 'Explore multiple interview formats (Written & Voice) and categories to prove versatility.'
-  }
-];
+function buildDomainAxes(domain, savedUser) {
+  const fieldLabel = domain.displayTitle || domain.title;
+  const userSkills = Array.isArray(savedUser.skills)
+    ? savedUser.skills.map((s) => (typeof s === 'string' ? s : s.name || ''))
+    : [];
 
-const INITIAL_TREE_NODES = [
-  {
-    id: 'node-profile',
-    tier: 'STAGE 01 · FOUNDATION',
-    title: 'Smart Profile & Skill Calibration',
-    axisId: 'technicalKnowledge',
-    source: 'profile',
-    boost: 6
-  },
-  {
-    id: 'node-assess-beg',
-    tier: 'STAGE 02 · DIAGNOSTIC',
-    title: 'Beginner & Intermediate Skill Exam',
-    axisId: 'programming',
-    source: 'assessment',
-    boost: 9
-  },
-  {
-    id: 'node-db',
-    tier: 'STAGE 03 · DATA CORE',
-    title: 'Database & Query Architecture',
-    axisId: 'database',
-    source: 'manual',
-    boost: 8
-  },
-  {
-    id: 'node-interview-tech',
-    tier: 'STAGE 04 · AI INTERVIEW',
-    title: 'Technical & HR Mock Simulation',
-    axisId: 'communication',
-    source: 'interview',
-    boost: 10
-  },
-  {
-    id: 'node-assess-adv',
-    tier: 'STAGE 05 · MASTERY',
-    title: 'Advanced & Expert Exam Levels',
-    axisId: 'problemSolving',
-    source: 'assessment-adv',
-    boost: 9
-  },
-  {
-    id: 'node-adapt',
-    tier: 'STAGE 06 · CAREER READY',
-    title: 'Cross-Functional Agile Readiness',
-    axisId: 'adaptability',
-    source: 'manual',
-    boost: 10
+  const isTechDomain = [
+    'softwareEngineering',
+    'data',
+    'cybersecurity',
+    'informationTechnology'
+  ].includes(domain.id);
+
+  if (isTechDomain) {
+    return [
+      {
+        id: 'programming',
+        label: domain.id === 'cybersecurity' ? 'Security Ops' : 'Programming',
+        baseScore: 65,
+        target: 88,
+        keywords: ['python', 'java', 'c++', 'react', 'node.js', 'typescript', 'javascript', 'embedded c', 'linux', 'bash', 'computer science', 'software engineering', 'cybersecurity'],
+        tip: `Complete ${fieldLabel} challenges in Skill Testing to strengthen your core implementation score.`
+      },
+      {
+        id: 'database',
+        label: domain.id === 'cybersecurity' ? 'Network Defense' : 'Database & Data',
+        baseScore: 60,
+        target: 82,
+        keywords: ['sql', 'database', 'pandas', 'power bi', 'data analysis', 'network security', 'wireshark', 'networking'],
+        tip: `Master ${domain.skills[1] || 'core data/system structures'} to close this competency gap.`
+      },
+      {
+        id: 'problemSolving',
+        label: 'Problem Solving',
+        baseScore: 64,
+        target: 85,
+        keywords: ['algorithms', 'data structures', 'problem solving', 'machine learning', 'statistics', 'threat analysis'],
+        tip: 'Pass Intermediate & Advanced levels in Skill Testing and Technical Interview scenarios.'
+      },
+      {
+        id: 'communication',
+        label: 'Communication',
+        baseScore: 64,
+        target: 85,
+        keywords: ['communication', 'agile', 'project management', 'business analysis', 'technical support'],
+        tip: 'Practice HR and Internship sessions in the Interview Simulator (especially Voice mode) to boost clarity.'
+      },
+      {
+        id: 'technicalKnowledge',
+        label: 'Domain Mastery',
+        baseScore: 62,
+        target: 84,
+        keywords: domain.skills.map((s) => s.toLowerCase()),
+        tip: `Verify ${fieldLabel} credentials in your Profile and pass Technical Interview concept checks.`
+      },
+      {
+        id: 'adaptability',
+        label: 'Adaptability',
+        baseScore: 58,
+        target: 78,
+        keywords: ['git', 'iot', 'devops', 'rest apis', 'ui/ux', 'cloud'],
+        tip: 'Explore multiple interview formats (Written & Voice) and categories to prove versatility.'
+      }
+    ];
   }
-];
+
+  // Dynamic axes for ANY non-coding or custom specialization (e.g. English Language, Arabic, Business, MIS, Design, etc.)
+  const skill1 = userSkills[0] || domain.skills[0] || `${fieldLabel} Core`;
+  const skill2 = userSkills[1] || domain.skills[1] || 'Applied Methods';
+  const skill3 = userSkills[2] || domain.skills[2] || 'Critical Analysis';
+
+  return [
+    {
+      id: 'coreSkill1',
+      label: skill1.length > 20 ? `${skill1.slice(0, 18)}…` : skill1,
+      baseScore: 65,
+      target: 88,
+      keywords: [skill1.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
+      tip: `Complete ${fieldLabel} assessments in Skill Testing to strengthen your mastery in ${skill1}.`
+    },
+    {
+      id: 'coreSkill2',
+      label: skill2.length > 20 ? `${skill2.slice(0, 18)}…` : skill2,
+      baseScore: 60,
+      target: 84,
+      keywords: [skill2.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
+      tip: `Practice applied tasks and case scenarios in ${skill2} to close this skill gap.`
+    },
+    {
+      id: 'problemSolving',
+      label: 'Critical Analysis',
+      baseScore: 64,
+      target: 85,
+      keywords: ['analysis', 'research', 'problem solving', 'strategy', 'criticism', skill3.toLowerCase()],
+      tip: `Pass Intermediate & Advanced levels in ${fieldLabel} Skill Testing and Interview scenarios.`
+    },
+    {
+      id: 'communication',
+      label: 'Communication',
+      baseScore: 64,
+      target: 86,
+      keywords: ['communication', 'writing', 'rhetoric', 'speaking', 'presentation', 'translation'],
+      tip: 'Practice Written and Voice sessions in the Interview Simulator to boost clarity and persuasion.'
+    },
+    {
+      id: 'technicalKnowledge',
+      label: 'Domain Knowledge',
+      baseScore: 62,
+      target: 84,
+      keywords: [fieldLabel.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
+      tip: `Verify ${fieldLabel} credentials in your Profile and pass domain concept checks.`
+    },
+    {
+      id: 'adaptability',
+      label: 'Adaptability',
+      baseScore: 58,
+      target: 78,
+      keywords: ['project', 'management', 'team', 'leadership', 'localization'],
+      tip: 'Explore multiple interview formats (Written & Voice) and categories to prove versatility.'
+    }
+  ];
+}
+
+function buildDomainTreeNodes(domain, axes) {
+  const fieldLabel = domain.displayTitle || domain.title;
+  return [
+    {
+      id: 'node-profile',
+      tier: 'STAGE 01 · FOUNDATION',
+      title: `${fieldLabel} Profile Calibration`,
+      axisId: 'technicalKnowledge',
+      source: 'profile',
+      boost: 6
+    },
+    {
+      id: 'node-assess-beg',
+      tier: 'STAGE 02 · DIAGNOSTIC',
+      title: `Beginner & Intermediate ${fieldLabel} Exam`,
+      axisId: axes[0].id,
+      source: 'assessment',
+      boost: 9
+    },
+    {
+      id: 'node-db',
+      tier: 'STAGE 03 · APPLIED CORE',
+      title: `${domain.skills[1] || fieldLabel} Mastery`,
+      axisId: axes[1].id,
+      source: 'manual',
+      boost: 8
+    },
+    {
+      id: 'node-interview-tech',
+      tier: 'STAGE 04 · AI INTERVIEW',
+      title: `${fieldLabel} & HR Mock Simulation`,
+      axisId: 'communication',
+      source: 'interview',
+      boost: 10
+    },
+    {
+      id: 'node-assess-adv',
+      tier: 'STAGE 05 · MASTERY',
+      title: `Advanced & Expert ${fieldLabel} Levels`,
+      axisId: 'problemSolving',
+      source: 'assessment-adv',
+      boost: 9
+    },
+    {
+      id: 'node-adapt',
+      tier: 'STAGE 06 · CAREER READY',
+      title: `Professional ${fieldLabel} Readiness`,
+      axisId: 'adaptability',
+      source: 'manual',
+      boost: 10
+    }
+  ];
+}
 
 function SkillTree({ onNavigate }) {
   const savedUser = useMemo(() => {
@@ -134,9 +210,26 @@ function SkillTree({ onNavigate }) {
     }
   }, []);
 
+  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
+  const fieldLabel = domain.displayTitle || domain.title;
+
+  const baseAxes = useMemo(
+    () => buildDomainAxes(domain, savedUser),
+    [domain, savedUser]
+  );
+
+  const initialTreeNodes = useMemo(
+    () => buildDomainTreeNodes(domain, baseAxes),
+    [domain, baseAxes]
+  );
+
   const interviewSessionsData = useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) || { sessions: {} };
+      return (
+        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v4')) ||
+        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) ||
+        { sessions: {} }
+      );
     } catch {
       return { sessions: {} };
     }
@@ -226,14 +319,14 @@ function SkillTree({ onNavigate }) {
     };
   }, [savedUser, interviewSessionsData]);
 
-  const [selectedAxisId, setSelectedAxisId] = useState('programming');
+  const [selectedAxisId, setSelectedAxisId] = useState(baseAxes[0].id);
   const [showTargetOverlay, setShowTargetOverlay] = useState(true);
   const [manualNodeOverrides, setManualNodeOverrides] = useState({});
   const [selectedBadgeId, setSelectedBadgeId] = useState('first-assessment');
   const [simulatedBoosts, setSimulatedBoosts] = useState({});
 
   const treeNodes = useMemo(() => {
-    return INITIAL_TREE_NODES.map((node) => {
+    return initialTreeNodes.map((node) => {
       if (manualNodeOverrides[node.id]) {
         return { ...node, status: manualNodeOverrides[node.id] };
       }
@@ -275,13 +368,13 @@ function SkillTree({ onNavigate }) {
 
       return { ...node, status: 'in-progress' };
     });
-  }, [liveMetrics, manualNodeOverrides]);
+  }, [initialTreeNodes, liveMetrics, manualNodeOverrides]);
 
   const computedAxes = useMemo(() => {
     const userSkills = Array.isArray(savedUser.skills) ? savedUser.skills : [];
     const fieldLower = String(savedUser.fieldOfStudy || '').toLowerCase();
 
-    return BASE_AXES.map((axis) => {
+    return baseAxes.map((axis, idx) => {
       let profileBonus = 0;
 
       userSkills.forEach((sk) => {
@@ -297,11 +390,7 @@ function SkillTree({ onNavigate }) {
       }
 
       let assessmentBonus = 0;
-      if (
-        axis.id === 'programming' ||
-        axis.id === 'problemSolving' ||
-        axis.id === 'technicalKnowledge'
-      ) {
+      if (idx === 0 || axis.id === 'problemSolving' || axis.id === 'technicalKnowledge') {
         assessmentBonus += Math.min(12, liveMetrics.totalPassedLevels * 3);
         if (liveMetrics.highestExamScore >= 70) {
           assessmentBonus += 4;
@@ -341,7 +430,7 @@ function SkillTree({ onNavigate }) {
         gap
       };
     });
-  }, [savedUser, liveMetrics, treeNodes, simulatedBoosts]);
+  }, [baseAxes, savedUser, liveMetrics, treeNodes, simulatedBoosts]);
 
   const badgesList = useMemo(() => {
     const hasAssessment = liveMetrics.totalPassedLevels > 0 || liveMetrics.highestExamScore >= 70;
@@ -361,7 +450,7 @@ function SkillTree({ onNavigate }) {
         title: 'First Assessment Completed',
         subtitle: hasAssessment
           ? `Passed ${liveMetrics.totalPassedLevels} level(s) • Best Score: ${liveMetrics.highestExamScore}%`
-          : 'Pass your first exam level in Skill Testing to unlock',
+          : `Pass your first ${fieldLabel} exam level in Skill Testing to unlock`,
         xp: '+150 XP',
         icon: Award,
         tone: 'gold',
@@ -383,7 +472,7 @@ function SkillTree({ onNavigate }) {
         title: 'Interview Practice Completed',
         subtitle: hasInterview
           ? `${liveMetrics.totalInterviewAttempts} attempt(s) • Avg Score: ${liveMetrics.avgInterviewOverall}%`
-          : 'Complete an answer in AI Interview Simulator to unlock',
+          : `Complete a ${fieldLabel} answer in AI Interview Simulator to unlock`,
         xp: '+200 XP',
         icon: Target,
         tone: 'purple',
@@ -394,7 +483,7 @@ function SkillTree({ onNavigate }) {
         id: 'skill-boost',
         title: 'Skill Improvement (+20%)',
         subtitle: hasImprovement
-          ? 'Verified competency growth across modules'
+          ? `Verified competency growth in ${fieldLabel}`
           : 'Pass 2+ levels or verify profile credentials to unlock',
         xp: '+300 XP',
         icon: TrendingUp,
@@ -403,7 +492,7 @@ function SkillTree({ onNavigate }) {
         statusText: hasImprovement ? 'Milestone Reached' : 'In Progress'
       }
     ];
-  }, [liveMetrics]);
+  }, [liveMetrics, fieldLabel]);
 
   const unlockedBadgesCount = badgesList.filter((b) => b.unlocked).length;
   const totalXP =
@@ -499,7 +588,7 @@ function SkillTree({ onNavigate }) {
           <div className="st-header-left">
             <div className="st-eyebrow-pill">
               <Sparkles size={13} />
-              <span>COMPETENCY ANALYTICS · SCREEN 07</span>
+              <span>COMPETENCY ANALYTICS · {fieldLabel.toUpperCase()}</span>
             </div>
 
             <div className="st-title-row">
@@ -509,7 +598,7 @@ function SkillTree({ onNavigate }) {
                   Skill Tree & <span>Progress</span>
                 </h1>
                 <p className="st-page-subtitle">
-                  Explore your live skill radar, analyze gaps against your target career role, and track earned achievements.
+                  Explore your live {fieldLabel} skill radar, analyze gaps against your target career role, and track earned achievements.
                 </p>
               </div>
             </div>
@@ -552,7 +641,7 @@ function SkillTree({ onNavigate }) {
               <strong>Skill Testing:</strong>{' '}
               {liveMetrics.totalPassedLevels > 0
                 ? `${liveMetrics.totalPassedLevels} Level(s) Passed (Best: ${liveMetrics.highestExamScore}%)`
-                : 'Ready to start your first level'}
+                : `Ready to start your first ${fieldLabel} level`}
             </span>
           </div>
 
@@ -579,7 +668,7 @@ function SkillTree({ onNavigate }) {
             <div className="st-card-top-row">
               <div>
                 <span className="st-kicker">COMPETENCY RADAR</span>
-                <h2 className="st-card-title">My Skills (Radar Chart)</h2>
+                <h2 className="st-card-title">{fieldLabel} Skills (Radar Chart)</h2>
                 <p className="st-card-hint">
                   Click any skill node on the chart to inspect gap diagnostics and recommended actions.
                 </p>
@@ -668,7 +757,7 @@ function SkillTree({ onNavigate }) {
                 {computedAxes.map((axis, idx) => {
                   const pt = getPoint(idx, axis.score, computedAxes.length);
                   const lbl = getLabelCoords(idx, computedAxes.length);
-                  const isSelected = axis.id === selectedAxisId;
+                  const isSelected = axis.id === selectedAxis.id;
 
                   return (
                     <g
@@ -863,7 +952,7 @@ function SkillTree({ onNavigate }) {
                 <h2 className="st-card-title">Interactive Skill Progression Tree</h2>
               </div>
               <p className="st-card-hint">
-                Synced with your exams and interviews — click any milestone node to unlock or complete it live.
+                Synced with your {fieldLabel} exams and interviews — click any milestone node to unlock or complete it live.
               </p>
             </div>
 
