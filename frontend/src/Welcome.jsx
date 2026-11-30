@@ -1,4 +1,4 @@
-// Import React hooks, UI icons, project images, and the page stylesheet.
+// ★ Import React hooks, UI icons, project images, and the page stylesheet.
 import React, { useState, useEffect } from 'react';
 import {
   Globe,
@@ -22,7 +22,7 @@ import logoImg from './assets/logo.jpg';
 import heroBgImg from './assets/hero-bg.jpg';
 import './Welcome.css';
 
-// Store the three demo slides with bilingual descriptions and illustrative performance metrics.
+// ★ Store the three demo slides with bilingual descriptions and illustrative performance metrics.
 const DEMO_SLIDES = [
   {
     step: '01',
@@ -55,12 +55,14 @@ const DEMO_SLIDES = [
     tag: 'Screens 7–11 • Career Growth'
   }
 ];
-// Store the animated headline words in both supported languages.
+
+// ★ Store the animated headline words in both supported languages.
 const HERO_MORPH_WORDS = {
   EN: ['Your Future.', 'Your Edge.', 'Your Career.'],
   AR: ['مستقبلك.', 'تميّزك.', 'طموحك.']
 };
-// Define bilingual content and animated headline words for English and Arabic interfaces.
+
+// ★ Define bilingual content and animated headline words for English and Arabic interfaces.
 const TRANSLATIONS = {
   EN: {
     tagline: 'Your Skills. Your Future.',
@@ -195,8 +197,9 @@ const TRANSLATIONS = {
     ]
   }
 };
-// Initialize component states to manage language, navigation, comparison,
-// user data, demo playback, animated text, and mouse-based visual effects.
+
+// ★ Initialize component states to manage language, navigation, comparison,
+// ★ user data, demo playback, animated text, and mouse-based visual effects.
 function Welcome({ onGetStarted, onLogin }) {
   const [langDropdown, setLangDropdown] = useState(false);
   const [currentLang, setCurrentLang] = useState('EN');
@@ -212,7 +215,8 @@ function Welcome({ onGetStarted, onLogin }) {
   const t = TRANSLATIONS[currentLang];
   const isArabic = currentLang === 'AR';
   const morphWords = HERO_MORPH_WORDS[currentLang];
-// Load previously saved user information from localStorage when the component mounts.
+
+  // ★ Load previously saved user information from localStorage when the component mounts.
   useEffect(() => {
     try {
       const raw = localStorage.getItem('pathfinder_user');
@@ -226,14 +230,16 @@ function Welcome({ onGetStarted, onLogin }) {
       setSavedUser(null);
     }
   }, []);
-// Automatically rotate the hero headline words every 2.8 seconds.
+
+  // ★ Automatically rotate the hero headline words every 2.8 seconds.
   useEffect(() => {
     const wordTimer = setInterval(() => {
       setMorphIdx((prev) => (prev + 1) % morphWords.length);
     }, 2800);
     return () => clearInterval(wordTimer);
   }, [morphWords.length]);
-// Automatically advance demo slides every 3.4 seconds while the demo is visible and playing.
+
+  // ★ Automatically advance demo slides every 3.4 seconds while the demo is visible and playing.
   useEffect(() => {
     if (!showDemo || !isPlaying) return undefined;
     const timer = setInterval(() => {
@@ -241,30 +247,35 @@ function Welcome({ onGetStarted, onLogin }) {
     }, 3400);
     return () => clearInterval(timer);
   }, [showDemo, isPlaying]);
-// Trigger the registration flow through the parent component.
+
+  // ★ Trigger the registration flow through the parent component.
   const handleGetStarted = () => {
     if (onGetStarted) onGetStarted();
   };
-// Trigger the login flow through the parent component.
+
+  // ★ Trigger the login flow through the parent component.
   const handleLogin = () => {
     if (onLogin) onLogin();
   };
-// Reset the demo to its first slide, enable playback, and open the demo modal.
+
+  // ★ Reset the demo to its first slide, enable playback, and open the demo modal.
   const openDemoTour = () => {
     setDemoIndex(0);
     setIsPlaying(true);
     setShowDemo(true);
   };
-// Calculate the mouse position inside the hero section to update the ambient glow effect.
+
+  // ★ Calculate the mouse position inside the hero section to update the ambient glow effect.
   const handleHeroMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     setGlowPos({ x, y });
   };
-// Calculate and prepare dynamic values used by the interface.
-// Derive the active user, demo, comparison, and spotlight values
-// based on the current component state.
+
+  // ★ Calculate and prepare dynamic values used by the interface.
+  // ★ Derive the active user, demo, comparison, and spotlight values
+  // ★ based on the current component state.
   const skillsCount = savedUser && Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
 
   const smartIcons = [ScanSearch, AudioWaveform, ShieldCheck];
@@ -273,7 +284,8 @@ function Welcome({ onGetStarted, onLogin }) {
   const currentCompareList = compareMode === 'smart' ? t.smartItems : t.tradItems;
   const activeSpotlight = currentCompareList[activeCardIdx] || currentCompareList[0];
   const ActiveSpotlightIcon = compareMode === 'smart' ? smartIcons[activeCardIdx] : AlertTriangle;
-// Render the main welcome page with a language-aware text direction.
+
+  // ★ Render the main welcome page with a language-aware text direction.
   return (
     <div className="welcome-page-wrapper" dir={isArabic ? 'rtl' : 'ltr'}>
       <div className="welcome-browser-window">
@@ -320,7 +332,7 @@ function Welcome({ onGetStarted, onLogin }) {
           />
 
           <div className="hero-content-clean">
-            // Display a returning-user greeting when valid saved user data is available.
+            {/* ★ Display a returning-user greeting when valid saved user data is available. */}
             {savedUser && (
               <div className="wlc-returning-pill" onClick={handleLogin}>
                 <UserCheck size={15} />
