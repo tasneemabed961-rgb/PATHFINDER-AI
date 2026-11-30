@@ -1,3 +1,4 @@
+// Import React hooks, Lucide icons, the application logo, and the page-specific CSS styles.
 import React, { useState, useEffect, useRef } from 'react';
 import {
   User,
@@ -28,7 +29,7 @@ import {
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
 import './AuthPage.css';
-
+// Define the available academic and career statuses and suggest a suitable goal for each status.
 const STATUS_OPTIONS = [
   {
     value: 'University Student',
@@ -59,7 +60,7 @@ const STATUS_OPTIONS = [
     suggestedGoal: 'Find a Job'
   }
 ];
-
+// Define the five career goals and the AI learning tracks associated with each goal.
 const GOALS_LIST = [
   {
     id: 'Find an Internship',
@@ -107,7 +108,7 @@ const GOALS_LIST = [
     focusTags: ['Strength Scan', 'Market Fit', 'Role Explorer']
   }
 ];
-
+// Initialize the authentication page and manage all user inputs, selections, and interface states.
 function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToProfile }) {
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
   const [showPassword, setShowPassword] = useState(false);
@@ -130,7 +131,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   const [shakeForm, setShakeForm] = useState(false);
   const statusDropdownRef = useRef(null);
   const statusListRef = useRef(null);
-
+// Restore previously saved user information from localStorage when the authentication page loads.
   useEffect(() => {
     try {
       const raw = localStorage.getItem('pathfinder_user');
@@ -149,7 +150,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       setSelectedGoal('');
     }
   }, []);
-
+// Close the status dropdown when the user clicks outside the dropdown area.
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (statusDropdownRef.current && !statusDropdownRef.current.contains(event.target)) {
@@ -159,13 +160,13 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
+// Automatically dismiss toast notifications after a short delay and clean up the timer.
   useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(timer);
   }, [toast]);
-
+// Scroll the status options list smoothly upward or downward when the user clicks the navigation arrows.
   const scrollStatusList = (direction) => {
     if (!statusListRef.current) return;
     statusListRef.current.scrollBy({
@@ -173,11 +174,11 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       behavior: 'smooth'
     });
   };
-
+// Create and display a toast notification with its type, title, message, and unique identifier.
   const triggerToast = (type, title, message) => {
     setToast({ type, title, message, id: Date.now() });
   };
-
+// Save the user's current form information and selections to localStorage without removing existing user data.
   const persistDraftState = (nextGoal, nextStatus) => {
     try {
       const raw = localStorage.getItem('pathfinder_user');
@@ -194,12 +195,12 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       return;
     }
   };
-
+// Update the selected career goal and immediately save the new selection to localStorage.
   const handleGoalPick = (goalId) => {
     setSelectedGoal(goalId);
     persistDraftState(goalId, currentStatus);
   };
-
+// Prepare a complete user data object, preserve existing profile information, save it, and navigate to the Profile page.
   const handleNavigateToProfile = () => {
     let existingUser = null;
     try {
@@ -228,6 +229,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   };
 
   const validateEmailStrict = (value) => {
+    // Validate the email address by checking required content, the @ symbol, username, domain, and domain extension.
     const trimmed = value.trim();
     if (!trimmed) return { valid: false, msg: 'Email address is required.' };
     if (!trimmed.includes('@')) {
@@ -248,6 +250,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   };
 
   const getPasswordAnalysis = (pwd) => {
+    // Analyze password length and character requirements, then return its validity level, strength label, and feedback message.
     if (!pwd) return { valid: false, level: 0, label: '', msg: 'Password is required (min 6 characters).' };
     if (pwd.length < 6) {
       return {
@@ -264,7 +267,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
     }
     return { valid: true, level: 2, label: 'Good', msg: '' };
   };
-
+// Calculate field validity, detect academic email addresses, track step completion, and identify the selected status and goal objects.
   const nameValid = fullName.trim().length >= 2;
   const emailCheck = validateEmailStrict(email);
   const passwordCheck = getPasswordAnalysis(password);
@@ -278,7 +281,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
 
   const activeGoalObj = GOALS_LIST.find((g) => g.id === selectedGoal) || null;
   const activeStatusObj = STATUS_OPTIONS.find((s) => s.value === currentStatus) || null;
-
+// Handle form submission, validate all required fields, retrieve suggested skills, save user data, and trigger the completion callback.
   const handleSubmit = (e) => {
     e.preventDefault();
     setTouched({
@@ -357,7 +360,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       setTimeout(() => onComplete(userData), 1000);
     }
   };
-
+// Render the main authentication page wrapper and conditionally display success or error toast notifications.
   return (
     <div className="auth-page-wrapper">
       {toast && (
@@ -381,6 +384,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       )}
 
       <div className="auth-container-card">
+        // Render the PATHFINDER AI branding and navigation controls for returning home or proceeding to the Profile page.
         <header className="auth-top-bar">
           <div className="auth-brand" onClick={onBackToWelcome} title="Back to Welcome Page">
             <img src={logoImg} alt="PATHFINDER AI" className="auth-logo" />
@@ -421,10 +425,11 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
             </button>
           </div>
         </header>
-
+// Divide the authentication interface into a left-side account form and a right-side career goal selection panel.
         <div className="auth-grid">
           <div className={`auth-left-panel ${shakeForm ? 'auth-shake' : ''}`}>
             <h1 className="auth-heading">
+       // Display a dynamic page heading and a three-step progress indicator during account creation.
               {isLogin ? 'Welcome Back' : 'Create an Account'}
             </h1>
 
@@ -458,7 +463,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                 </div>
               </div>
             )}
-
+// Render the authentication form and connect its submission to the handleSubmit validation and processing function.
             <form onSubmit={handleSubmit} className="auth-form" noValidate>
               {!isLogin && (
                 <div className="field-block">
@@ -499,6 +504,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                   }`}
                 >
                   <Mail size={18} className="input-icon" />
+        // Render the email input field, validate its format dynamically, and display academic email feedback when applicable.
                   <input
                     type="email"
                     placeholder="Email Address"
@@ -535,6 +541,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                 >
                   <Lock size={18} className="input-icon" />
                   <input
+          // Render the password field with visibility control, dynamic strength indicators, and validation feedback.
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Password"
                     value={password}
@@ -582,6 +589,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                 )}
               </div>
 
+// Display a custom dropdown for selecting the user's current academic or professional status.
               {!isLogin && (
                 <div className="field-block" ref={statusDropdownRef}>
                   <div
@@ -616,6 +624,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                       <button
                         type="button"
                         className="status-scroll-btn"
+ // Provide navigation buttons that smoothly scroll through the available status options.
                         onClick={() => scrollStatusList('up')}
                         aria-label="Scroll up"
                       >
@@ -671,7 +680,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                   )}
                 </div>
               )}
-
+// Submit the authentication form and dynamically update the button label based on the selected mode and career goal.
               <button type="submit" className="btn-auth-submit">
                 <span>
                   {isLogin
@@ -689,6 +698,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
               <button
                 type="button"
                 className="auth-switch-link"
+        // Allow users to switch between sign-up and login modes while resetting notification and field-interaction states.
                 onClick={() => {
                   setIsLogin(!isLogin);
                   setToast(null);
@@ -704,7 +714,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
               </button>
             </p>
           </div>
-
+// Render the career goal selection panel and display the user's current selection status.
           <div className="auth-right-panel">
             <div className="goals-header-row">
               <div>
@@ -721,6 +731,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
             </div>
 
             <div className="goals-list">
+     // Generate selectable career goal cards dynamically and visually distinguish selected and recommended goals.
               {GOALS_LIST.map((goal) => {
                 const IconComponent = goal.icon;
                 const isSelected = selectedGoal === goal.id;
@@ -756,7 +767,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                 );
               })}
             </div>
-
+// Display a personalized career track preview with its suggested AI modules, timeline, and focus areas based on the selected goal.
             <div className={`ai-calibration-card ${activeGoalObj ? 'active' : ''}`}>
               <div className="ai-cal-top">
                 <span className="ai-cal-badge">
