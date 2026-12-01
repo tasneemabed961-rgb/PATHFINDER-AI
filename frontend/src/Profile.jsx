@@ -1,3 +1,4 @@
+{/* Import React hooks, icons, assets, styles, and domain recommendation utilities.*/}
 import React, { useState, useEffect } from 'react';
 import {
   User,
@@ -71,7 +72,7 @@ const GRADUATION_YEARS = [
   '2029',
   '2030'
 ];
-
+{/* Define recommended skills, interests, and career roles for each academic field.*/}
 const FIELD_RECOMMENDATIONS = {
   'Information Technology': {
     skills: ['Linux', 'Cloud Computing', 'Docker', 'Technical Support', 'Bash', 'Networking'],
@@ -145,7 +146,7 @@ const FIELD_RECOMMENDATIONS = {
     ]
   }
 };
-
+{/* Resolve the user's academic field and return suitable recommendations.*/}
 function getRecommendationsForField(fieldOption, rawCustomText) {
   if (fieldOption !== 'Other' && FIELD_RECOMMENDATIONS[fieldOption]) {
     return FIELD_RECOMMENDATIONS[fieldOption];
@@ -171,6 +172,7 @@ function resolveFieldOption(rawField) {
 }
 
 function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
+{/* Load saved profile data and initialize the component's state. */}
   const savedUser = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
 
   const initialFieldOption = resolveFieldOption(savedUser.fieldOfStudy);
@@ -266,7 +268,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const [credProofName, setCredProofName] = useState('');
 
   const [saveMessage, setSaveMessage] = useState('');
-
+{/* Update recommended skills and interests whenever the selected field changes.*/}
   const effectiveField =
     fieldOfStudy === 'Other' ? customField.trim() : fieldOfStudy.trim();
 
@@ -330,7 +332,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     setSaveMessage(`Loaded ${displayLabel} starter kit!`);
     setTimeout(() => setSaveMessage(''), 2200);
   };
-
+{/* Calculate profile completion based on personal information, skills, education, and credentials.*/}
   const verifiedProofsCount =
     educations.filter((e) => Boolean(e.proofName)).length +
     credentials.filter((c) => Boolean(c.proofName)).length;
@@ -414,7 +416,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const circleCircumference = 2 * Math.PI * circleRadius;
   const strokeDashoffset =
     circleCircumference - (completionPercentage / 100) * circleCircumference;
-
+{/* Calculate career role match scores using the user's skills, education, and credentials.*/}
   const computedRoleMatches = currentRecs.roles.map((role) => {
     let bonus = 0;
     skills.forEach((sk) => {
@@ -430,7 +432,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     const score = Math.min(99, Math.max(45, role.base + bonus));
     return { title: role.title, score };
   });
-
+{/* Generate a professional bio using the user's education, skills, credentials, and career goal.*/}
   const handleGenerateSmartBio = () => {
     const latestEdu = educations[0];
     const majorText =
@@ -469,7 +471,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     setSaveMessage('AI Bio updated!');
     setTimeout(() => setSaveMessage(''), 2000);
   };
-
+{/* Provide functions to add, update, and remove profile skills, interests, education, and credentials.*/}
   const handleQuickAddSkill = (skillName) => {
     if (skills.some((s) => s.name.toLowerCase() === skillName.toLowerCase())) return;
     setSkills([
@@ -591,7 +593,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
       )
     );
   };
-
+{/* Handle profile image uploads and navigation between profile sections and application pages.*/}
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -610,7 +612,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
-
+{/* Build the updated user object and save profile changes to localStorage.*/}
   const buildUpdatedUser = () => {
     const latestStorage = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
     return {
@@ -686,7 +688,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     if (onSaveProfile) onSaveProfile(updated);
     if (goToDashboard && onNavigate) onNavigate('dashboard');
   };
-
+{/* Build the profile page layout with sidebar navigation and main content sections.*/}
   const sidebarItems = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'skills', label: 'Skills', icon: Code2 },
@@ -709,7 +711,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
               <span className="sidebar-brand-sub">Step 3 of 3 • Smart Profile</span>
             </div>
           </div>
-
+{/* Render the profile form, including personal information, interests, skills, education, and credentials.*/}
           <nav className="sidebar-nav">
             {sidebarItems.map((item) => {
               const IconComponent = item.icon;
@@ -1334,7 +1336,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             </button>
           </div>
         </main>
-
+{/* Display the live profile completion percentage, checklist, and estimated career role matches.*/}
         <aside className="profile-completion-card">
           <h2 className="completion-title">Live Profile Strength</h2>
 
