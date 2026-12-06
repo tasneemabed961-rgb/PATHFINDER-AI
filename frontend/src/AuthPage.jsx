@@ -1,4 +1,4 @@
-// ★ Import React hooks, Lucide icons, the application logo, and the page-specific CSS styles.
+// ★ Import React hooks, Lucide icons, API services, logo, and page styles.
 import React, { useState, useEffect, useRef } from 'react';
 import {
   User,
@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
 import './AuthPage.css';
+import { registerUserApi, loginUserApi } from './utils/api';
 
 // ★ Define the available academic and career statuses and suggest a suitable goal for each status.
 const STATUS_OPTIONS = [
@@ -294,8 +295,8 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   const activeGoalObj = GOALS_LIST.find((g) => g.id === selectedGoal) || null;
   const activeStatusObj = STATUS_OPTIONS.find((s) => s.value === currentStatus) || null;
 
-  // ★ Handle form submission, validate all required fields, retrieve suggested skills, save user data, and trigger the completion callback.
-  const handleSubmit = (e) => {
+  // ★ Handle form submission, validate inputs, authenticate with MySQL backend, and launch workspace.
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched({
       fullName: true,
@@ -352,25 +353,44 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       seedSkills = [];
     }
 
-    const userData = {
-      fullName: isLogin ? email.split('@')[0] : fullName.trim(),
-      email: email.trim(),
-      currentStatus: isLogin ? 'Returning User' : currentStatus,
-      goal: selectedGoal || 'Improve My Skills',
-      skills: seedSkills
-    };
-    localStorage.setItem('pathfinder_user', JSON.stringify(userData));
+    try {
+      const response = isLogin
+        ? await loginUserApi({
+            email: email.trim(),
+            password
+          })
+        : await registerUserApi({
+            fullName: fullName.trim(),
+            email: email.trim(),
+            password,
+            currentStatus,
+            goal: selectedGoal || 'Improve My Skills',
+            skills: seedSkills
+          });
 
-    triggerToast(
-      'success',
-      isLogin ? 'Welcome Back!' : 'Workspace Calibrated!',
-      isLogin
-        ? 'Signing you into your AI career dashboard...'
-        : `Account ready! Launching your "${selectedGoal}" path...`
-    );
+      // ★ Store JWT token and normalized user object locally
+      localStorage.setItem('pathfinder_token', response.token);
+      localStorage.setItem('pathfinder_user', JSON.stringify(response.user));
 
-    if (onComplete) {
-      setTimeout(() => onComplete(userData), 1000);
+      triggerToast(
+        'success',
+        isLogin ? 'Welcome Back!' : 'Workspace Calibrated!',
+        isLogin
+          ? 'Signing you into your AI career dashboard...'
+          : `Account saved to MySQL! Launching your "${selectedGoal}" path...`
+      );
+
+      if (onComplete) {
+        setTimeout(() => onComplete(response.user), 1000);
+      }
+    } catch (err) {
+      setShakeForm(true);
+      setTimeout(() => setShakeForm(false), 450);
+      triggerToast(
+        'error',
+        isLogin ? 'Login Failed' : 'Registration Failed',
+        err.message || 'Could not connect to server.'
+      );
     }
   };
 

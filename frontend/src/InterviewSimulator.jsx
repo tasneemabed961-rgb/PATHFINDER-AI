@@ -174,7 +174,7 @@ function buildDynamicInterviewPack(domain) {
       keywords: ['background', 'experience', 'skills', 'goals', 'career', ...fieldLabel.toLowerCase().split(/\s+/)]
     },
     ...defaultInterviewQuestions.hr.slice(1)
-  ];
+  ]
 
   const tailoredInternship = [
     {
