@@ -1,13 +1,5 @@
-// ==========================================
-// 1. BASE API CONFIGURATION
-// ==========================================
-// ★ Backend server base URL
 const API_BASE_URL = 'http://localhost:5000/api';
 
-// ==========================================
-// 2. GENERIC HTTP REQUEST HELPER
-// ==========================================
-// ★ Attach JWT token automatically and parse JSON responses
 async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem('pathfinder_token');
 
@@ -31,31 +23,32 @@ async function apiRequest(endpoint, options = {}) {
   return data;
 }
 
-// ==========================================
-// 3. AUTHENTICATION API CALLS
-// ==========================================
 export const registerUserApi = (payload) =>
-  apiRequest('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
+  apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
 
 export const loginUserApi = (payload) =>
-  apiRequest('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
+  apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
 
-// ==========================================
-// 4. PROFILE API CALLS
-// ==========================================
 export const getProfileApi = () =>
-  apiRequest('/profile', {
-    method: 'GET'
-  });
+  apiRequest('/profile', { method: 'GET' });
 
 export const updateProfileApi = (payload) =>
-  apiRequest('/profile', {
-    method: 'PUT',
-    body: JSON.stringify(payload)
+  apiRequest('/profile', { method: 'PUT', body: JSON.stringify(payload) });
+
+export const getDashboardApi = () =>
+  apiRequest('/dashboard', { method: 'GET' });
+
+export const completeMissionApi = (payload = { xpReward: 15 }) =>
+  apiRequest('/dashboard/mission', { method: 'POST', body: JSON.stringify(payload) });
+
+export const trackActiveTimeApi = (minutes = 1) =>
+  apiRequest('/dashboard/track-time', {
+    method: 'POST',
+    body: JSON.stringify({ minutes })
+  });
+
+export const simulateSkillApi = (skillName, level = 'Intermediate') =>
+  apiRequest('/dashboard/simulate-skill', {
+    method: 'POST',
+    body: JSON.stringify({ skillName, level })
   });

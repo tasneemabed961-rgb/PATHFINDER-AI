@@ -1,40 +1,23 @@
-// ==========================================
-// 1. DEPENDENCIES & CONFIGURATION
-// ==========================================
-// ★ Import core frameworks, database pool, and route modules
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import pool from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
 
-// ★ Load environment variables from .env file
 dotenv.config();
 
-// ==========================================
-// 2. EXPRESS APP INITIALIZATION
-// ==========================================
-// ★ Initialize Express application and server port
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// ==========================================
-// 3. GLOBAL MIDDLEWARES
-// ==========================================
-// ★ Enable Cross-Origin Resource Sharing for React frontend
 app.use(cors());
-// ★ Parse incoming JSON payloads (10mb limit supports base64 profile images)
 app.use(express.json({ limit: '10mb' }));
 
-// ==========================================
-// 4. API ROUTES
-// ==========================================
-// ★ Mount authentication and profile routes
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
-// ★ Health check and MySQL connection verification endpoint
 app.get('/api/health', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT 1 + 1 AS result');
@@ -52,10 +35,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// ==========================================
-// 5. START SERVER
-// ==========================================
-// ★ Start listening for HTTP requests on the configured port
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });
