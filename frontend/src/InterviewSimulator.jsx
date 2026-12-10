@@ -3,9 +3,10 @@ import {
   Bot, Brain, Users, GraduationCap, Send, Mic, ArrowRight,
   ArrowLeft, CheckCircle, Lightbulb, MessageSquare, RotateCcw,
   Star, Volume2, Play, Square, Headphones, Sparkles, AudioLines,
-  Trophy, FileText, ChevronRight, AlertCircle, Pause, Target, Zap
+  Trophy, FileText, AlertCircle, Pause, Target, Zap, TrendingUp
 } from 'lucide-react';
 import { resolveUserDomain } from './utils/domainEngine';
+import { getInterviewsApi, submitInterviewApi } from './utils/api';
 import './InterviewSimulator.css';
 
 // ==========================================
@@ -174,7 +175,7 @@ function buildDynamicInterviewPack(domain) {
       keywords: ['background', 'experience', 'skills', 'goals', 'career', ...fieldLabel.toLowerCase().split(/\s+/)]
     },
     ...defaultInterviewQuestions.hr.slice(1)
-  ]
+  ];
 
   const tailoredInternship = [
     {
@@ -261,6 +262,10 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
     lower.includes(keyword.toLowerCase())
   );
 
+  const missingKeywords = keywords.filter(keyword =>
+    !lower.includes(keyword.toLowerCase())
+  );
+
   const relevance = Math.min(
     100,
     Math.round((matchedKeywords.length / Math.max(keywords.length, 1)) * 100)
@@ -329,20 +334,20 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
 
     if (conceptCoverage < 75) {
       suggestions.push(
-        `Your answer covered ${matchedConcepts} of ${totalConcepts} key concepts. Review the missing concepts and explain them in your own words.`
+        `Covered ${matchedConcepts} of ${totalConcepts} key concepts. Expand on the missing terms highlighted above.`
       );
     }
 
     if (wordTotal < 20) {
-      suggestions.push('Add more explanation so the interviewer can understand your reasoning.');
+      suggestions.push('Add slightly deeper reasoning so the interviewer sees how you think.');
     }
 
     if (!hasExample) {
-      suggestions.push('Add a short practical example to demonstrate your understanding.');
+      suggestions.push('Include a brief real-world or code example to strengthen your answer.');
     }
 
     if (suggestions.length === 0) {
-      suggestions.push('Good explanation. Keep practicing and support your answer with practical examples.');
+      suggestions.push('Strong technical precision and clear structure. Ready for the next question.');
     }
   } else {
     overall = Math.round(
@@ -364,23 +369,19 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
     }
 
     if (relevance < 50) {
-      suggestions.push('Make sure your answer directly addresses what the interviewer asked.');
+      suggestions.push('Align your answer more directly with the core question.');
     }
 
     if (wordTotal < 25) {
-      suggestions.push('Develop your answer further and explain your reasoning.');
+      suggestions.push('Expand your explanation using the STAR method (Situation, Task, Action, Result).');
     }
 
     if (!hasExample) {
-      suggestions.push('Include a real example from your studies, projects, or experience.');
-    }
-
-    if (!hasStructure) {
-      suggestions.push('Organize your answer using a clear beginning, explanation, and conclusion.');
+      suggestions.push('Add a concrete example from university projects or teamwork.');
     }
 
     if (suggestions.length === 0) {
-      suggestions.push('Good response. Keep your examples specific and connect them to the role.');
+      suggestions.push('Confident, structured, and well-tailored response.');
     }
   }
 
@@ -398,6 +399,8 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
     conceptCoverage,
     matchedConcepts,
     totalConcepts,
+    matchedKeywords,
+    missingKeywords: missingKeywords.slice(0, 4),
     suggestions,
     submittedAt: new Date().toISOString()
   };
@@ -423,22 +426,22 @@ function InterviewSimulator({ onNavigate }) {
   const modes = [
     {
       id: 'technical',
-      title: `${fieldLabel} Interview`,
-      description: `Challenge your ${fieldLabel} knowledge.`,
+      title: `${fieldLabel} Track`,
+      description: 'Core domain & problem-solving questions',
       icon: Brain,
       color: 'technical'
     },
     {
       id: 'hr',
-      title: 'HR Interview',
-      description: 'Practice professional conversations.',
+      title: 'HR & Behavioral',
+      description: 'Soft skills, leadership & situational fit',
       icon: Users,
       color: 'hr'
     },
     {
       id: 'internship',
-      title: 'Internship Interview',
-      description: 'Get ready for your first opportunity.',
+      title: 'Internship Readiness',
+      description: 'Entry-level & university project defense',
       icon: GraduationCap,
       color: 'internship'
     }
@@ -457,35 +460,26 @@ function InterviewSimulator({ onNavigate }) {
       : 'technical'
   );
 
+  // Default to 'written' immediately so user sees workspace right away with zero clutter
   const [interviewType, setInterviewType] = useState(
     ['written', 'voice'].includes(initialParts[1])
       ? initialParts[1]
-      : null
+      : 'written'
   );
 
-  const validInitialKey =
-    ['technical', 'hr', 'internship'].includes(initialParts[0]) &&
-    ['written', 'voice'].includes(initialParts[1])
-      ? initialKey
-      : null;
-
-  const firstSession = validInitialKey
-    ? initialData.sessions[validInitialKey] || emptySession()
-    : emptySession();
+  const activeSessionKey = getSessionKey(domain.id, mode, interviewType);
+  const firstSession = initialData.sessions[activeSessionKey] || emptySession();
 
   const [questionIndex, setQuestionIndex] = useState(firstSession.questionIndex || 0);
   const [answer, setAnswer] = useState(firstSession.answer || '');
   const [feedback, setFeedback] = useState(firstSession.feedback || null);
   const [completed, setCompleted] = useState(!!firstSession.completed);
   const [sessionScores, setSessionScores] = useState(firstSession.sessionScores || []);
+  const [attemptsByQuestion, setAttemptsByQuestion] = useState(firstSession.attemptsByQuestion || {});
+  const [feedbackHistoryByQuestion, setFeedbackHistoryByQuestion] = useState(firstSession.feedbackHistoryByQuestion || {});
 
-  const [attemptsByQuestion, setAttemptsByQuestion] = useState(
-    firstSession.attemptsByQuestion || {}
-  );
-
-  const [feedbackHistoryByQuestion, setFeedbackHistoryByQuestion] = useState(
-    firstSession.feedbackHistoryByQuestion || {}
-  );
+  const [dbSummary, setDbSummary] = useState({ totalAnswered: 0, totalPassed: 0, averageScore: 0 });
+  const [savingAnswer, setSavingAnswer] = useState(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -499,6 +493,43 @@ function InterviewSimulator({ onNavigate }) {
   const audioChunksRef = useRef([]);
   const answerRef = useRef(firstSession.answer || '');
 
+  // Load real interview progress & stats from MySQL
+  useEffect(() => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+
+    let isMounted = true;
+    getInterviewsApi()
+      .then((res) => {
+        if (!isMounted || !res) return;
+        if (res.summary) {
+          setDbSummary(res.summary);
+        }
+
+        const key = getSessionKey(domain.id, mode, interviewType);
+        const dbSession = res.sessions?.[key];
+        if (dbSession) {
+          const passedList = dbSession.passedQuestions || [];
+          const totalQ = interviewQuestions[mode].length;
+          if (passedList.length >= totalQ) {
+            setCompleted(true);
+            setSessionScores(dbSession.sessionScores || []);
+            setAttemptsByQuestion(dbSession.attemptsByQuestion || {});
+          } else if (passedList.length > 0 && sessionScores.length === 0) {
+            const nextUnpassed = interviewQuestions[mode].findIndex((_, idx) => !passedList.includes(idx));
+            setQuestionIndex(nextUnpassed >= 0 ? nextUnpassed : 0);
+            setSessionScores(dbSession.sessionScores || []);
+            setAttemptsByQuestion(dbSession.attemptsByQuestion || {});
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [domain.id]);
+
   const currentQuestions = interviewQuestions[mode];
   const currentQuestion = currentQuestions[
     Math.min(questionIndex, currentQuestions.length - 1)
@@ -507,7 +538,7 @@ function InterviewSimulator({ onNavigate }) {
   const totalQuestions = currentQuestions.length;
 
   const answeredQuestions = sessionScores.filter(
-    score => typeof score === 'number'
+    score => typeof score === 'number' && score > 0
   ).length;
 
   const progress = (answeredQuestions / totalQuestions) * 100;
@@ -608,7 +639,7 @@ function InterviewSimulator({ onNavigate }) {
 
     const utterance = new SpeechSynthesisUtterance(currentQuestion.question);
     utterance.lang = 'en-US';
-    utterance.rate = 0.9;
+    utterance.rate = 0.92;
     utterance.pitch = 1;
 
     utterance.onstart = () => setIsSpeaking(true);
@@ -638,7 +669,7 @@ function InterviewSimulator({ onNavigate }) {
       typeof MediaRecorder === 'undefined'
     ) {
       setVoiceError(
-        'Audio recording is not supported by this browser. Please use a recent version of Chrome.'
+        'Audio recording is not supported by this browser. Please use Chrome.'
       );
       return;
     }
@@ -697,7 +728,7 @@ function InterviewSimulator({ onNavigate }) {
           if (event.error !== 'no-speech') {
             setVoiceError(
               'Speech recognition issue: ' + event.error +
-              '. You can still type your answer below.'
+              '. You can still edit your transcript below.'
             );
           }
         };
@@ -708,12 +739,12 @@ function InterviewSimulator({ onNavigate }) {
           recognition.start();
         } catch (error) {
           setVoiceError(
-            'Speech recognition could not start. You can type your answer manually.'
+            'Speech recognition could not start. Type your answer manually below.'
           );
         }
       } else {
         setVoiceError(
-          'Automatic speech transcription is not supported in this browser. You can record your voice and type your answer manually.'
+          'Auto-transcription unavailable in this browser. Record and type your answer below.'
         );
       }
 
@@ -721,8 +752,8 @@ function InterviewSimulator({ onNavigate }) {
     } catch (error) {
       setVoiceError(
         error.name === 'NotAllowedError'
-          ? 'Microphone permission was denied. Please allow microphone access.'
-          : 'Unable to access your microphone. Please check your device.'
+          ? 'Microphone permission denied. Please allow microphone access.'
+          : 'Unable to access microphone. Check your audio device.'
       );
       setIsRecording(false);
     }
@@ -746,20 +777,20 @@ function InterviewSimulator({ onNavigate }) {
     }
   };
 
-  const evaluateAnswer = () => {
+  const evaluateAnswer = async () => {
     const cleanAnswer = answer.trim();
 
     if (!cleanAnswer) {
       setVoiceError(
         interviewType === 'voice'
-          ? 'We could not detect your answer. Please record again or type your answer.'
+          ? 'No answer detected. Record again or type your transcript.'
           : 'Please write your answer before submitting.'
       );
       return;
     }
 
     if (cleanAnswer.split(/\s+/).length < 5) {
-      setVoiceError('Please provide a more detailed answer before submitting.');
+      setVoiceError('Please provide a slightly more detailed answer.');
       return;
     }
 
@@ -772,6 +803,9 @@ function InterviewSimulator({ onNavigate }) {
       currentQuestion,
       technicalRubrics
     );
+
+    const passedThisQuestion =
+      mode === 'technical' ? result.status === 'correct' : result.status === 'strong';
 
     const nextAttemptNumber = currentAttempt + 1;
 
@@ -808,6 +842,7 @@ function InterviewSimulator({ onNavigate }) {
       sessionScores: updatedScores
     });
 
+    // Save locally for immediate fallback
     try {
       const latestUser = JSON.parse(
         localStorage.getItem('pathfinder_user') || '{}'
@@ -836,7 +871,46 @@ function InterviewSimulator({ onNavigate }) {
         })
       );
     } catch (error) {
-      console.error('Could not save interview results:', error);
+      console.error('Could not save local interview cache:', error);
+    }
+
+    // Sync with MySQL & award XP
+    const token = localStorage.getItem('pathfinder_token');
+    if (token) {
+      setSavingAnswer(true);
+      try {
+        const serverRes = await submitInterviewApi({
+          specialization: domain.id,
+          interviewType,
+          mode,
+          questionIndex,
+          questionText: currentQuestion.question,
+          userAnswer: cleanAnswer,
+          overall: result.overall,
+          relevance: result.relevance,
+          clarity: result.clarity,
+          structure: result.structure,
+          detail: result.detail,
+          statusLabel: result.statusLabel,
+          passed: passedThisQuestion
+        });
+
+        if (serverRes?.summary) {
+          setDbSummary(serverRes.summary);
+        }
+
+        if (serverRes?.xpAwarded > 0) {
+          setFeedback(prev =>
+            prev
+              ? { ...prev, xpEarned: serverRes.xpAwarded }
+              : prev
+          );
+        }
+      } catch (err) {
+        console.error('MySQL interview sync error:', err);
+      } finally {
+        setSavingAnswer(false);
+      }
     }
   };
 
@@ -890,23 +964,13 @@ function InterviewSimulator({ onNavigate }) {
 
   const changeMode = newMode => {
     if (isRecording) stopRecording();
-
-    if (!interviewType) {
-      setMode(newMode);
-      return;
-    }
-
     persistSession();
     loadSession(newMode, interviewType);
   };
 
   const changeInterviewType = type => {
     if (isRecording) stopRecording();
-
-    if (interviewType) {
-      persistSession();
-    }
-
+    persistSession();
     loadSession(mode, type);
   };
 
@@ -964,25 +1028,25 @@ function InterviewSimulator({ onNavigate }) {
   };
 
   const averageScore = sessionScores.filter(
-    score => typeof score === 'number'
+    score => typeof score === 'number' && score > 0
   ).length
     ? Math.round(
         sessionScores.reduce(
           (sum, score) => sum + (typeof score === 'number' ? score : 0),
           0
-        ) / sessionScores.filter(score => typeof score === 'number').length
+        ) / sessionScores.filter(score => typeof score === 'number' && score > 0).length
       )
     : 0;
 
   return (
     <div className="interview-page">
 
-      {/* HERO HEADER */}
+      {/* HERO HEADER WITH LIVE MYSQL KPIs */}
       <header className="interview-hero">
         <div className="hero-content">
           <div className="interview-eyebrow">
             <Sparkles size={15} />
-            TAILORED FOR {fieldLabel.toUpperCase()}
+            AI INTERVIEW STUDIO · {fieldLabel.toUpperCase()}
           </div>
 
           <h1>
@@ -991,14 +1055,13 @@ function InterviewSimulator({ onNavigate }) {
           </h1>
 
           <p>
-            Practice with your AI interviewer, improve your answers,
-            and build the confidence to stand out.
+            Simulate real technical, HR, and internship interviews via text or live voice with instant rubric scoring.
           </p>
 
           <div className="hero-features">
-            <span><CheckCircle size={15} /> Realistic Practice</span>
-            <span><CheckCircle size={15} /> Instant Feedback</span>
-            <span><CheckCircle size={15} /> Track Progress</span>
+            <span><CheckCircle size={15} /> {dbSummary.totalPassed} Passed (MySQL)</span>
+            <span><TrendingUp size={15} /> Avg Score: {dbSummary.averageScore || averageScore}%</span>
+            <span><Zap size={15} /> +15 / +20 XP per Answer</span>
           </div>
         </div>
 
@@ -1010,8 +1073,8 @@ function InterviewSimulator({ onNavigate }) {
           <div className="hero-ai-card">
             <div className="hero-ai-icon"><Bot size={48} /></div>
             <div className="hero-ai-sparkle"><Sparkles size={19} /></div>
-            <h3>Your AI Coach</h3>
-            <p>Ready when you are.</p>
+            <h3>AI Interviewer</h3>
+            <p>Voice & Text Ready</p>
 
             <div className="hero-wave">
               {[15, 25, 38, 22, 45, 30, 18, 35, 24, 14].map((height, index) => (
@@ -1022,38 +1085,29 @@ function InterviewSimulator({ onNavigate }) {
         </div>
       </header>
 
-      {/* INTERVIEW TYPE SELECTION */}
+      {/* COMPACT FORMAT SWITCHER (NO REDUNDANT HEADINGS) */}
       <section className="interview-type-section">
-        <div className="section-heading">
-          <div>
-            <span className="section-kicker">STEP 01</span>
-            <h2>How Would You Like to Practice?</h2>
-            <p>Choose your preferred interview experience.</p>
-          </div>
-        </div>
-
         <div className="interview-type-grid">
           <button
             className={`interview-type-card ${interviewType === 'written' ? 'active' : ''}`}
             onClick={() => changeInterviewType('written')}
           >
             <div className="type-card-top">
-              <div className="type-icon written-icon"><FileText size={28} /></div>
+              <div className="type-icon written-icon"><FileText size={26} /></div>
               {interviewType === 'written' && <CheckCircle className="type-check" size={22} />}
             </div>
 
             <div className="type-card-content">
-              <span className="type-label">TEXT BASED</span>
+              <span className="type-label">TEXT SIMULATION · +15 XP</span>
               <h3>Written Interview</h3>
               <p>
-                Answer questions by typing. Review your answers
-                and receive detailed feedback.
+                Structure clear, detailed answers with instant rubric breakdown and keyword gap analysis.
               </p>
             </div>
 
             <div className="type-card-footer">
-              <span>Think. Write. Improve.</span>
-              <ArrowRight size={18} />
+              <span>{interviewType === 'written' ? 'Active Format' : 'Switch to Written'}</span>
+              <ArrowRight size={17} />
             </div>
           </button>
 
@@ -1062,565 +1116,500 @@ function InterviewSimulator({ onNavigate }) {
             onClick={() => changeInterviewType('voice')}
           >
             <div className="type-card-top">
-              <div className="type-icon voice-icon"><Mic size={28} /></div>
+              <div className="type-icon voice-icon"><Mic size={26} /></div>
               {interviewType === 'voice' && <CheckCircle className="type-check" size={22} />}
             </div>
 
             <div className="type-card-content">
-              <span className="type-label">VOICE BASED</span>
+              <span className="type-label">VOICE SIMULATION · +20 XP</span>
               <h3>Voice Interview</h3>
               <p>
-                Listen to your AI interviewer, answer using your
-                microphone, and practice speaking confidently.
+                Listen to AI voice prompts, speak into your mic, and get live speech-to-text evaluation.
               </p>
             </div>
 
             <div className="type-card-footer">
-              <span>Listen. Speak. Improve.</span>
-              <ArrowRight size={18} />
+              <span>{interviewType === 'voice' ? 'Active Format' : 'Switch to Voice'}</span>
+              <ArrowRight size={17} />
             </div>
           </button>
         </div>
       </section>
 
-      {/* INTERVIEW CATEGORY */}
-      {interviewType && (
-        <section className="interview-modes">
-          <div className="section-heading">
-            <div>
-              <span className="section-kicker">STEP 02</span>
-              <h2>Choose Your Interview Category</h2>
-              <p>Select the interview that matches your career goals.</p>
-            </div>
-          </div>
+      {/* INTERVIEW TRACK SELECTOR */}
+      <section className="interview-modes">
+        <div className="mode-grid">
+          {modes.map(item => {
+            const Icon = item.icon;
 
-          <div className="mode-grid">
-            {modes.map(item => {
-              const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                className={`mode-card ${item.color} ${mode === item.id ? 'active' : ''}`}
+                onClick={() => changeMode(item.id)}
+              >
+                <div className="mode-icon"><Icon size={24} /></div>
 
-              return (
-                <button
-                  key={item.id}
-                  className={`mode-card ${item.color} ${mode === item.id ? 'active' : ''}`}
-                  onClick={() => changeMode(item.id)}
-                >
-                  <div className="mode-icon"><Icon size={25} /></div>
+                <div className="mode-info">
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                </div>
 
-                  <div className="mode-info">
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
-                  </div>
-
-                  {mode === item.id && (
-                    <CheckCircle size={21} className="mode-check" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+                {mode === item.id && (
+                  <CheckCircle size={20} className="mode-check" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* MAIN WORKSPACE */}
-      {interviewType && (
-        <main className="interview-workspace">
+      <main className="interview-workspace">
 
-          <div className="interview-session-top">
-            <div className="session-info">
-              <div className="session-icon">
-                {interviewType === 'voice'
-                  ? <Headphones size={23} />
-                  : <MessageSquare size={23} />
-                }
-              </div>
-
-              <div>
-                <span>YOUR PRACTICE SESSION</span>
-                <h3>
-                  {interviewType === 'voice' ? 'Voice Interview' : 'Written Interview'}
-                  {' · '}
-                  {modes.find(item => item.id === mode)?.title}
-                </h3>
-              </div>
+        <div className="interview-session-top">
+          <div className="session-info">
+            <div className="session-icon">
+              {interviewType === 'voice'
+                ? <Headphones size={22} />
+                : <MessageSquare size={22} />
+              }
             </div>
 
-            <div className="session-progress-info">
-              <span>
-                {completed ? totalQuestions : answeredQuestions}
-                {' / '}
-                {totalQuestions} completed
-              </span>
-
-              <strong>{Math.round(completed ? 100 : progress)}%</strong>
-            </div>
-
-            <div className="session-progress-bar">
-              <div style={{ width: `${completed ? 100 : progress}%` }}></div>
+            <div>
+              <span>ACTIVE SESSION</span>
+              <h3>
+                {interviewType === 'voice' ? 'Voice Interview' : 'Written Interview'}
+                {' · '}
+                {modes.find(item => item.id === mode)?.title}
+              </h3>
             </div>
           </div>
 
-          {/* QUESTION PANEL */}
-          <section className="interview-question-card">
-            <div className="ai-interviewer-heading">
-              <div className="bot-icon"><Bot size={28} /></div>
+          <div className="session-progress-info">
+            <span>
+              {completed ? totalQuestions : answeredQuestions}
+              {' / '}
+              {totalQuestions} completed
+            </span>
 
-              <div className="ai-heading-text">
-                <h2>Your AI Interviewer</h2>
-                <span>
-                  {interviewType === 'voice'
-                    ? 'Voice practice session'
-                    : 'Written practice session'
-                  }
+            <strong>{Math.round(completed ? 100 : progress)}%</strong>
+          </div>
+
+          <div className="session-progress-bar">
+            <div style={{ width: `${completed ? 100 : progress}%` }}></div>
+          </div>
+        </div>
+
+        {/* QUESTION PANEL */}
+        <section className="interview-question-card">
+          <div className="ai-interviewer-heading">
+            <div className="bot-icon"><Bot size={26} /></div>
+
+            <div className="ai-heading-text">
+              <h2>AI Interviewer</h2>
+              <span>
+                {interviewType === 'voice'
+                  ? 'Live speech & audio mode'
+                  : 'Structured text mode'
+                }
+              </span>
+            </div>
+
+            <span className="live-status">
+              <span></span>
+              {isRecording ? 'Recording' : 'Ready'}
+            </span>
+          </div>
+
+          {completed ? (
+            <div className="interview-completed">
+              <div className="completed-icon"><Trophy size={44} /></div>
+
+              <span className="section-kicker">SESSION COMPLETED</span>
+              <h2>Track Completed!</h2>
+
+              <p>
+                You finished all {totalQuestions} questions in your {fieldLabel} session and synced your scores with MySQL.
+              </p>
+
+              <div className="completion-stats">
+                <div>
+                  <Target size={22} />
+                  <strong>{totalQuestions}</strong>
+                  <span>Questions</span>
+                </div>
+
+                <div>
+                  <Star size={22} />
+                  <strong>{averageScore}%</strong>
+                  <span>Avg Score</span>
+                </div>
+
+                <div>
+                  <Zap size={22} />
+                  <strong>100%</strong>
+                  <span>Synced</span>
+                </div>
+              </div>
+
+              <button className="primary-interview-btn" onClick={restartInterview}>
+                <RotateCcw size={18} />
+                Practice Again
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="question-meta">
+                <span className="question-counter">
+                  QUESTION {questionIndex + 1} / {totalQuestions}
+                </span>
+
+                <span className="question-level">
+                  <Sparkles size={14} />
+                  {fieldLabel}
                 </span>
               </div>
 
-              <span className="live-status">
-                <span></span>
-                {isRecording ? 'Recording' : 'Ready'}
-              </span>
-            </div>
-
-            {completed ? (
-              <div className="interview-completed">
-                <div className="completed-icon"><Trophy size={44} /></div>
-
-                <span className="section-kicker">SESSION COMPLETED</span>
-                <h2>You Did It!</h2>
-
-                <p>
-                  Congratulations! You completed your {fieldLabel} interview.
-                  Every practice session brings you one step closer
-                  to your dream career.
-                </p>
-
-                <div className="completion-stats">
-                  <div>
-                    <Target size={22} />
-                    <strong>{totalQuestions}</strong>
-                    <span>Questions</span>
-                  </div>
-
-                  <div>
-                    <Star size={22} />
-                    <strong>{averageScore}</strong>
-                    <span>Average Score</span>
-                  </div>
-
-                  <div>
-                    <Zap size={22} />
-                    <strong>100%</strong>
-                    <span>Completed</span>
-                  </div>
+              <div className="ai-question">
+                <div className="question-message-icon">
+                  <MessageSquare size={21} />
                 </div>
 
-                <button className="primary-interview-btn" onClick={restartInterview}>
-                  <RotateCcw size={18} />
-                  Practice Again
-                </button>
+                <div className="question-content">
+                  <span>PROMPT</span>
+                  <h2>{currentQuestion.question}</h2>
+                </div>
               </div>
-            ) : (
-              <>
-                <div className="question-meta">
-                  <span className="question-counter">
-                    QUESTION {questionIndex + 1} / {totalQuestions}
-                  </span>
 
-                  <span className="question-level">
-                    <Sparkles size={14} />
-                    {fieldLabel}
-                  </span>
-                </div>
+              {interviewType === 'voice' && (
+                <div className="question-audio-panel">
+                  <div className="audio-panel-icon"><Volume2 size={21} /></div>
 
-                <div className="ai-question">
-                  <div className="question-message-icon">
-                    <MessageSquare size={21} />
+                  <div className="audio-panel-text">
+                    <strong>Listen to Question</strong>
+                    <span>Hear the AI interviewer ask this question aloud.</span>
                   </div>
 
-                  <div className="question-content">
-                    <span>YOUR QUESTION</span>
-                    <h2>{currentQuestion.question}</h2>
-                  </div>
+                  <button
+                    className="audio-play-btn"
+                    onClick={isSpeaking ? stopSpeaking : speakQuestion}
+                  >
+                    {isSpeaking ? <Pause size={17} /> : <Play size={17} />}
+                    {isSpeaking ? 'Stop' : 'Listen'}
+                  </button>
                 </div>
+              )}
 
-                {interviewType === 'voice' && (
-                  <div className="question-audio-panel">
-                    <div className="audio-panel-icon"><Volume2 size={21} /></div>
+              <div className="answer-section">
 
-                    <div className="audio-panel-text">
-                      <strong>Listen to the question</strong>
-                      <span>Your AI interviewer can read the question aloud.</span>
+                {interviewType === 'written' ? (
+                  <>
+                    <div className="answer-heading">
+                      <label htmlFor="interview-answer">Your Response</label>
+                      <span>{wordCount} words</span>
                     </div>
 
-                    <button
-                      className="audio-play-btn"
-                      onClick={isSpeaking ? stopSpeaking : speakQuestion}
-                    >
-                      {isSpeaking ? <Pause size={17} /> : <Play size={17} />}
-                      {isSpeaking ? 'Stop' : 'Listen'}
-                    </button>
-                  </div>
-                )}
+                    <textarea
+                      id="interview-answer"
+                      value={answer}
+                      onChange={event => setAnswer(event.target.value)}
+                      placeholder="Write a clear, structured response with practical examples..."
+                      disabled={!!feedback}
+                    />
+                  </>
+                ) : (
+                  <div className="voice-answer-panel">
+                    <div className="voice-answer-heading">
+                      <div>
+                        <span className="section-kicker">VOICE CAPTURE</span>
+                        <h3>Speak Your Answer</h3>
+                      </div>
 
-                <div className="answer-section">
+                      <div className={`recording-indicator ${isRecording ? 'recording' : ''}`}>
+                        <span></span>
+                        {isRecording ? 'Recording...' : 'Mic Ready'}
+                      </div>
+                    </div>
 
-                  {interviewType === 'written' ? (
-                    <>
+                    <div className={`voice-visualizer ${isRecording ? 'active' : ''}`}>
+                      <div className="voice-mic-circle">
+                        {isRecording
+                          ? <AudioLines size={31} />
+                          : <Mic size={31} />
+                        }
+                      </div>
+
+                      <div className="voice-wave">
+                        {[20, 35, 48, 27, 55, 38, 65, 30, 45, 60, 25, 40, 55, 30, 48, 22, 37, 52].map((height, index) => (
+                          <span
+                            key={index}
+                            style={{
+                              '--wave-height': `${height}px`,
+                              '--wave-delay': `${index * 0.07}s`
+                            }}
+                          ></span>
+                        ))}
+                      </div>
+
+                      <p>
+                        {isRecording
+                          ? 'Listening and transcribing...'
+                          : 'Click Start Recording to speak your answer.'
+                        }
+                      </p>
+                    </div>
+
+                    <div className="voice-controls">
+                      {!isRecording ? (
+                        <button
+                          className="record-btn"
+                          onClick={startRecording}
+                          disabled={!!feedback}
+                        >
+                          <Mic size={19} />
+                          Start Recording
+                        </button>
+                      ) : (
+                        <button className="stop-record-btn" onClick={stopRecording}>
+                          <Square size={17} />
+                          Stop Recording
+                        </button>
+                      )}
+                    </div>
+
+                    {audioUrl && (
+                      <div className="recorded-audio">
+                        <div>
+                          <CheckCircle size={18} />
+                          <span>Audio recording captured</span>
+                        </div>
+
+                        <audio controls src={audioUrl} />
+                      </div>
+                    )}
+
+                    <div className="transcript-section">
                       <div className="answer-heading">
-                        <label htmlFor="interview-answer">Your Answer</label>
+                        <label htmlFor="voice-transcript">Live Transcript</label>
                         <span>{wordCount} words</span>
                       </div>
 
                       <textarea
-                        id="interview-answer"
+                        id="voice-transcript"
                         value={answer}
                         onChange={event => setAnswer(event.target.value)}
-                        placeholder="Start writing your answer here... Be clear, explain your ideas, and include examples."
+                        placeholder="Your spoken answer appears here automatically (you can also edit it before submitting)..."
                         disabled={!!feedback}
                       />
-                    </>
-                  ) : (
-                    <div className="voice-answer-panel">
-                      <div className="voice-answer-heading">
-                        <div>
-                          <span className="section-kicker">YOUR RESPONSE</span>
-                          <h3>Speak Your Answer</h3>
-                        </div>
+                    </div>
 
-                        <div className={`recording-indicator ${isRecording ? 'recording' : ''}`}>
-                          <span></span>
-                          {isRecording ? 'Recording...' : 'Microphone Ready'}
-                        </div>
+                    {!voiceSupported && (
+                      <div className="voice-warning">
+                        <AlertCircle size={17} />
+                        Auto-transcription unavailable in this browser. Type your transcript above.
                       </div>
-
-                      <div className={`voice-visualizer ${isRecording ? 'active' : ''}`}>
-                        <div className="voice-mic-circle">
-                          {isRecording
-                            ? <AudioLines size={31} />
-                            : <Mic size={31} />
-                          }
-                        </div>
-
-                        <div className="voice-wave">
-                          {[20, 35, 48, 27, 55, 38, 65, 30, 45, 60, 25, 40, 55, 30, 48, 22, 37, 52].map((height, index) => (
-                            <span
-                              key={index}
-                              style={{
-                                '--wave-height': `${height}px`,
-                                '--wave-delay': `${index * 0.07}s`
-                              }}
-                            ></span>
-                          ))}
-                        </div>
-
-                        <p>
-                          {isRecording
-                            ? 'Listening to your answer...'
-                            : 'Your voice response will appear here.'
-                          }
-                        </p>
-                      </div>
-
-                      <div className="voice-controls">
-                        {!isRecording ? (
-                          <button
-                            className="record-btn"
-                            onClick={startRecording}
-                            disabled={!!feedback}
-                          >
-                            <Mic size={19} />
-                            Start Recording
-                          </button>
-                        ) : (
-                          <button className="stop-record-btn" onClick={stopRecording}>
-                            <Square size={17} />
-                            Stop Recording
-                          </button>
-                        )}
-                      </div>
-
-                      {audioUrl && (
-                        <div className="recorded-audio">
-                          <div>
-                            <CheckCircle size={18} />
-                            <span>Recording saved for this question</span>
-                          </div>
-
-                          <audio controls src={audioUrl} />
-                        </div>
-                      )}
-
-                      <div className="transcript-section">
-                        <div className="answer-heading">
-                          <label htmlFor="voice-transcript">Your Answer Transcript</label>
-                          <span>{wordCount} words</span>
-                        </div>
-
-                        <textarea
-                          id="voice-transcript"
-                          value={answer}
-                          onChange={event => setAnswer(event.target.value)}
-                          placeholder="Your spoken answer will be transcribed here. You can also edit or type your answer manually."
-                          disabled={!!feedback}
-                        />
-
-                        <p className="transcript-note">
-                          <Lightbulb size={15} />
-                          Review your transcript before submitting.
-                        </p>
-                      </div>
-
-                      {!voiceSupported && (
-                        <div className="voice-warning">
-                          <AlertCircle size={17} />
-                          Automatic transcription is unavailable.
-                          You can still record and type your answer.
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="answer-hint">
-                    <Lightbulb size={18} />
-                    <span>{currentQuestion.hint}</span>
-                  </div>
-
-                  {voiceError && (
-                    <div className="voice-warning">
-                      <AlertCircle size={17} />
-                      {voiceError}
-                    </div>
-                  )}
-
-                  {currentAttempt > 0 && (
-                    <div className="voice-warning">
-                      <AlertCircle size={17} />
-                      Attempt {currentAttempt + (feedback ? 0 : 1)} for this question.
-                      Keep improving your answer!
-                    </div>
-                  )}
-
-                  {!feedback ? (
-                    <button
-                      className="primary-interview-btn submit-answer-btn"
-                      onClick={evaluateAnswer}
-                      disabled={isRecording}
-                    >
-                      <Send size={18} />
-                      Evaluate My Answer
-                    </button>
-                  ) : canProceed ? (
-                    <button
-                      className="primary-interview-btn submit-answer-btn"
-                      onClick={nextQuestion}
-                    >
-                      {questionIndex === totalQuestions - 1
-                        ? 'Complete Interview'
-                        : 'Next Question'
-                      }
-                      <ArrowRight size={18} />
-                    </button>
-                  ) : (
-                    <button
-                      className="primary-interview-btn submit-answer-btn"
-                      onClick={retryAnswer}
-                    >
-                      <RotateCcw size={18} />
-                      Retry Answer
-                    </button>
-                  )}
-
-                </div>
-              </>
-            )}
-          </section>
-
-          {/* FEEDBACK PANEL */}
-          <aside className="interview-feedback-card">
-            <div className="feedback-title">
-              <div className="feedback-title-icon">
-                <Sparkles size={20} />
-              </div>
-
-              <div>
-                <h2>{mode === 'technical' ? 'Answer Evaluation' : 'Interview Feedback'}</h2>
-                <span>Your performance insights</span>
-              </div>
-            </div>
-
-            {!feedback ? (
-              <div className="feedback-empty">
-                <div className="feedback-placeholder-icon">
-                  <Star size={36} />
-                </div>
-
-                <h3>Your Feedback Awaits</h3>
-
-                <p>
-                  Submit your answer to unlock your performance
-                  evaluation and personalized improvement tips.
-                </p>
-
-                <div className="evaluation-criteria">
-                  <h4>What We Evaluate</h4>
-                  <span><CheckCircle size={16} /> Answer Relevance</span>
-                  <span><CheckCircle size={16} /> Clarity & Communication</span>
-                  <span><CheckCircle size={16} /> Answer Structure</span>
-                  <span><CheckCircle size={16} /> Answer Details</span>
-                </div>
-              </div>
-            ) : (
-              <div className="feedback-results">
-
-                <div className="overall-score">
-                  <div
-                    className="score-circle"
-                    style={{
-                      background: `conic-gradient(#7958F5 ${feedback.overall * 3.6}deg, #EAE6FF 0deg)`
-                    }}
-                  >
-                    <div className="score-inner">
-                      <strong>{feedback.overall}</strong>
-                      <span>/ 100</span>
-                    </div>
-                  </div>
-
-                  <h3>{feedback.statusLabel}</h3>
-
-                  <p>
-                    {mode === 'technical'
-                      ? `Your answer was checked against key ${fieldLabel} concepts.`
-                      : 'Your answer was assessed for relevance and communication quality.'
-                    }
-                  </p>
-
-                  <div className="tip-item">
-                    {canProceed
-                      ? <CheckCircle size={18} />
-                      : <AlertCircle size={18} />
-                    }
-
-                    <span>
-                      {canProceed
-                        ? 'You passed this question! You can continue.'
-                        : 'You have not passed this question yet. Please retry your answer.'
-                      }
-                    </span>
-                  </div>
-
-                  <div className="tip-item">
-                    <RotateCcw size={16} />
-                    <span>
-                      Attempts: {currentAttempt}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="score-breakdown">
-                  <h4>Score Breakdown</h4>
-
-                  {[
-                    ['Relevance', feedback.relevance],
-                    ['Clarity', feedback.clarity],
-                    ['Structure', feedback.structure],
-                    ['Details', feedback.detail]
-                  ].map(([label, score]) => (
-                    <div className="score-item" key={label}>
-                      <div className="score-item-heading">
-                        <span>{label}</span>
-                        <strong>{score}%</strong>
-                      </div>
-
-                      <div className="score-bar">
-                        <div style={{ width: `${score}%` }}></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {mode === 'technical' && (
-                  <div className="improvement-tips">
-                    <h4><Target size={18} /> Concept Check</h4>
-
-                    <div className="tip-item">
-                      <CheckCircle size={16} />
-                      <span>
-                        {feedback.matchedConcepts} of {feedback.totalConcepts} key concepts identified
-                      </span>
-                    </div>
-
-                    <div className="tip-item">
-                      <Sparkles size={16} />
-                      <span>Concept coverage: {feedback.conceptCoverage}%</span>
-                    </div>
+                    )}
                   </div>
                 )}
 
-                <div className="improvement-tips">
-                  <h4>
-                    <Lightbulb size={18} />
-                    Areas to Improve
-                  </h4>
-
-                  {feedback.suggestions.map((tip, index) => (
-                    <div className="tip-item" key={index}>
-                      <Sparkles size={16} />
-                      <span>{tip}</span>
-                    </div>
-                  ))}
+                <div className="answer-hint">
+                  <Lightbulb size={18} />
+                  <span><strong>Coach Tip:</strong> {currentQuestion.hint}</span>
                 </div>
 
+                {voiceError && (
+                  <div className="voice-warning">
+                    <AlertCircle size={17} />
+                    {voiceError}
+                  </div>
+                )}
+
+                {!feedback ? (
+                  <button
+                    className="primary-interview-btn submit-answer-btn"
+                    onClick={evaluateAnswer}
+                    disabled={isRecording || savingAnswer}
+                  >
+                    <Send size={18} />
+                    {savingAnswer ? 'Evaluating & Syncing...' : 'Evaluate My Answer'}
+                  </button>
+                ) : canProceed ? (
+                  <button
+                    className="primary-interview-btn submit-answer-btn"
+                    onClick={nextQuestion}
+                  >
+                    {questionIndex === totalQuestions - 1
+                      ? 'Complete Interview'
+                      : 'Next Question'
+                    }
+                    <ArrowRight size={18} />
+                  </button>
+                ) : (
+                  <button
+                    className="primary-interview-btn submit-answer-btn"
+                    onClick={retryAnswer}
+                  >
+                    <RotateCcw size={18} />
+                    Retry Answer
+                  </button>
+                )}
+
               </div>
-            )}
-          </aside>
-        </main>
-      )}
-
-      {/* EMPTY STATE */}
-      {!interviewType && (
-        <section className="interview-start-empty">
-          <div className="empty-icon"><Sparkles size={35} /></div>
-
-          <h2>Your Interview Journey Starts Here</h2>
-
-          <p>
-            Choose Written or Voice Interview above to begin
-            your personalized {fieldLabel} practice session.
-          </p>
-
-          <div className="empty-steps">
-            <span><FileText size={17} /> Choose a format</span>
-            <ChevronRight size={17} />
-            <span><Brain size={17} /> Select a category</span>
-            <ChevronRight size={17} />
-            <span><Trophy size={17} /> Start practicing</span>
-          </div>
+            </>
+          )}
         </section>
-      )}
 
-      {/* FOOTER */}
-      <footer className="interview-footer">
-        <div className="footer-message">
-          <div className="footer-icon"><Lightbulb size={20} /></div>
+        {/* FEEDBACK PANEL */}
+        <aside className="interview-feedback-card">
+          <div className="feedback-title">
+            <div className="feedback-title-icon">
+              <Sparkles size={20} />
+            </div>
 
-          <div>
-            <strong>Every great career starts with preparation.</strong>
-            <p>
-              Practice consistently, learn from feedback,
-              and keep moving forward.
-            </p>
+            <div>
+              <h2>AI Evaluation</h2>
+              <span>Rubric & concept analysis</span>
+            </div>
           </div>
-        </div>
 
-        {onNavigate && (
+          {!feedback ? (
+            <div className="feedback-empty">
+              <div className="feedback-placeholder-icon">
+                <Star size={34} />
+              </div>
+
+              <h3>Ready to Evaluate</h3>
+
+              <p>
+                Submit your response to receive a 4-dimension score breakdown and keyword gap insights.
+              </p>
+
+              <div className="evaluation-criteria">
+                <h4>Grading Rubric</h4>
+                <span><CheckCircle size={15} /> Relevance & Key Concepts</span>
+                <span><CheckCircle size={15} /> Clarity & Conciseness</span>
+                <span><CheckCircle size={15} /> Logical Structure</span>
+                <span><CheckCircle size={15} /> Supporting Examples</span>
+              </div>
+            </div>
+          ) : (
+            <div className="feedback-results">
+
+              <div className="overall-score">
+                <div
+                  className="score-circle"
+                  style={{
+                    background: `conic-gradient(${canProceed ? '#10B981' : '#7958F5'} ${feedback.overall * 3.6}deg, #EAE6FF 0deg)`
+                  }}
+                >
+                  <div className="score-inner">
+                    <strong style={{ color: canProceed ? '#10B981' : '#6847F5' }}>
+                      {feedback.overall}
+                    </strong>
+                    <span>/ 100</span>
+                  </div>
+                </div>
+
+                <h3>{feedback.statusLabel}</h3>
+
+                {feedback.xpEarned > 0 && (
+                  <div className="iv-xp-badge">
+                    <Zap size={14} /> +{feedback.xpEarned} XP Synced to Dashboard!
+                  </div>
+                )}
+
+                <div className="tip-item">
+                  {canProceed
+                    ? <CheckCircle size={17} />
+                    : <AlertCircle size={17} />
+                  }
+
+                  <span>
+                    {canProceed
+                      ? `Passed on attempt ${currentAttempt}! Proceed to the next question.`
+                      : `Attempt ${currentAttempt}: Refine your answer to unlock the next question.`
+                    }
+                  </span>
+                </div>
+              </div>
+
+              <div className="score-breakdown">
+                <h4>Score Breakdown</h4>
+
+                {[
+                  ['Relevance', feedback.relevance],
+                  ['Clarity', feedback.clarity],
+                  ['Structure', feedback.structure],
+                  ['Details', feedback.detail]
+                ].map(([label, score]) => (
+                  <div className="score-item" key={label}>
+                    <div className="score-item-heading">
+                      <span>{label}</span>
+                      <strong>{score}%</strong>
+                    </div>
+
+                    <div className="score-bar">
+                      <div style={{ width: `${score}%` }}></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* AI KEYWORD & CONCEPT RADAR */}
+              {(feedback.matchedKeywords?.length > 0 || feedback.missingKeywords?.length > 0) && (
+                <div className="improvement-tips">
+                  <h4><Target size={17} /> Concept Radar</h4>
+                  <div className="iv-concept-pills">
+                    {feedback.matchedKeywords?.map((kw, i) => (
+                      <span key={`m-${i}`} className="iv-pill matched">✓ {kw}</span>
+                    ))}
+                    {feedback.missingKeywords?.map((kw, i) => (
+                      <span key={`x-${i}`} className="iv-pill missing">+ {kw}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="improvement-tips">
+                <h4>
+                  <Lightbulb size={17} />
+                  Coach Feedback
+                </h4>
+
+                {feedback.suggestions.map((tip, index) => (
+                  <div className="tip-item" key={index}>
+                    <Sparkles size={15} />
+                    <span>{tip}</span>
+                  </div>
+                ))}
+              </div>
+
+            </div>
+          )}
+        </aside>
+      </main>
+
+      {/* CLEAN NAVIGATION BAR */}
+      {onNavigate && (
+        <div className="interview-footer">
+          <div className="footer-message">
+            <div className="footer-icon"><Trophy size={20} /></div>
+            <div>
+              <strong>Progress synced with MySQL ({dbSummary.totalPassed} questions passed)</strong>
+              <p>View your updated XP and readiness metrics on the Dashboard.</p>
+            </div>
+          </div>
+
           <button
             className="back-dashboard-btn"
             onClick={() => onNavigate('dashboard')}
           >
-            <ArrowLeft size={17} />
-            Back to Dashboard
+            <ArrowLeft size={16} />
+            Dashboard
           </button>
-        )}
-      </footer>
+        </div>
+      )}
 
     </div>
   );

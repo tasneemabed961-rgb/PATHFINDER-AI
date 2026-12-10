@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Award,
   Flame,
@@ -22,13 +22,20 @@ import {
   Lightbulb
 } from 'lucide-react';
 import { resolveUserDomain } from './utils/domainEngine';
+import {
+  getProfileApi,
+  updateProfileApi,
+  getAssessmentsApi,
+  getInterviewsApi,
+  getDashboardApi
+} from './utils/api';
 import './SkillTree.css';
 
-function buildDomainAxes(domain, savedUser) {
+function buildDomainAxes(domain, userSkillsList) {
   const fieldLabel = domain.displayTitle || domain.title;
-  const userSkills = Array.isArray(savedUser.skills)
-    ? savedUser.skills.map((s) => (typeof s === 'string' ? s : s.name || ''))
-    : [];
+  const skillNames = userSkillsList.map((s) =>
+    typeof s === 'string' ? s : s.name || s.skill_name || ''
+  );
 
   const isTechDomain = [
     'softwareEngineering',
@@ -42,7 +49,7 @@ function buildDomainAxes(domain, savedUser) {
       {
         id: 'programming',
         label: domain.id === 'cybersecurity' ? 'Security Ops' : 'Programming',
-        baseScore: 65,
+        baseScore: 62,
         target: 88,
         keywords: ['python', 'java', 'c++', 'react', 'node.js', 'typescript', 'javascript', 'embedded c', 'linux', 'bash', 'computer science', 'software engineering', 'cybersecurity'],
         tip: `Complete ${fieldLabel} challenges in Skill Testing to strengthen your core implementation score.`
@@ -50,56 +57,55 @@ function buildDomainAxes(domain, savedUser) {
       {
         id: 'database',
         label: domain.id === 'cybersecurity' ? 'Network Defense' : 'Database & Data',
-        baseScore: 60,
-        target: 82,
-        keywords: ['sql', 'database', 'pandas', 'power bi', 'data analysis', 'network security', 'wireshark', 'networking'],
-        tip: `Master ${domain.skills[1] || 'core data/system structures'} to close this competency gap.`
+        baseScore: 58,
+        target: 84,
+        keywords: ['sql', 'database', 'pandas', 'power bi', 'data analysis', 'network security', 'wireshark', 'networking', 'cloud'],
+        tip: `Master ${domain.skills[1] || 'core data & system architectures'} to close this competency gap.`
       },
       {
         id: 'problemSolving',
         label: 'Problem Solving',
-        baseScore: 64,
-        target: 85,
-        keywords: ['algorithms', 'data structures', 'problem solving', 'machine learning', 'statistics', 'threat analysis'],
+        baseScore: 62,
+        target: 86,
+        keywords: ['algorithms', 'data structures', 'problem solving', 'machine learning', 'statistics', 'threat analysis', 'docker'],
         tip: 'Pass Intermediate & Advanced levels in Skill Testing and Technical Interview scenarios.'
       },
       {
         id: 'communication',
         label: 'Communication',
-        baseScore: 64,
+        baseScore: 60,
         target: 85,
         keywords: ['communication', 'agile', 'project management', 'business analysis', 'technical support'],
-        tip: 'Practice HR and Internship sessions in the Interview Simulator (especially Voice mode) to boost clarity.'
+        tip: 'Practice HR and Internship sessions in AI Interview (especially Voice mode) to boost clarity.'
       },
       {
         id: 'technicalKnowledge',
         label: 'Domain Mastery',
-        baseScore: 62,
-        target: 84,
+        baseScore: 60,
+        target: 85,
         keywords: domain.skills.map((s) => s.toLowerCase()),
         tip: `Verify ${fieldLabel} credentials in your Profile and pass Technical Interview concept checks.`
       },
       {
         id: 'adaptability',
         label: 'Adaptability',
-        baseScore: 58,
-        target: 78,
-        keywords: ['git', 'iot', 'devops', 'rest apis', 'ui/ux', 'cloud'],
-        tip: 'Explore multiple interview formats (Written & Voice) and categories to prove versatility.'
+        baseScore: 56,
+        target: 80,
+        keywords: ['git', 'iot', 'devops', 'rest apis', 'ui/ux', 'cloud', 'linux'],
+        tip: 'Practice both Written & Voice interview tracks to prove cross-functional adaptability.'
       }
     ];
   }
 
-  // Dynamic axes for ANY non-coding or custom specialization (e.g. English Language, Arabic, Business, MIS, Design, etc.)
-  const skill1 = userSkills[0] || domain.skills[0] || `${fieldLabel} Core`;
-  const skill2 = userSkills[1] || domain.skills[1] || 'Applied Methods';
-  const skill3 = userSkills[2] || domain.skills[2] || 'Critical Analysis';
+  const skill1 = skillNames[0] || domain.skills[0] || `${fieldLabel} Core`;
+  const skill2 = skillNames[1] || domain.skills[1] || 'Applied Methods';
+  const skill3 = skillNames[2] || domain.skills[2] || 'Critical Analysis';
 
   return [
     {
       id: 'coreSkill1',
       label: skill1.length > 20 ? `${skill1.slice(0, 18)}…` : skill1,
-      baseScore: 65,
+      baseScore: 62,
       target: 88,
       keywords: [skill1.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
       tip: `Complete ${fieldLabel} assessments in Skill Testing to strengthen your mastery in ${skill1}.`
@@ -107,7 +113,7 @@ function buildDomainAxes(domain, savedUser) {
     {
       id: 'coreSkill2',
       label: skill2.length > 20 ? `${skill2.slice(0, 18)}…` : skill2,
-      baseScore: 60,
+      baseScore: 58,
       target: 84,
       keywords: [skill2.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
       tip: `Practice applied tasks and case scenarios in ${skill2} to close this skill gap.`
@@ -115,7 +121,7 @@ function buildDomainAxes(domain, savedUser) {
     {
       id: 'problemSolving',
       label: 'Critical Analysis',
-      baseScore: 64,
+      baseScore: 62,
       target: 85,
       keywords: ['analysis', 'research', 'problem solving', 'strategy', 'criticism', skill3.toLowerCase()],
       tip: `Pass Intermediate & Advanced levels in ${fieldLabel} Skill Testing and Interview scenarios.`
@@ -123,15 +129,15 @@ function buildDomainAxes(domain, savedUser) {
     {
       id: 'communication',
       label: 'Communication',
-      baseScore: 64,
+      baseScore: 60,
       target: 86,
       keywords: ['communication', 'writing', 'rhetoric', 'speaking', 'presentation', 'translation'],
-      tip: 'Practice Written and Voice sessions in the Interview Simulator to boost clarity and persuasion.'
+      tip: 'Practice Written and Voice sessions in AI Interview to boost clarity and persuasion.'
     },
     {
       id: 'technicalKnowledge',
       label: 'Domain Knowledge',
-      baseScore: 62,
+      baseScore: 60,
       target: 84,
       keywords: [fieldLabel.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
       tip: `Verify ${fieldLabel} credentials in your Profile and pass domain concept checks.`
@@ -139,10 +145,10 @@ function buildDomainAxes(domain, savedUser) {
     {
       id: 'adaptability',
       label: 'Adaptability',
-      baseScore: 58,
-      target: 78,
+      baseScore: 56,
+      target: 80,
       keywords: ['project', 'management', 'team', 'leadership', 'localization'],
-      tip: 'Explore multiple interview formats (Written & Voice) and categories to prove versatility.'
+      tip: 'Practice multiple interview tracks and formats to prove career versatility.'
     }
   ];
 }
@@ -202,20 +208,64 @@ function buildDomainTreeNodes(domain, axes) {
 }
 
 function SkillTree({ onNavigate }) {
-  const savedUser = useMemo(() => {
+  const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
     } catch {
       return {};
     }
+  });
+
+  const [dbAssessments, setDbAssessments] = useState(null);
+  const [dbInterviews, setDbInterviews] = useState(null);
+  const [dbXp, setDbXp] = useState(null);
+  const [syncingSkill, setSyncingSkill] = useState(false);
+
+  // Sync live MySQL metrics from Profile, Assessments, Interviews & Dashboard
+  useEffect(() => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+
+    let isMounted = true;
+    Promise.allSettled([
+      getProfileApi(),
+      getAssessmentsApi(),
+      getInterviewsApi(),
+      getDashboardApi()
+    ]).then(([profRes, assessRes, intRes, dashRes]) => {
+      if (!isMounted) return;
+
+      if (profRes.status === 'fulfilled' && profRes.value?.user) {
+        setUserProfile(profRes.value.user);
+        localStorage.setItem('pathfinder_user', JSON.stringify(profRes.value.user));
+      }
+      if (assessRes.status === 'fulfilled' && assessRes.value) {
+        setDbAssessments(assessRes.value);
+      }
+      if (intRes.status === 'fulfilled' && intRes.value) {
+        setDbInterviews(intRes.value);
+      }
+      if (dashRes.status === 'fulfilled' && dashRes.value?.stats) {
+        setDbXp(Number(dashRes.value.stats.xp || 0));
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
+  const domain = useMemo(() => resolveUserDomain(userProfile), [userProfile]);
   const fieldLabel = domain.displayTitle || domain.title;
 
+  const userSkillsArray = useMemo(
+    () => (Array.isArray(userProfile.skills) ? userProfile.skills : []),
+    [userProfile]
+  );
+
   const baseAxes = useMemo(
-    () => buildDomainAxes(domain, savedUser),
-    [domain, savedUser]
+    () => buildDomainAxes(domain, userSkillsArray),
+    [domain, userSkillsArray]
   );
 
   const initialTreeNodes = useMemo(
@@ -223,87 +273,63 @@ function SkillTree({ onNavigate }) {
     [domain, baseAxes]
   );
 
-  const interviewSessionsData = useMemo(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v4')) ||
-        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) ||
-        { sessions: {} }
-      );
-    } catch {
-      return { sessions: {} };
-    }
-  }, []);
-
   const liveMetrics = useMemo(() => {
-    const assessmentProgress = savedUser.assessmentProgress || {};
-    const specializations = assessmentProgress.specializations || {};
-
+    // 1. Assessments from MySQL (with localStorage fallback)
     let totalPassedLevels = 0;
-    let highestExamScore = assessmentProgress.latestScore || 0;
+    let highestExamScore = 0;
 
-    Object.values(specializations).forEach((spec) => {
-      if (Array.isArray(spec.passedLevels)) {
-        totalPassedLevels += spec.passedLevels.length;
-      }
-      if (typeof spec.latestScore === 'number' && spec.latestScore > highestExamScore) {
-        highestExamScore = spec.latestScore;
-      }
-    });
-
-    const interviewResults = Array.isArray(savedUser.interviewResults)
-      ? savedUser.interviewResults
-      : [];
-
-    const sessionsObj = interviewSessionsData.sessions || {};
-    let sessionScoresList = [];
-    let sessionFormats = new Set();
-
-    Object.entries(sessionsObj).forEach(([key, sess]) => {
-      const scores = Array.isArray(sess.sessionScores)
-        ? sess.sessionScores.filter((s) => typeof s === 'number')
-        : [];
-      if (scores.length > 0) {
-        sessionFormats.add(key);
-        sessionScoresList = sessionScoresList.concat(scores);
-      }
-    });
-
-    const totalInterviewAttempts = Math.max(interviewResults.length, sessionScoresList.length);
-    const passedInterviewsCount = interviewResults.filter(
-      (r) => r.status === 'correct' || r.status === 'strong'
-    ).length;
-
-    let avgInterviewOverall = 0;
-    let avgClarity = 0;
-    let avgStructure = 0;
-
-    if (interviewResults.length > 0) {
-      avgInterviewOverall = Math.round(
-        interviewResults.reduce((acc, r) => acc + (r.overall || 0), 0) / interviewResults.length
-      );
-      avgClarity = Math.round(
-        interviewResults.reduce((acc, r) => acc + (r.clarity || 0), 0) / interviewResults.length
-      );
-      avgStructure = Math.round(
-        interviewResults.reduce((acc, r) => acc + (r.structure || 0), 0) / interviewResults.length
-      );
-    } else if (sessionScoresList.length > 0) {
-      avgInterviewOverall = Math.round(
-        sessionScoresList.reduce((acc, sc) => acc + sc, 0) / sessionScoresList.length
-      );
-      avgClarity = avgInterviewOverall;
-      avgStructure = avgInterviewOverall;
+    if (dbAssessments?.summary) {
+      totalPassedLevels = Number(dbAssessments.summary.totalPassed || 0);
+      const allSpecs = Object.values(dbAssessments.specializations || {});
+      allSpecs.forEach((sp) => {
+        Object.values(sp.scoresByLevel || {}).forEach((sc) => {
+          if (Number(sc) > highestExamScore) highestExamScore = Number(sc);
+        });
+      });
+    } else {
+      const specializations = userProfile.assessmentProgress?.specializations || {};
+      Object.values(specializations).forEach((spec) => {
+        if (Array.isArray(spec.passedLevels)) {
+          totalPassedLevels += spec.passedLevels.length;
+        }
+        if (typeof spec.latestScore === 'number' && spec.latestScore > highestExamScore) {
+          highestExamScore = spec.latestScore;
+        }
+      });
     }
 
-    const userSkills = Array.isArray(savedUser.skills) ? savedUser.skills : [];
+    // 2. Interviews from MySQL (with localStorage fallback)
+    let totalInterviewAttempts = 0;
+    let passedInterviewsCount = 0;
+    let avgInterviewOverall = 0;
+    let sessionFormatsCount = 0;
+
+    if (dbInterviews?.summary) {
+      totalInterviewAttempts = Number(dbInterviews.summary.totalAnswered || 0);
+      passedInterviewsCount = Number(dbInterviews.summary.totalPassed || 0);
+      avgInterviewOverall = Number(dbInterviews.summary.averageScore || 0);
+      sessionFormatsCount = Object.keys(dbInterviews.sessions || {}).length;
+    } else {
+      const interviewResults = Array.isArray(userProfile.interviewResults)
+        ? userProfile.interviewResults
+        : [];
+      totalInterviewAttempts = interviewResults.length;
+      passedInterviewsCount = interviewResults.filter(
+        (r) => r.status === 'correct' || r.status === 'strong'
+      ).length;
+      if (interviewResults.length > 0) {
+        avgInterviewOverall = Math.round(
+          interviewResults.reduce((acc, r) => acc + (r.overall || 0), 0) / interviewResults.length
+        );
+      }
+    }
+
+    // 3. Profile skills & verified credentials from MySQL
     const verifiedProofs =
-      (Array.isArray(savedUser.educations)
-        ? savedUser.educations.filter((e) => Boolean(e.proofName)).length
+      (Array.isArray(userProfile.educations)
+        ? userProfile.educations.filter((e) => Boolean(e.proofName)).length
         : 0) +
-      (Array.isArray(savedUser.credentials)
-        ? savedUser.credentials.filter((c) => Boolean(c.proofName)).length
-        : 0);
+      (Array.isArray(userProfile.credentials) ? userProfile.credentials.length : 0);
 
     return {
       totalPassedLevels,
@@ -311,13 +337,11 @@ function SkillTree({ onNavigate }) {
       totalInterviewAttempts,
       passedInterviewsCount,
       avgInterviewOverall,
-      avgClarity,
-      avgStructure,
-      sessionFormatsCount: sessionFormats.size,
-      userSkillsCount: userSkills.length,
+      sessionFormatsCount,
+      userSkillsCount: userSkillsArray.length,
       verifiedProofs
     };
-  }, [savedUser, interviewSessionsData]);
+  }, [dbAssessments, dbInterviews, userProfile, userSkillsArray]);
 
   const [selectedAxisId, setSelectedAxisId] = useState(baseAxes[0].id);
   const [showTargetOverlay, setShowTargetOverlay] = useState(true);
@@ -371,17 +395,16 @@ function SkillTree({ onNavigate }) {
   }, [initialTreeNodes, liveMetrics, manualNodeOverrides]);
 
   const computedAxes = useMemo(() => {
-    const userSkills = Array.isArray(savedUser.skills) ? savedUser.skills : [];
-    const fieldLower = String(savedUser.fieldOfStudy || '').toLowerCase();
+    const fieldLower = String(userProfile.fieldOfStudy || '').toLowerCase();
 
     return baseAxes.map((axis, idx) => {
       let profileBonus = 0;
 
-      userSkills.forEach((sk) => {
+      userSkillsArray.forEach((sk) => {
         const name = (typeof sk === 'string' ? sk : sk.name || '').toLowerCase();
-        const level = typeof sk === 'string' ? 'Intermediate' : sk.level || 'Beginner';
+        const levelVal = typeof sk === 'object' && sk.proficiency ? Number(sk.proficiency) : 70;
         if (axis.keywords.some((kw) => name.includes(kw) || kw.includes(name))) {
-          profileBonus += level === 'Advanced' ? 5 : level === 'Intermediate' ? 3 : 2;
+          profileBonus += levelVal >= 85 ? 8 : levelVal >= 70 ? 5 : 3;
         }
       });
 
@@ -391,20 +414,18 @@ function SkillTree({ onNavigate }) {
 
       let assessmentBonus = 0;
       if (idx === 0 || axis.id === 'problemSolving' || axis.id === 'technicalKnowledge') {
-        assessmentBonus += Math.min(12, liveMetrics.totalPassedLevels * 3);
+        assessmentBonus += Math.min(14, liveMetrics.totalPassedLevels * 4);
         if (liveMetrics.highestExamScore >= 70) {
           assessmentBonus += 4;
         }
       }
 
       let interviewBonus = 0;
-      if (axis.id === 'communication') {
-        if (liveMetrics.avgClarity > 0) {
-          interviewBonus += Math.round((liveMetrics.avgClarity / 100) * 14);
-        }
+      if (axis.id === 'communication' && liveMetrics.avgInterviewOverall > 0) {
+        interviewBonus += Math.round((liveMetrics.avgInterviewOverall / 100) * 15);
       }
       if (axis.id === 'adaptability') {
-        interviewBonus += Math.min(12, liveMetrics.sessionFormatsCount * 4 + liveMetrics.totalInterviewAttempts * 2);
+        interviewBonus += Math.min(14, liveMetrics.sessionFormatsCount * 5 + liveMetrics.passedInterviewsCount * 2);
       }
 
       const nodeBonus = treeNodes
@@ -430,7 +451,7 @@ function SkillTree({ onNavigate }) {
         gap
       };
     });
-  }, [baseAxes, savedUser, liveMetrics, treeNodes, simulatedBoosts]);
+  }, [baseAxes, userProfile, userSkillsArray, liveMetrics, treeNodes, simulatedBoosts]);
 
   const badgesList = useMemo(() => {
     const hasAssessment = liveMetrics.totalPassedLevels > 0 || liveMetrics.highestExamScore >= 70;
@@ -447,20 +468,20 @@ function SkillTree({ onNavigate }) {
     return [
       {
         id: 'first-assessment',
-        title: 'First Assessment Completed',
+        title: 'First Assessment Verified',
         subtitle: hasAssessment
-          ? `Passed ${liveMetrics.totalPassedLevels} level(s) • Best Score: ${liveMetrics.highestExamScore}%`
-          : `Pass your first ${fieldLabel} exam level in Skill Testing to unlock`,
+          ? `${liveMetrics.totalPassedLevels} level(s) passed · Peak: ${liveMetrics.highestExamScore}%`
+          : `Pass your first ${fieldLabel} level in Skill Testing`,
         xp: '+150 XP',
         icon: Award,
         tone: 'gold',
         unlocked: hasAssessment,
-        statusText: hasAssessment ? 'Unlocked via Skill Testing' : 'Complete 1 exam in Skill Testing'
+        statusText: hasAssessment ? 'Synced with MySQL Assessments' : 'Complete 1 exam in Skill Testing'
       },
       {
         id: 'streak-4',
-        title: '4-Day Streak',
-        subtitle: 'Active career preparation momentum',
+        title: 'Active Career Momentum',
+        subtitle: 'Consistent profile & assessment activity',
         xp: '+120 XP',
         icon: Flame,
         tone: 'orange',
@@ -469,22 +490,22 @@ function SkillTree({ onNavigate }) {
       },
       {
         id: 'interview-done',
-        title: 'Interview Practice Completed',
+        title: 'AI Interview Ready',
         subtitle: hasInterview
-          ? `${liveMetrics.totalInterviewAttempts} attempt(s) • Avg Score: ${liveMetrics.avgInterviewOverall}%`
-          : `Complete a ${fieldLabel} answer in AI Interview Simulator to unlock`,
+          ? `${liveMetrics.totalInterviewAttempts} response(s) · Avg: ${liveMetrics.avgInterviewOverall}%`
+          : `Complete a ${fieldLabel} answer in AI Interview`,
         xp: '+200 XP',
         icon: Target,
         tone: 'purple',
         unlocked: hasInterview,
-        statusText: hasInterview ? 'Unlocked via Interview Simulator' : 'Practice 1 interview question'
+        statusText: hasInterview ? 'Synced with MySQL Interviews' : 'Practice 1 interview question'
       },
       {
         id: 'skill-boost',
-        title: 'Skill Improvement (+20%)',
+        title: 'Competency Growth (+20%)',
         subtitle: hasImprovement
-          ? `Verified competency growth in ${fieldLabel}`
-          : 'Pass 2+ levels or verify profile credentials to unlock',
+          ? `Verified skill progression in ${fieldLabel}`
+          : 'Pass 2+ levels or verify profile credentials',
         xp: '+300 XP',
         icon: TrendingUp,
         tone: 'green',
@@ -495,10 +516,11 @@ function SkillTree({ onNavigate }) {
   }, [liveMetrics, fieldLabel]);
 
   const unlockedBadgesCount = badgesList.filter((b) => b.unlocked).length;
-  const totalXP =
-    unlockedBadgesCount * 180 +
-    liveMetrics.totalPassedLevels * 90 +
-    liveMetrics.totalInterviewAttempts * 45;
+  const computedXp =
+    unlockedBadgesCount * 150 +
+    liveMetrics.totalPassedLevels * 50 +
+    liveMetrics.passedInterviewsCount * 20;
+  const displayXp = dbXp !== null ? Math.max(dbXp, computedXp) : computedXp;
 
   const averageReadiness = Math.round(
     computedAxes.reduce((sum, item) => sum + item.score, 0) / computedAxes.length
@@ -529,11 +551,50 @@ function SkillTree({ onNavigate }) {
     }));
   };
 
-  const handlePracticeBoost = (axisId) => {
+  const handlePracticeBoost = async (axis) => {
     setSimulatedBoosts((prev) => ({
       ...prev,
-      [axisId]: Math.min(18, (prev[axisId] || 0) + 5)
+      [axis.id]: Math.min(18, (prev[axis.id] || 0) + 5)
     }));
+
+    // Persist +5% proficiency boost to MySQL user_skills if matching skill exists
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token || userSkillsArray.length === 0) return;
+
+    const updatedSkills = userSkillsArray.map((sk) => {
+      const name = typeof sk === 'string' ? sk : sk.name;
+      const currentProf = typeof sk === 'object' && sk.proficiency ? Number(sk.proficiency) : 70;
+      const matchesAxis = axis.keywords.some((kw) =>
+        String(name).toLowerCase().includes(kw) || kw.includes(String(name).toLowerCase())
+      );
+      if (matchesAxis) {
+        return {
+          name,
+          level: currentProf >= 85 ? 'Advanced' : 'Intermediate',
+          proficiency: Math.min(100, currentProf + 5)
+        };
+      }
+      return typeof sk === 'string' ? { name: sk, level: 'Intermediate', proficiency: 70 } : sk;
+    });
+
+    setSyncingSkill(true);
+    try {
+      const res = await updateProfileApi({
+        fullName: userProfile.fullName,
+        headline: userProfile.headline,
+        location: userProfile.location,
+        fieldOfStudy: userProfile.fieldOfStudy,
+        skills: updatedSkills
+      });
+      if (res?.user) {
+        setUserProfile(res.user);
+        localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
+      }
+    } catch {
+      // silent fallback
+    } finally {
+      setSyncingSkill(false);
+    }
   };
 
   const handleResetSimulation = () => {
@@ -592,13 +653,15 @@ function SkillTree({ onNavigate }) {
             </div>
 
             <div className="st-title-row">
-              <div className="st-step-badge">7</div>
+              <div className="st-step-badge">
+                <Layers size={20} />
+              </div>
               <div>
                 <h1 className="st-page-title">
                   Skill Tree & <span>Progress</span>
                 </h1>
                 <p className="st-page-subtitle">
-                  Explore your live {fieldLabel} skill radar, analyze gaps against your target career role, and track earned achievements.
+                  Live {fieldLabel} competency radar, MySQL gap diagnostics, and milestone progression.
                 </p>
               </div>
             </div>
@@ -641,7 +704,7 @@ function SkillTree({ onNavigate }) {
               <strong>Skill Testing:</strong>{' '}
               {liveMetrics.totalPassedLevels > 0
                 ? `${liveMetrics.totalPassedLevels} Level(s) Passed (Best: ${liveMetrics.highestExamScore}%)`
-                : `Ready to start your first ${fieldLabel} level`}
+                : `Ready to start ${fieldLabel} levels`}
             </span>
           </div>
 
@@ -650,7 +713,7 @@ function SkillTree({ onNavigate }) {
             <span>
               <strong>AI Interview:</strong>{' '}
               {liveMetrics.totalInterviewAttempts > 0
-                ? `${liveMetrics.totalInterviewAttempts} Attempt(s) • Avg ${liveMetrics.avgInterviewOverall}%`
+                ? `${liveMetrics.totalInterviewAttempts} Answer(s) · Avg ${liveMetrics.avgInterviewOverall}%`
                 : 'Ready to practice Written or Voice'}
             </span>
           </div>
@@ -658,7 +721,7 @@ function SkillTree({ onNavigate }) {
           <div className="st-sync-item">
             <ShieldCheck size={15} />
             <span>
-              <strong>Profile Calibration:</strong> {liveMetrics.userSkillsCount} Skills • {liveMetrics.verifiedProofs} Verified Proofs
+              <strong>MySQL Profile:</strong> {liveMetrics.userSkillsCount} Skills · {liveMetrics.verifiedProofs} Verified Credentials
             </span>
           </div>
         </div>
@@ -668,9 +731,9 @@ function SkillTree({ onNavigate }) {
             <div className="st-card-top-row">
               <div>
                 <span className="st-kicker">COMPETENCY RADAR</span>
-                <h2 className="st-card-title">{fieldLabel} Skills (Radar Chart)</h2>
+                <h2 className="st-card-title">{fieldLabel} Skills Radar</h2>
                 <p className="st-card-hint">
-                  Click any skill node on the chart to inspect gap diagnostics and recommended actions.
+                  Click any skill node to inspect gap diagnostics and recommended actions.
                 </p>
               </div>
 
@@ -826,10 +889,11 @@ function SkillTree({ onNavigate }) {
                 <button
                   type="button"
                   className="st-sim-boost-btn"
-                  onClick={() => handlePracticeBoost(selectedAxis.id)}
+                  onClick={() => handlePracticeBoost(selectedAxis)}
+                  disabled={syncingSkill}
                 >
                   <Zap size={14} />
-                  <span>Simulate +5% Gain</span>
+                  <span>{syncingSkill ? 'Syncing...' : '+5% Skill Boost (MySQL)'}</span>
                 </button>
 
                 {onNavigate && (
@@ -848,7 +912,7 @@ function SkillTree({ onNavigate }) {
                       className="st-link-test-btn"
                       onClick={() => onNavigate('interviews')}
                     >
-                      <span>Interview Simulator</span>
+                      <span>AI Interview</span>
                       <ArrowRight size={14} />
                     </button>
                   </>
@@ -864,7 +928,7 @@ function SkillTree({ onNavigate }) {
                   <span className="st-kicker">REWARDS & MILESTONES</span>
                   <h2 className="st-card-title">Achievements</h2>
                 </div>
-                <span className="st-xp-total">{totalXP} XP</span>
+                <span className="st-xp-total">{displayXp} XP</span>
               </div>
 
               <div className="st-badges-list">
@@ -952,7 +1016,7 @@ function SkillTree({ onNavigate }) {
                 <h2 className="st-card-title">Interactive Skill Progression Tree</h2>
               </div>
               <p className="st-card-hint">
-                Synced with your {fieldLabel} exams and interviews — click any milestone node to unlock or complete it live.
+                Synced with MySQL exams and interviews — click any milestone node to toggle status.
               </p>
             </div>
 
@@ -973,14 +1037,14 @@ function SkillTree({ onNavigate }) {
                     onClick={() => onNavigate('interviews')}
                   >
                     <Compass size={15} />
-                    <span>Interview Simulator</span>
+                    <span>AI Interview</span>
                   </button>
                   <button
                     type="button"
                     className="st-nav-outline-btn"
                     onClick={() => onNavigate('dashboard')}
                   >
-                    <span>Back to Dashboard</span>
+                    <span>Dashboard</span>
                     <ArrowRight size={15} />
                   </button>
                 </>

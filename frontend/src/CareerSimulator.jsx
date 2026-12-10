@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Laptop,
   Shield,
@@ -23,6 +23,11 @@ import {
   Mic
 } from 'lucide-react';
 import { resolveUserDomain } from './utils/domainEngine';
+import {
+  getProfileApi,
+  getAssessmentsApi,
+  getInterviewsApi
+} from './utils/api';
 import './CareerSimulator.css';
 
 const MASTER_CAREER_CATALOG = [
@@ -251,7 +256,7 @@ function buildDynamicDomainRoles(domain) {
   }));
 }
 
-function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, simulateRoadmapDone) {
+function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedCerts, simulateRoadmapDone) {
   const userSkills = Array.isArray(user.skills) ? user.skills : [];
   const educations = Array.isArray(user.educations) ? user.educations : [];
   const credentials = Array.isArray(user.credentials) ? user.credentials : [];
@@ -269,16 +274,34 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
 
   const verifiedDocsCount =
     educations.filter((e) => Boolean(e.proofName)).length +
-    credentials.filter((c) => Boolean(c.proofName)).length;
+    credentials.length;
 
-  const assessmentProgress = user.assessmentProgress || {};
-  const specProgressMap = assessmentProgress.specializations || {};
+  // Live MySQL Assessments data with localStorage fallback
+  const specProgressMap =
+    dbAssessments?.specializations ||
+    user.assessmentProgress?.specializations ||
+    {};
 
-  const interviewResults = Array.isArray(user.interviewResults)
-    ? user.interviewResults
-    : [];
+  let totalPassedFromDb = dbAssessments?.summary
+    ? Number(dbAssessments.summary.totalPassed || 0)
+    : 0;
 
-  const sessionsObj = interviewSessionsData?.sessions || {};
+  if (!dbAssessments?.summary) {
+    Object.values(specProgressMap).forEach((sp) => {
+      if (Array.isArray(sp.passedLevels)) totalPassedFromDb += sp.passedLevels.length;
+    });
+  }
+
+  // Live MySQL Interviews data with localStorage fallback
+  const totalInterviewsDb = dbInterviews?.summary
+    ? Number(dbInterviews.summary.totalAnswered || 0)
+    : Array.isArray(user.interviewResults)
+    ? user.interviewResults.length
+    : 0;
+
+  const avgInterviewDb = dbInterviews?.summary
+    ? Number(dbInterviews.summary.averageScore || 0)
+    : 0;
 
   const evaluated = mergedCatalog.map((career) => {
     const matchedSkills = [];
@@ -314,44 +337,21 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
 
     const trackSpec = specProgressMap[career.preferredExamTrack] || {};
     const passedLevels = Array.isArray(trackSpec.passedLevels) ? trackSpec.passedLevels : [];
-    const examScore =
-      typeof trackSpec.latestScore === 'number'
-        ? trackSpec.latestScore
-        : assessmentProgress.challengeType === career.preferredExamTrack
-        ? assessmentProgress.latestScore || 0
-        : 0;
-
-    let anyPassedLevels = 0;
-    Object.values(specProgressMap).forEach((sp) => {
-      if (Array.isArray(sp.passedLevels)) anyPassedLevels += sp.passedLevels.length;
-    });
+    const scoresObj = trackSpec.scoresByLevel || {};
+    const highestTrackScore = Object.values(scoresObj).reduce(
+      (max, v) => Math.max(max, Number(v) || 0),
+      typeof trackSpec.latestScore === 'number' ? trackSpec.latestScore : 0
+    );
 
     const examPoints = Math.min(
       20,
-      passedLevels.length * 4 + (examScore >= 70 ? 4 : 0) + Math.min(4, anyPassedLevels)
+      passedLevels.length * 4 + (highestTrackScore >= 70 ? 4 : 0) + Math.min(4, totalPassedFromDb)
     );
 
-    const relevantInterviews = interviewResults.filter(
-      (r) => r.mode === career.preferredInterviewMode
-    );
-    const activeInterviewPool =
-      relevantInterviews.length > 0 ? relevantInterviews : interviewResults;
-
-    let interviewPoints = 0;
-    let avgInterviewScore = 0;
-
-    if (activeInterviewPool.length > 0) {
-      avgInterviewScore = Math.round(
-        activeInterviewPool.reduce((sum, r) => sum + (r.overall || 0), 0) /
-          activeInterviewPool.length
-      );
-      interviewPoints = Math.min(14, Math.round((avgInterviewScore / 100) * 14));
-    } else {
-      const sessionKeys = Object.keys(sessionsObj);
-      if (sessionKeys.length > 0) {
-        interviewPoints = Math.min(8, sessionKeys.length * 3);
-      }
-    }
+    const interviewPoints =
+      totalInterviewsDb > 0
+        ? Math.min(14, Math.round((avgInterviewDb / 100) * 14) + 2)
+        : 0;
 
     const proofPoints = Math.min(6, verifiedDocsCount * 3);
     const baseBaseline = 26;
@@ -379,7 +379,7 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
         .map((s) => `${s.name} (${s.level})`)
         .join(', ');
       evidenceReasons.push(
-        `Verified skill match from your profile: ${topSkillNames}.`
+        `Verified MySQL profile skill match: ${topSkillNames}.`
       );
     } else {
       evidenceReasons.push(
@@ -387,13 +387,13 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
       );
     }
 
-    if (passedLevels.length > 0 || examScore > 0) {
+    if (passedLevels.length > 0 || highestTrackScore > 0) {
       evidenceReasons.push(
-        `Demonstrated assessment performance: ${passedLevels.length} level(s) passed with a best score of ${examScore}%.`
+        `Demonstrated assessment performance: ${passedLevels.length} level(s) passed with a peak score of ${highestTrackScore}%.`
       );
-    } else if (anyPassedLevels > 0) {
+    } else if (totalPassedFromDb > 0) {
       evidenceReasons.push(
-        `Cross-domain analytical readiness proven by passing ${anyPassedLevels} exam level(s) in Skill Testing.`
+        `Cross-domain analytical readiness proven by passing ${totalPassedFromDb} exam level(s) in Skill Testing.`
       );
     } else {
       evidenceReasons.push(
@@ -401,9 +401,9 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
       );
     }
 
-    if (activeInterviewPool.length > 0) {
+    if (totalInterviewsDb > 0) {
       evidenceReasons.push(
-        `Interview Simulator evidence: ${activeInterviewPool.length} evaluated response(s) averaging ${avgInterviewScore}%.`
+        `AI Interview evidence: ${totalInterviewsDb} evaluated response(s) averaging ${avgInterviewDb}%.`
       );
     } else if (userDomain === career.domain && (user.fieldOfStudy || resolvedDomain.displayTitle)) {
       evidenceReasons.push(
@@ -418,10 +418,10 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
     let dynamicNextStep = '';
     if (matchedSkills.length === 0) {
       dynamicNextStep = `Add foundational skills (${career.requiredSkills.slice(0, 2).join(', ')}) to your Profile and start Day 1 of the Learning Roadmap.`;
-    } else if (passedLevels.length === 0) {
+    } else if (passedLevels.length === 0 && totalPassedFromDb === 0) {
       dynamicNextStep = `Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.`;
-    } else if (activeInterviewPool.length === 0) {
-      dynamicNextStep = `Practice a session in the Interview Simulator to validate role readiness.`;
+    } else if (totalInterviewsDb === 0) {
+      dynamicNextStep = `Practice a session in the AI Interview Simulator to validate role readiness.`;
     } else if (missingSkills.length > 0) {
       dynamicNextStep = `Close remaining skill gaps in ${missingSkills.slice(0, 2).join(' & ')} via the 7-Day Learning Roadmap.`;
     } else {
@@ -448,24 +448,37 @@ function analyzeUserCareerEvidence(user, interviewSessionsData, simulatedCerts, 
 }
 
 function CareerSimulator({ onNavigate }) {
-  const savedUser = useMemo(() => {
+  const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
     } catch {
       return {};
     }
-  }, []);
+  });
 
-  const interviewSessionsData = useMemo(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v4')) ||
-        JSON.parse(localStorage.getItem('pathfinder_interview_sessions_v3')) ||
-        { sessions: {} }
-      );
-    } catch {
-      return { sessions: {} };
-    }
+  const [dbAssessments, setDbAssessments] = useState(null);
+  const [dbInterviews, setDbInterviews] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+
+    Promise.allSettled([
+      getProfileApi(),
+      getAssessmentsApi(),
+      getInterviewsApi()
+    ]).then(([profRes, assessRes, intRes]) => {
+      if (profRes.status === 'fulfilled' && profRes.value?.user) {
+        setUserProfile(profRes.value.user);
+        localStorage.setItem('pathfinder_user', JSON.stringify(profRes.value.user));
+      }
+      if (assessRes.status === 'fulfilled' && assessRes.value) {
+        setDbAssessments(assessRes.value);
+      }
+      if (intRes.status === 'fulfilled' && intRes.value) {
+        setDbInterviews(intRes.value);
+      }
+    });
   }, []);
 
   const [simulatedCerts, setSimulatedCerts] = useState({});
@@ -474,12 +487,13 @@ function CareerSimulator({ onNavigate }) {
 
   const rankedCareers = useMemo(() => {
     return analyzeUserCareerEvidence(
-      savedUser,
-      interviewSessionsData,
+      userProfile,
+      dbAssessments,
+      dbInterviews,
       simulatedCerts,
       simulateRoadmapDone
     );
-  }, [savedUser, interviewSessionsData, simulatedCerts, simulateRoadmapDone]);
+  }, [userProfile, dbAssessments, dbInterviews, simulatedCerts, simulateRoadmapDone]);
 
   const topRecommendedCareers = useMemo(() => {
     return rankedCareers.slice(0, 4);
@@ -510,7 +524,7 @@ function CareerSimulator({ onNavigate }) {
   const hasActiveSimulations =
     Object.values(simulatedCerts).some(Boolean) || simulateRoadmapDone;
 
-  const userSkillsCount = Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
+  const userSkillsCount = Array.isArray(userProfile.skills) ? userProfile.skills.length : 0;
 
   return (
     <div className="career-page-wrapper">
@@ -522,17 +536,19 @@ function CareerSimulator({ onNavigate }) {
           <div className="cs-header-left">
             <div className="cs-eyebrow-pill">
               <Sparkles size={13} />
-              <span>EVIDENCE-BASED CAREER ENGINE · {(savedUser.fieldOfStudy || 'ALL DOMAINS').toUpperCase()}</span>
+              <span>EVIDENCE-BASED CAREER ENGINE · {(userProfile.fieldOfStudy || 'ALL DOMAINS').toUpperCase()}</span>
             </div>
 
             <div className="cs-title-row">
-              <div className="cs-step-badge">9</div>
+              <div className="cs-step-badge">
+                <Briefcase size={20} />
+              </div>
               <div>
                 <h1 className="cs-page-title">
                   Career Path <span>Simulator</span>
                 </h1>
                 <p className="cs-page-subtitle">
-                  Dynamically ranked from your live Profile ({userSkillsCount} skills), Skill Testing results, and AI Interview performance.
+                  Dynamically ranked from your MySQL Profile ({userSkillsCount} skills), Skill Testing results, and AI Interview performance.
                 </p>
               </div>
             </div>
@@ -568,7 +584,7 @@ function CareerSimulator({ onNavigate }) {
                 {compareAllMode ? 'All Evaluated Career Paths' : 'Top Personalized Career Matches'}
               </h2>
               <p className="cs-section-subtitle">
-                Calculated from your actual skill evidence, exam scores, and interview feedback. Click any role to inspect full evidence.
+                Calculated from your live MySQL skill evidence, exam scores, and interview feedback. Click any role to inspect full evidence.
               </p>
             </div>
 

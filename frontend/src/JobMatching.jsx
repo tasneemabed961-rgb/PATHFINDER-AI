@@ -15,9 +15,15 @@ import {
   BookOpen,
   Target,
   Building2,
-  Check
+  Check,
+  Copy
 } from 'lucide-react';
 import { resolveUserDomain } from './utils/domainEngine';
+import {
+  getProfileApi,
+  getAssessmentsApi,
+  getInterviewsApi
+} from './utils/api';
 import './JobMatching.css';
 
 const JOBS_CATALOG = [
@@ -307,15 +313,41 @@ const APPLICATION_STATUSES = [
 const TRACKER_STORAGE_KEY = 'pathfinder_job_tracker_v1';
 
 function JobMatching({ onNavigate }) {
-  const savedUser = useMemo(() => {
+  const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
     } catch {
       return {};
     }
+  });
+
+  const [dbAssessments, setDbAssessments] = useState(null);
+  const [dbInterviews, setDbInterviews] = useState(null);
+  const [copiedPitch, setCopiedPitch] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+
+    Promise.allSettled([
+      getProfileApi(),
+      getAssessmentsApi(),
+      getInterviewsApi()
+    ]).then(([profRes, assessRes, intRes]) => {
+      if (profRes.status === 'fulfilled' && profRes.value?.user) {
+        setUserProfile(profRes.value.user);
+        localStorage.setItem('pathfinder_user', JSON.stringify(profRes.value.user));
+      }
+      if (assessRes.status === 'fulfilled' && assessRes.value) {
+        setDbAssessments(assessRes.value);
+      }
+      if (intRes.status === 'fulfilled' && intRes.value) {
+        setDbInterviews(intRes.value);
+      }
+    });
   }, []);
 
-  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
+  const domain = useMemo(() => resolveUserDomain(userProfile), [userProfile]);
 
   const [trackerState, setTrackerState] = useState(() => {
     try {
@@ -345,10 +377,29 @@ function JobMatching({ onNavigate }) {
   const [selectedJobId, setSelectedJobId] = useState(null);
 
   const matchedJobs = useMemo(() => {
-    const userSkills = Array.isArray(savedUser.skills) ? savedUser.skills : [];
+    const userSkills = Array.isArray(userProfile.skills) ? userProfile.skills : [];
     const userDomain = domain.id;
-    const assessmentProgress = savedUser.assessmentProgress || {};
-    const specs = assessmentProgress.specializations || {};
+
+    const specs =
+      dbAssessments?.specializations ||
+      userProfile.assessmentProgress?.specializations ||
+      {};
+
+    let totalPassedLevels = dbAssessments?.summary
+      ? Number(dbAssessments.summary.totalPassed || 0)
+      : 0;
+
+    if (!dbAssessments?.summary) {
+      Object.values(specs).forEach((s) => {
+        if (Array.isArray(s.passedLevels)) totalPassedLevels += s.passedLevels.length;
+      });
+    }
+
+    const totalInterviewsDb = dbInterviews?.summary
+      ? Number(dbInterviews.summary.totalAnswered || 0)
+      : Array.isArray(userProfile.interviewResults)
+      ? userProfile.interviewResults.length
+      : 0;
 
     const dynamicJobs = buildDynamicDomainJobs(domain);
     const existingTitles = new Set(JOBS_CATALOG.map((j) => j.title.toLowerCase()));
@@ -356,15 +407,6 @@ function JobMatching({ onNavigate }) {
       ...dynamicJobs.filter((j) => !existingTitles.has(j.title.toLowerCase())),
       ...JOBS_CATALOG
     ];
-
-    let totalPassedLevels = 0;
-    Object.values(specs).forEach((s) => {
-      if (Array.isArray(s.passedLevels)) totalPassedLevels += s.passedLevels.length;
-    });
-
-    const interviewResults = Array.isArray(savedUser.interviewResults)
-      ? savedUser.interviewResults
-      : [];
 
     return combinedCatalog.map((job) => {
       const matchedUserSkills = [];
@@ -403,7 +445,7 @@ function JobMatching({ onNavigate }) {
 
       const challengeBonus = Math.min(
         14,
-        trackPassed * 4 + Math.min(6, totalPassedLevels * 2) + (interviewResults.length > 0 ? 4 : 0)
+        trackPassed * 4 + Math.min(6, totalPassedLevels * 2) + (totalInterviewsDb > 0 ? 4 : 0)
       );
 
       const baseline = 34;
@@ -415,21 +457,21 @@ function JobMatching({ onNavigate }) {
       const whyItMatches = [];
       if (matchedUserSkills.length > 0) {
         whyItMatches.push(
-          `${matchedUserSkills[0]} & ${matchedUserSkills[1] || 'core'} skills`
+          `Verified MySQL skills: ${matchedUserSkills.slice(0, 3).join(', ')}`
         );
       } else {
         whyItMatches.push(`Strong foundational alignment with ${job.type} track`);
       }
 
-      if (userDomain === job.domain && (savedUser.fieldOfStudy || domain.displayTitle)) {
-        whyItMatches.push(`${savedUser.fieldOfStudy || domain.displayTitle} domain knowledge`);
+      if (userDomain === job.domain && (userProfile.fieldOfStudy || domain.displayTitle)) {
+        whyItMatches.push(`${userProfile.fieldOfStudy || domain.displayTitle} domain specialization`);
       } else {
         whyItMatches.push(`Transferable problem-solving & professional workflow`);
       }
 
-      if (totalPassedLevels > 0 || interviewResults.length > 0) {
+      if (totalPassedLevels > 0 || totalInterviewsDb > 0) {
         whyItMatches.push(
-          `Relevant practical challenge (${totalPassedLevels} exam level(s) passed)`
+          `Verified readiness (${totalPassedLevels} exam level(s) passed · ${totalInterviewsDb} interview answers)`
         );
       } else {
         whyItMatches.push(`Relevant practical challenge & role readiness`);
@@ -451,7 +493,7 @@ function JobMatching({ onNavigate }) {
         matchedUserSkills
       };
     }).sort((a, b) => b.matchPercent - a.matchPercent);
-  }, [savedUser, domain]);
+  }, [userProfile, domain, dbAssessments, dbInterviews]);
 
   const filteredJobs = useMemo(() => {
     return matchedJobs.filter((job) => {
@@ -465,6 +507,7 @@ function JobMatching({ onNavigate }) {
       if (!matchesQuery) return false;
 
       if (activeFilter === 'All') return true;
+      if (activeFilter === 'TopFit') return job.matchPercent >= 75;
       if (activeFilter === 'Internship') return job.type === 'Internship';
       if (activeFilter === 'Full-Time') return job.type === 'Full-Time';
       if (activeFilter === 'Remote') return job.workMode === 'Remote';
@@ -519,6 +562,26 @@ function JobMatching({ onNavigate }) {
     return matchedJobs.find((j) => j.id === selectedJobId) || null;
   }, [selectedJobId, matchedJobs]);
 
+  const generatedCoverNote = useMemo(() => {
+    if (!selectedJobModal) return '';
+    const candidateName = userProfile.fullName || 'Candidate';
+    const fieldName = userProfile.fieldOfStudy || domain.displayTitle || 'Technology';
+    const topSkillsText =
+      selectedJobModal.matchedUserSkills.length > 0
+        ? selectedJobModal.matchedUserSkills.slice(0, 3).join(', ')
+        : selectedJobModal.requiredSkills.slice(0, 3).join(', ');
+    const passedCount = Number(dbAssessments?.summary?.totalPassed || 0);
+
+    return `Dear ${selectedJobModal.company} Hiring Team,\n\nI am ${candidateName}, a ${fieldName} graduate/student excited to apply for the ${selectedJobModal.title} position (${selectedJobModal.matchPercent}% AI profile match). Through hands-on projects${passedCount > 0 ? ` and ${passedCount} verified technical assessment level(s)` : ''}, I have built strong practical experience in ${topSkillsText}.\n\nI would welcome the opportunity to contribute to ${selectedJobModal.company} and discuss how my background aligns with your team's goals.\n\nBest regards,\n${candidateName}`;
+  }, [selectedJobModal, userProfile, domain, dbAssessments]);
+
+  const handleCopyCoverNote = () => {
+    if (!generatedCoverNote) return;
+    navigator.clipboard?.writeText(generatedCoverNote);
+    setCopiedPitch(true);
+    setTimeout(() => setCopiedPitch(false), 2000);
+  };
+
   const trackedCount = Object.values(trackerState.applications).filter(
     (st) => st && st !== 'Not Applied'
   ).length;
@@ -537,13 +600,15 @@ function JobMatching({ onNavigate }) {
             </div>
 
             <div className="jm-title-row">
-              <div className="jm-step-badge">10</div>
+              <div className="jm-step-badge">
+                <Briefcase size={20} />
+              </div>
               <div>
                 <h1 className="jm-page-title">
                   Job <span>Matching</span>
                 </h1>
                 <p className="jm-page-subtitle">
-                  Opportunities ranked live for {domain.displayTitle || domain.title} from your skills, exam scores, and interview readiness.
+                  Opportunities ranked live for {domain.displayTitle || domain.title} from your MySQL skills, exam scores, and interview readiness.
                 </p>
               </div>
             </div>
@@ -567,7 +632,7 @@ function JobMatching({ onNavigate }) {
             <div>
               <h2 className="jm-section-title">Jobs Matched to You</h2>
               <p className="jm-section-subtitle">
-                Showing {filteredJobs.length} personalized opportunities sorted by evidence match percentage.
+                Showing {filteredJobs.length} personalized opportunities sorted by live MySQL evidence match percentage.
               </p>
             </div>
 
@@ -586,6 +651,7 @@ function JobMatching({ onNavigate }) {
             <div className="jm-filter-pills">
               {[
                 { id: 'All', label: 'All Matches' },
+                { id: 'TopFit', label: 'Top 75%+ Fit' },
                 { id: 'Internship', label: 'Internship' },
                 { id: 'Full-Time', label: 'Full-Time' },
                 { id: 'Remote', label: 'Remote' },
@@ -688,7 +754,10 @@ function JobMatching({ onNavigate }) {
                       <button
                         type="button"
                         className="jm-view-details-btn"
-                        onClick={() => setSelectedJobId(job.id)}
+                        onClick={() => {
+                          setCopiedPitch(false);
+                          setSelectedJobId(job.id);
+                        }}
                       >
                         View Details
                       </button>
@@ -769,6 +838,62 @@ function JobMatching({ onNavigate }) {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            {/* AI-Generated Tailored Application Note */}
+            <div
+              style={{
+                background: '#F8F7FF',
+                border: '1.5px solid #DDD6FE',
+                borderRadius: '14px',
+                padding: '12px 14px',
+                marginBottom: '14px'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: '6px'
+                }}
+              >
+                <strong style={{ fontSize: '12px', color: '#6847F5', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <Sparkles size={13} /> AI-Drafted Application Pitch
+                </strong>
+                <button
+                  type="button"
+                  onClick={handleCopyCoverNote}
+                  style={{
+                    border: '1px solid #C4B5FD',
+                    background: '#FFFFFF',
+                    color: '#6847F5',
+                    borderRadius: '8px',
+                    padding: '4px 10px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  <Copy size={12} />
+                  <span>{copiedPitch ? 'Copied!' : 'Copy Pitch'}</span>
+                </button>
+              </div>
+              <pre
+                style={{
+                  margin: 0,
+                  whiteSpace: 'pre-wrap',
+                  fontFamily: 'inherit',
+                  fontSize: '11.5px',
+                  lineHeight: 1.5,
+                  color: '#334155'
+                }}
+              >
+                {generatedCoverNote}
+              </pre>
             </div>
 
             <div className="jm-modal-tracker-box">

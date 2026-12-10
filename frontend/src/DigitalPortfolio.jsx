@@ -21,33 +21,72 @@ import {
   X
 } from 'lucide-react';
 import { resolveUserDomain } from './utils/domainEngine';
+import {
+  getProfileApi,
+  getAssessmentsApi,
+  getInterviewsApi,
+  getRoadmapApi
+} from './utils/api';
 import './DigitalPortfolio.css';
 
 const PORTFOLIO_STORAGE_KEY = 'pathfinder_digital_portfolio_v1';
 
 function DigitalPortfolio({ onNavigate }) {
-  const savedUser = useMemo(() => {
+  const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
     } catch {
       return {};
     }
+  });
+
+  const [dbAssessments, setDbAssessments] = useState(null);
+  const [dbInterviews, setDbInterviews] = useState(null);
+  const [dbRoadmapTracks, setDbRoadmapTracks] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+
+    Promise.allSettled([
+      getProfileApi(),
+      getAssessmentsApi(),
+      getInterviewsApi(),
+      getRoadmapApi()
+    ]).then(([profRes, assessRes, intRes, roadRes]) => {
+      if (profRes.status === 'fulfilled' && profRes.value?.user) {
+        setUserProfile(profRes.value.user);
+        localStorage.setItem('pathfinder_user', JSON.stringify(profRes.value.user));
+      }
+      if (assessRes.status === 'fulfilled' && assessRes.value) {
+        setDbAssessments(assessRes.value);
+      }
+      if (intRes.status === 'fulfilled' && intRes.value) {
+        setDbInterviews(intRes.value);
+      }
+      if (roadRes.status === 'fulfilled' && roadRes.value?.tracks) {
+        setDbRoadmapTracks(roadRes.value.tracks);
+      }
+    });
   }, []);
 
-  const domain = useMemo(() => resolveUserDomain(savedUser), [savedUser]);
+  const domain = useMemo(() => resolveUserDomain(userProfile), [userProfile]);
   const fieldLabel = domain.displayTitle || domain.title;
 
   const roadmapState = useMemo(() => {
+    if (dbRoadmapTracks && Object.keys(dbRoadmapTracks).length > 0) {
+      return { tracks: dbRoadmapTracks };
+    }
     try {
       return (
+        JSON.parse(localStorage.getItem('pathfinder_learning_roadmap_v5')) ||
         JSON.parse(localStorage.getItem('pathfinder_learning_roadmap_v2')) ||
-        JSON.parse(localStorage.getItem('pathfinder_learning_roadmap_v1')) ||
         {}
       );
     } catch {
       return {};
     }
-  }, []);
+  }, [dbRoadmapTracks]);
 
   const [portfolioPrefs, setPortfolioPrefs] = useState(() => {
     try {
@@ -82,9 +121,9 @@ function DigitalPortfolio({ onNavigate }) {
     repoUrl: ''
   });
 
-  const displayName = savedUser.fullName || 'Sara Ahmed';
-  const displayHeadline = savedUser.fieldOfStudy
-    ? `${savedUser.fieldOfStudy} Candidate`
+  const displayName = userProfile.fullName || 'Candidate';
+  const displayHeadline = userProfile.fieldOfStudy
+    ? `${userProfile.fieldOfStudy} Candidate`
     : `${fieldLabel} Candidate`;
 
   const initials = useMemo(() => {
@@ -93,7 +132,7 @@ function DigitalPortfolio({ onNavigate }) {
       .filter(Boolean)
       .slice(0, 2)
       .map((part) => part[0].toUpperCase())
-      .join('');
+      .join('') || 'PF';
   }, [displayName]);
 
   const portfolioSlug = useMemo(() => {
@@ -106,19 +145,23 @@ function DigitalPortfolio({ onNavigate }) {
   const portfolioUrl = `https://pathfinder-ai.app/p/${portfolioSlug || 'student'}`;
 
   const verifiedSkillsList = useMemo(() => {
-    const profileSkills = Array.isArray(savedUser.skills) ? savedUser.skills : [];
-    const assessmentProgress = savedUser.assessmentProgress || {};
-    const specs = assessmentProgress.specializations || {};
+    const profileSkills = Array.isArray(userProfile.skills) ? userProfile.skills : [];
+    const specs =
+      dbAssessments?.specializations ||
+      userProfile.assessmentProgress?.specializations ||
+      {};
 
-    let latestScore = assessmentProgress.latestScore || 0;
-    let totalPassedLevels = 0;
+    let latestScore = Number(dbAssessments?.summary?.averageScore || 0);
+    let totalPassedLevels = Number(dbAssessments?.summary?.totalPassed || 0);
 
-    Object.values(specs).forEach((s) => {
-      if (Array.isArray(s.passedLevels)) totalPassedLevels += s.passedLevels.length;
-      if (typeof s.latestScore === 'number' && s.latestScore > latestScore) {
-        latestScore = s.latestScore;
-      }
-    });
+    if (!dbAssessments?.summary) {
+      Object.values(specs).forEach((s) => {
+        if (Array.isArray(s.passedLevels)) totalPassedLevels += s.passedLevels.length;
+        if (typeof s.latestScore === 'number' && s.latestScore > latestScore) {
+          latestScore = s.latestScore;
+        }
+      });
+    }
 
     if (profileSkills.length > 0) {
       return profileSkills.map((sk, idx) => {
@@ -138,7 +181,7 @@ function DigitalPortfolio({ onNavigate }) {
           name,
           evidence:
             totalPassedLevels > 0
-              ? `Assessment Score: ${computedScore}%`
+              ? `MySQL Verified · Assessment Score: ${computedScore}%`
               : `Proficiency Level: ${level} · ${fieldLabel} Verified`,
           verified: true
         };
@@ -154,7 +197,7 @@ function DigitalPortfolio({ onNavigate }) {
           : `${fieldLabel} Core Competency`,
       verified: true
     }));
-  }, [savedUser, domain, fieldLabel]);
+  }, [userProfile, domain, fieldLabel, dbAssessments]);
 
   const projectsList = useMemo(() => {
     const derivedProjects = [];
@@ -197,7 +240,7 @@ function DigitalPortfolio({ onNavigate }) {
       });
     }
 
-    const userProjectCreds = (Array.isArray(savedUser.credentials) ? savedUser.credentials : [])
+    const userProjectCreds = (Array.isArray(userProfile.credentials) ? userProfile.credentials : [])
       .filter((c) => c.type === 'Project')
       .map((c, idx) => ({
         id: `profile-proj-${idx}`,
@@ -207,6 +250,9 @@ function DigitalPortfolio({ onNavigate }) {
         verifiedBy: c.proofName ? `Verified Proof (${c.proofName})` : 'Profile Project Entry',
         repoUrl: ''
       }));
+
+    const interviewAnswered = Number(dbInterviews?.summary?.totalAnswered || 0);
+    const interviewAvg = Number(dbInterviews?.summary?.averageScore || 0);
 
     const baseProjects = [
       {
@@ -221,7 +267,10 @@ function DigitalPortfolio({ onNavigate }) {
         id: 'proj-pathfinder',
         title: `PATHFINDER AI ${fieldLabel} Readiness Evaluation`,
         tech: `${fieldLabel} · Diagnostic Assessment · AI Interview`,
-        description: `Completed structured competency diagnostics and role-readiness calibration in ${fieldLabel}.`,
+        description:
+          interviewAnswered > 0
+            ? `Completed ${interviewAnswered} AI Interview evaluations (${interviewAvg}% avg) and role-readiness diagnostics.`
+            : `Completed structured competency diagnostics and role-readiness calibration in ${fieldLabel}.`,
         verifiedBy: 'Practical Challenge Verified',
         repoUrl: ''
       }
@@ -233,13 +282,15 @@ function DigitalPortfolio({ onNavigate }) {
       ...derivedProjects,
       ...baseProjects
     ];
-  }, [roadmapState, portfolioPrefs.customProjects, savedUser.credentials, domain, fieldLabel]);
+  }, [roadmapState, portfolioPrefs.customProjects, userProfile.credentials, domain, fieldLabel, dbInterviews]);
 
   const certificatesList = useMemo(() => {
-    const userCreds = Array.isArray(savedUser.credentials) ? savedUser.credentials : [];
-    const userEdus = Array.isArray(savedUser.educations) ? savedUser.educations : [];
-    const assessmentProgress = savedUser.assessmentProgress || {};
-    const specs = assessmentProgress.specializations || {};
+    const userCreds = Array.isArray(userProfile.credentials) ? userProfile.credentials : [];
+    const userEdus = Array.isArray(userProfile.educations) ? userProfile.educations : [];
+    const specs =
+      dbAssessments?.specializations ||
+      userProfile.assessmentProgress?.specializations ||
+      {};
 
     const items = [];
 
@@ -250,7 +301,7 @@ function DigitalPortfolio({ onNavigate }) {
         issuer: cred.issuer || 'Certified Organization',
         date: cred.year || '2026',
         verified: Boolean(cred.proofName),
-        proofLabel: cred.proofName ? `Document Verified (${cred.proofName})` : 'Profile Credential'
+        proofLabel: cred.proofName ? `Document Verified (${cred.proofName})` : 'MySQL Profile Credential'
       });
     });
 
@@ -273,11 +324,16 @@ function DigitalPortfolio({ onNavigate }) {
           specKey === domain.id || specKey === 'custom'
             ? fieldLabel
             : specKey.toUpperCase();
+        const scoresObj = val.scoresByLevel || {};
+        const peakScore = Object.values(scoresObj).reduce(
+          (max, v) => Math.max(max, Number(v) || 0),
+          Number(val.latestScore) || 80
+        );
         items.push({
           id: `exam-badge-${specKey}`,
           title: `PATHFINDER Verified Assessment: ${label}`,
-          issuer: 'PATHFINDER AI Diagnostic Engine',
-          date: `Best Score: ${val.latestScore || 80}%`,
+          issuer: 'PATHFINDER AI Diagnostic Engine (MySQL)',
+          date: `Best Score: ${peakScore}%`,
           verified: true,
           proofLabel: `${val.passedLevels.length} Level(s) Passed`
         });
@@ -296,7 +352,7 @@ function DigitalPortfolio({ onNavigate }) {
     }
 
     return items;
-  }, [savedUser, domain.id, fieldLabel]);
+  }, [userProfile, domain.id, fieldLabel, dbAssessments]);
 
   const handleToggleVisibility = () => {
     setPortfolioPrefs((prev) => ({
@@ -356,10 +412,10 @@ function DigitalPortfolio({ onNavigate }) {
     return Code2;
   };
 
-  const avatarSrc = savedUser.profilePicture || savedUser.avatar;
+  const avatarSrc = userProfile.profilePicture || userProfile.avatar;
   const uniName =
-    savedUser.university ||
-    (Array.isArray(savedUser.educations) && savedUser.educations[0]?.institution) ||
+    userProfile.university ||
+    (Array.isArray(userProfile.educations) && userProfile.educations[0]?.institution) ||
     '';
 
   return (
@@ -376,13 +432,15 @@ function DigitalPortfolio({ onNavigate }) {
             </div>
 
             <div className="dp-title-row">
-              <div className="dp-step-badge">11</div>
+              <div className="dp-step-badge">
+                <Award size={20} />
+              </div>
               <div>
                 <h1 className="dp-page-title">
                   Verified Digital <span>Portfolio</span>
                 </h1>
                 <p className="dp-page-subtitle">
-                  Showcase your verified {fieldLabel} skills, completed projects, and credentials with employers via a shareable link or PDF export.
+                  Synced with MySQL · Showcase your verified {fieldLabel} skills, completed projects, and credentials via a shareable link or PDF export.
                 </p>
               </div>
             </div>

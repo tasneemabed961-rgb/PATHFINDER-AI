@@ -52,3 +52,29 @@ export const simulateSkillApi = (skillName, level = 'Intermediate') =>
     method: 'POST',
     body: JSON.stringify({ skillName, level })
   });
+  export const getAssessmentsApi = () =>
+  apiRequest('/assessments', { method: 'GET' });
+
+export const submitAssessmentApi = (payload) =>
+  apiRequest('/assessments/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+  export const getInterviewsApi = () =>
+  apiRequest('/interviews', {
+    method: 'GET'
+  });
+
+export const submitInterviewApi = (interviewData) =>
+  apiRequest('/interviews/submit', {
+    method: 'POST',
+    body: JSON.stringify(interviewData)
+  });
+  export const getRoadmapApi = () =>
+  apiRequest('/roadmap', { method: 'GET' });
+
+export const saveRoadmapApi = (roadmapData) =>
+  apiRequest('/roadmap', {
+    method: 'POST',
+    body: JSON.stringify(roadmapData)
+  });

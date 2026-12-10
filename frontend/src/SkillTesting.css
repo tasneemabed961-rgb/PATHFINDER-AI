@@ -1621,3 +1621,192 @@
     padding: 15px;
   }
 }
+/* =========================================
+   SMART ANALYTICS & DYNAMIC SCORE ENHANCEMENTS
+========================================= */
+
+.st-change-track-btn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.st-change-track-btn:hover {
+  background: #6847F5;
+  color: #FFFFFF;
+  border-color: #6847F5;
+}
+
+.st-level-card.passed {
+  border-color: #6EE7B7;
+  background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.08);
+}
+
+.st-level-card.selected:not(.passed) {
+  border: 2px solid #7958F5;
+  background: linear-gradient(145deg, #FFFFFF 0%, #F3EFFF 100%);
+  box-shadow: 0 10px 24px rgba(104, 71, 245, 0.14);
+}
+
+.st-level-attempts {
+  font-size: 9px;
+  color: #8E93AB;
+  margin-top: 2px;
+}
+
+.st-task-label-row {
+  justify-content: space-between;
+}
+
+.st-prompt-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-hint-toggle-btn {
+  background: rgba(104, 71, 245, 0.1);
+  border: none;
+  color: #6847F5;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
+}
+
+.st-hint-toggle-btn:hover {
+  background: #6847F5;
+  color: #FFFFFF;
+}
+
+.st-smart-hint-box {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(104, 71, 245, 0.08);
+  border: 1px solid rgba(104, 71, 245, 0.18);
+  color: #4C1D95;
+  font-size: 11px;
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-scoreboard-box {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+
+.st-scoreboard-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: #FFFFFF;
+  border: 1px solid #EFEBFD;
+}
+
+.st-scoreboard-row.is-passed {
+  border-color: #BBF7D0;
+  background: #F0FDF4;
+}
+
+.st-sb-level {
+  font-size: 11px;
+  font-weight: 600;
+  color: #101F55;
+}
+
+.st-sb-score {
+  font-size: 11px;
+  font-weight: 700;
+  color: #858AA1;
+}
+
+.st-sb-score.passed {
+  color: #059669;
+}
+
+.st-score-circle {
+  transition: background 0.5s ease, transform 0.3s ease;
+  box-shadow: 0 10px 25px rgba(104, 71, 245, 0.15);
+}
+
+.st-score-circle.pass-ring .st-score-inner strong {
+  color: #10B981;
+}
+
+.st-score-circle.fail-ring .st-score-inner strong {
+  color: #E11D48;
+}
+/* =========================================
+   AI CONCEPT GAP RADAR & AUTO-SKILL SYNC
+========================================= */
+
+.st-skill-upgrade-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  font-size: 10px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-gap-radar-box {
+  margin-top: 16px;
+  padding: 13px;
+  border-radius: 12px;
+  background: #F8F7FF;
+  border: 1px solid #E6E0FF;
+}
+
+.st-gap-radar-box h4 {
+  margin: 0 0 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #101F55;
+}
+
+.st-concept-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-concept-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.st-concept-pill.matched {
+  background: #DCFCE7;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+}
+
+.st-concept-pill.missing {
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
