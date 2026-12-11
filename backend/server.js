@@ -8,6 +8,8 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import assessmentRoutes from './routes/assessmentRoutes.js';
 import interviewRoutes from './routes/interviewRoutes.js';
 import roadmapRoutes from './routes/roadmapRoutes.js';
+import notificationRoutes, { ensureNotificationTables } from './routes/notificationRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 
 dotenv.config();
 
@@ -23,6 +25,8 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/assessments', assessmentRoutes);
 app.use('/api/interviews', interviewRoutes);
 app.use('/api/roadmap', roadmapRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -40,6 +44,10 @@ app.get('/api/health', async (req, res) => {
     });
   }
 });
+
+ensureNotificationTables()
+  .then(() => console.log('Notifications & Catalog tables verified in MySQL'))
+  .catch((err) => console.error('Table init warning:', err.message));
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

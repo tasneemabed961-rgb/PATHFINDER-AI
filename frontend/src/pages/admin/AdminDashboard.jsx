@@ -21,7 +21,7 @@ import {
   Sparkles,
   UserCheck
 } from 'lucide-react';
-import logoImg from './assets/logo.jpg';
+import logoImg from '../../assets/logo.jpg';
 import './AdminDashboard.css';
 
 const ADMIN_STORAGE_KEY = 'pathfinder_admin_data_v1';

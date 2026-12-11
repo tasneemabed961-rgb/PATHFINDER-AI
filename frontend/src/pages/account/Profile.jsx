@@ -15,7 +15,6 @@ import {
   Camera,
   Save,
   ArrowRight,
-  ArrowLeft,
   Home,
   Sparkles,
   LayoutDashboard,
@@ -27,12 +26,13 @@ import {
   Award,
   BookOpen,
   FolderGit2,
-  RefreshCw
+  RefreshCw,
+  LogOut
 } from 'lucide-react';
-import logoImg from './assets/logo.jpg';
+import logoImg from '../../assets/logo.jpg';
 import './Profile.css';
-import { resolveUserDomain } from './utils/domainEngine';
-import { updateProfileApi } from './utils/api';
+import { resolveUserDomain } from '../../utils/domainEngine';
+import { getProfileApi, updateProfileApi } from '../../utils/api';
 
 const FIELD_OPTIONS = [
   'Information Technology',
@@ -74,7 +74,6 @@ const GRADUATION_YEARS = [
   '2030'
 ];
 
-{/* Define recommended skills, interests, and career roles for each academic field.*/}
 const FIELD_RECOMMENDATIONS = {
   'Information Technology': {
     skills: ['Linux', 'Cloud Computing', 'Docker', 'Technical Support', 'Bash', 'Networking'],
@@ -149,8 +148,10 @@ const FIELD_RECOMMENDATIONS = {
   }
 };
 
-{/* Resolve the user's academic field and return suitable recommendations.*/}
 function getRecommendationsForField(fieldOption, rawCustomText) {
+  if (!fieldOption) {
+    return { skills: [], interests: [], roles: [] };
+  }
   if (fieldOption !== 'Other' && FIELD_RECOMMENDATIONS[fieldOption]) {
     return FIELD_RECOMMENDATIONS[fieldOption];
   }
@@ -165,7 +166,7 @@ function getRecommendationsForField(fieldOption, rawCustomText) {
 }
 
 function resolveFieldOption(rawField) {
-  if (!rawField) return 'Information Technology';
+  if (!rawField || !rawField.trim()) return '';
   const lower = rawField.toLowerCase();
   if (lower.includes('mis') || lower.includes('management information')) {
     return 'Management Information Systems';
@@ -174,17 +175,12 @@ function resolveFieldOption(rawField) {
   return exact || 'Other';
 }
 
-function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
-  {/* Load saved profile data and initialize the component's state. */}
+function Profile({ onNavigate, onSaveProfile, onLogout }) {
   const savedUser = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
 
   const initialFieldOption = resolveFieldOption(savedUser.fieldOfStudy);
   const initialCustomText =
     initialFieldOption === 'Other' ? savedUser.fieldOfStudy || '' : '';
-  const initialRecs = getRecommendationsForField(
-    initialFieldOption,
-    initialCustomText
-  );
 
   const initialSkills =
     Array.isArray(savedUser.skills) && savedUser.skills.length > 0
@@ -193,11 +189,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             ? { id: idx + 1, name: s, level: 'Intermediate' }
             : s
         )
-      : initialRecs.skills.slice(0, 3).map((name, idx) => ({
-          id: idx + 1,
-          name,
-          level: idx === 0 ? 'Intermediate' : 'Beginner'
-        }));
+      : [];
 
   const initialEducations =
     Array.isArray(savedUser.educations)
@@ -232,9 +224,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
 
   const [activeSection, setActiveSection] = useState('profile');
   const [fullName, setFullName] = useState(savedUser.fullName || '');
-  const [bio, setBio] = useState(
-    savedUser.bio || 'Passionate learner building real-world career skills.'
-  );
+  const [bio, setBio] = useState(savedUser.bio || '');
   const [bioVariant, setBioVariant] = useState(0);
   const [profilePicture, setProfilePicture] = useState(
     savedUser.profilePicture || ''
@@ -243,13 +233,11 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const [customField, setCustomField] = useState(initialCustomText);
 
   const [careerGoal, setCareerGoal] = useState(
-    savedUser.goal || savedUser.careerGoal || 'Improve My Skills'
+    savedUser.goal || savedUser.careerGoal || ''
   );
 
   const [interests, setInterests] = useState(
-    Array.isArray(savedUser.interests) && savedUser.interests.length > 0
-      ? savedUser.interests
-      : initialRecs.interests.slice(0, 2)
+    Array.isArray(savedUser.interests) ? savedUser.interests : []
   );
   const [newInterest, setNewInterest] = useState('');
 
@@ -272,7 +260,31 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
 
   const [saveMessage, setSaveMessage] = useState('');
 
-  {/* Update recommended skills and interests whenever the selected field changes.*/}
+  // Sync latest MySQL profile when opening page
+  useEffect(() => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+    getProfileApi()
+      .then((res) => {
+        if (res?.user) {
+          const u = res.user;
+          if (u.fullName) setFullName(u.fullName);
+          if (u.bio !== undefined) setBio(u.bio || '');
+          if (u.profilePicture) setProfilePicture(u.profilePicture);
+          const opt = resolveFieldOption(u.fieldOfStudy);
+          setFieldOfStudy(opt);
+          setCustomField(opt === 'Other' ? u.fieldOfStudy || '' : '');
+          setCareerGoal(u.goal || u.careerGoal || '');
+          setInterests(Array.isArray(u.interests) ? u.interests : []);
+          setSkills(Array.isArray(u.skills) ? u.skills : []);
+          setEducations(Array.isArray(u.educations) ? u.educations : []);
+          setCredentials(Array.isArray(u.credentials) ? u.credentials : []);
+          localStorage.setItem('pathfinder_user', JSON.stringify(u));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const effectiveField =
     fieldOfStudy === 'Other' ? customField.trim() : fieldOfStudy.trim();
 
@@ -288,25 +300,30 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
 
   const handleFieldChange = (newField) => {
     setFieldOfStudy(newField);
+    if (!newField) return;
     const nextRecs = getRecommendationsForField(newField, customField);
 
     const allDefaultInterests = Object.values(FIELD_RECOMMENDATIONS).flatMap(
       (r) => r.interests
     );
-    const hasOnlyPresetInterests = interests.every((item) =>
-      allDefaultInterests.some((d) => d.toLowerCase() === item.toLowerCase())
-    );
-    if (hasOnlyPresetInterests) {
+    const hasOnlyPresetInterests =
+      interests.length === 0 ||
+      interests.every((item) =>
+        allDefaultInterests.some((d) => d.toLowerCase() === item.toLowerCase())
+      );
+    if (hasOnlyPresetInterests && nextRecs.interests.length > 0) {
       setInterests(nextRecs.interests.slice(0, 2));
     }
 
     const allDefaultSkills = Object.values(FIELD_RECOMMENDATIONS).flatMap(
       (r) => r.skills
     );
-    const hasOnlyPresetSkills = skills.every((sk) =>
-      allDefaultSkills.some((d) => d.toLowerCase() === sk.name.toLowerCase())
-    );
-    if (hasOnlyPresetSkills) {
+    const hasOnlyPresetSkills =
+      skills.length === 0 ||
+      skills.every((sk) =>
+        allDefaultSkills.some((d) => d.toLowerCase() === sk.name.toLowerCase())
+      );
+    if (hasOnlyPresetSkills && nextRecs.skills.length > 0) {
       setSkills(
         nextRecs.skills.slice(0, 3).map((name, idx) => ({
           id: Date.now() + idx,
@@ -323,6 +340,11 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   };
 
   const handleApplyDomainPreset = () => {
+    if (!fieldOfStudy) {
+      setSaveMessage('Please select your field of study first.');
+      setTimeout(() => setSaveMessage(''), 2200);
+      return;
+    }
     const nextRecs = getRecommendationsForField(fieldOfStudy, customField);
     const displayLabel = effectiveField || fieldOfStudy;
     setInterests(nextRecs.interests.slice(0, 3));
@@ -337,7 +359,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     setTimeout(() => setSaveMessage(''), 2200);
   };
 
-  {/* Calculate profile completion based on personal information, skills, education, and credentials.*/}
   const verifiedProofsCount =
     educations.filter((e) => Boolean(e.proofName)).length +
     credentials.filter((c) => Boolean(c.proofName)).length;
@@ -422,7 +443,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
   const strokeDashoffset =
     circleCircumference - (completionPercentage / 100) * circleCircumference;
 
-  {/* Calculate career role match scores using the user's skills, education, and credentials.*/}
   const computedRoleMatches = currentRecs.roles.map((role) => {
     let bonus = 0;
     skills.forEach((sk) => {
@@ -439,7 +459,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     return { title: role.title, score };
   });
 
-  {/* Generate a professional bio using the user's education, skills, credentials, and career goal.*/}
   const handleGenerateSmartBio = () => {
     const latestEdu = educations[0];
     const majorText =
@@ -479,7 +498,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     setTimeout(() => setSaveMessage(''), 2000);
   };
 
-  {/* Provide functions to add, update, and remove profile skills, interests, education, and credentials.*/}
   const handleQuickAddSkill = (skillName) => {
     if (skills.some((s) => s.name.toLowerCase() === skillName.toLowerCase())) return;
     setSkills([
@@ -602,7 +620,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     );
   };
 
-  {/* Handle profile image uploads and navigation between profile sections and application pages.*/}
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -622,7 +639,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     }
   };
 
-  {/* Build the updated user object and save profile changes to localStorage.*/}
   const buildUpdatedUser = () => {
     const latestStorage = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
     return {
@@ -669,27 +685,25 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     completionPercentage
   ]);
 
-  const goToWelcome = () => {
+  const goToDashboardHome = () => {
     const updated = buildUpdatedUser();
     localStorage.setItem('pathfinder_user', JSON.stringify(updated));
-    if (onBackToWelcome) {
-      onBackToWelcome();
-    } else if (onNavigate) {
-      onNavigate('welcome');
+    if (onNavigate) {
+      onNavigate('dashboard');
     }
   };
 
-  const goToAuth = () => {
-    const updated = buildUpdatedUser();
-    localStorage.setItem('pathfinder_user', JSON.stringify(updated));
-    if (onBackToAuth) {
-      onBackToAuth();
-    } else if (onNavigate) {
-      onNavigate('auth');
+  const handleLogoutClick = () => {
+    if (onLogout) {
+      onLogout();
+    } else {
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith('pathfinder_')) localStorage.removeItem(k);
+      });
+      if (onNavigate) onNavigate('welcome');
     }
   };
 
-  // ★ Save profile changes locally and sync with MySQL database via API
   const handleSaveChanges = async (goToDashboard = false) => {
     const updated = buildUpdatedUser();
     localStorage.setItem('pathfinder_user', JSON.stringify(updated));
@@ -713,7 +727,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     if (goToDashboard && onNavigate) onNavigate('dashboard');
   };
 
-  {/* Build the profile page layout with sidebar navigation and main content sections.*/}
   const sidebarItems = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'skills', label: 'Skills', icon: Code2 },
@@ -723,21 +736,20 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
     { id: 'settings', label: 'Settings', icon: Settings }
   ];
 
-  const activeFieldDisplay = effectiveField || fieldOfStudy;
+  const activeFieldDisplay = effectiveField || fieldOfStudy || 'Your Specialization';
 
   return (
     <div className="profile-page-wrapper">
       <div className="profile-main-container">
         <aside className="profile-sidebar">
-          <div className="sidebar-brand" onClick={goToWelcome}>
+          <div className="sidebar-brand" onClick={goToDashboardHome} title="Go to Dashboard Home">
             <img src={logoImg} alt="PATHFINDER AI" className="sidebar-logo-img" />
             <div>
               <span className="sidebar-brand-text">PATHFINDER AI</span>
-              <span className="sidebar-brand-sub">Step 3 of 3 • Smart Profile</span>
+              <span className="sidebar-brand-sub">Smart Profile Workspace</span>
             </div>
           </div>
 
-          {/* Render the profile form, including personal information, interests, skills, education, and credentials.*/}
           <nav className="sidebar-nav">
             {sidebarItems.map((item) => {
               const IconComponent = item.icon;
@@ -760,29 +772,21 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
           <div className="sidebar-footer">
             <button
               type="button"
-              className="sidebar-back-link"
-              onClick={goToAuth}
-            >
-              <ArrowLeft size={15} />
-              <span>Account & Goal</span>
-            </button>
-
-            <button
-              type="button"
-              className="sidebar-back-link"
-              onClick={goToWelcome}
-            >
-              <Home size={15} />
-              <span>Back to Home</span>
-            </button>
-
-            <button
-              type="button"
               className="sidebar-dashboard-btn"
               onClick={() => handleSaveChanges(true)}
             >
               <LayoutDashboard size={16} />
-              <span>Go to Dashboard</span>
+              <span>Home (Dashboard)</span>
+            </button>
+
+            <button
+              type="button"
+              className="sidebar-back-link"
+              onClick={handleLogoutClick}
+              style={{ color: '#ef4444' }}
+            >
+              <LogOut size={15} />
+              <span>Log Out</span>
             </button>
           </div>
         </aside>
@@ -792,25 +796,15 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             <button
               type="button"
               className="profile-step-pill"
-              onClick={goToWelcome}
+              onClick={goToDashboardHome}
             >
               <Home size={14} />
-              <span>Home</span>
-            </button>
-
-            <button
-              type="button"
-              className="profile-step-pill"
-              onClick={goToAuth}
-            >
-              <ArrowLeft size={14} />
-              <Sparkles size={14} />
-              <span>Account & Goal</span>
+              <span>Home (Dashboard)</span>
             </button>
 
             <span className="profile-step-pill active">
               <User size={14} />
-              <span>3. Profile</span>
+              <span>My Profile</span>
             </span>
           </div>
 
@@ -818,7 +812,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             <div>
               <h1 className="profile-title">Personal Profile</h1>
               <p className="profile-subtitle">
-                Add your skills, degrees, courses, and proofs so PATHFINDER AI calibrates your score live.
+                Choose your field of study and add your skills, degrees, and credentials so PATHFINDER AI calibrates your score live.
               </p>
             </div>
             {saveMessage && (
@@ -856,17 +850,19 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                   <label className="input-label" style={{ marginBottom: 0 }}>
                     Primary Field of Study
                   </label>
-                  <button
-                    type="button"
-                    className="ai-bio-btn"
-                    onClick={handleApplyDomainPreset}
-                    title="Auto-fill starter skills & interests for this major"
-                  >
-                    <RefreshCw size={12} />
-                    <span>
-                      Load {activeFieldDisplay === 'Management Information Systems' ? 'MIS' : activeFieldDisplay} Starter Kit
-                    </span>
-                  </button>
+                  {fieldOfStudy && (
+                    <button
+                      type="button"
+                      className="ai-bio-btn"
+                      onClick={handleApplyDomainPreset}
+                      title="Auto-fill starter skills & interests for this major"
+                    >
+                      <RefreshCw size={12} />
+                      <span>
+                        Load {activeFieldDisplay === 'Management Information Systems' ? 'MIS' : activeFieldDisplay} Starter Kit
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <select
@@ -874,6 +870,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                   value={fieldOfStudy}
                   onChange={(e) => handleFieldChange(e.target.value)}
                 >
+                  <option value="">-- Select your field of study --</option>
                   {FIELD_OPTIONS.map((field) => (
                     <option key={field} value={field}>
                       {field}
@@ -986,7 +983,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
               <input
                 type="text"
                 className="profile-input"
-                placeholder={`Add an interest in ${activeFieldDisplay}...`}
+                placeholder={`Add an interest...`}
                 value={newInterest}
                 onChange={(e) => setNewInterest(e.target.value)}
               />
@@ -1162,7 +1159,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder={`Major / Degree (e.g., B.A. / B.Sc. ${activeFieldDisplay})`}
+                  placeholder="Major / Degree (e.g., B.Sc. Computer Science)"
                   value={eduDegree}
                   onChange={(e) => setEduDegree(e.target.value)}
                 />
@@ -1337,15 +1334,6 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             <button
               type="button"
               className="btn-save-outline"
-              onClick={goToAuth}
-            >
-              <ArrowLeft size={16} />
-              <span>Account & Goal</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn-save-outline"
               onClick={() => handleSaveChanges(false)}
             >
               <Save size={16} />
@@ -1357,13 +1345,12 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
               className="btn-continue-primary"
               onClick={() => handleSaveChanges(true)}
             >
-              <span>Save & Continue</span>
+              <span>Save & Go to Dashboard</span>
               <ArrowRight size={17} />
             </button>
           </div>
         </main>
 
-        {/* Display the live profile completion percentage, checklist, and estimated career role matches.*/}
         <aside className="profile-completion-card">
           <h2 className="completion-title">Live Profile Strength</h2>
 
@@ -1417,20 +1404,26 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             </div>
 
             <div className="radar-roles-list">
-              {computedRoleMatches.map((role) => (
-                <div key={role.title} className="radar-role-item">
-                  <div className="radar-role-top">
-                    <span>{role.title}</span>
-                    <strong>{role.score}%</strong>
+              {computedRoleMatches.length === 0 ? (
+                <p style={{ fontSize: '0.78rem', color: '#64748b', margin: 0 }}>
+                  Select your field of study to see live AI role matching.
+                </p>
+              ) : (
+                computedRoleMatches.map((role) => (
+                  <div key={role.title} className="radar-role-item">
+                    <div className="radar-role-top">
+                      <span>{role.title}</span>
+                      <strong>{role.score}%</strong>
+                    </div>
+                    <div className="radar-role-bar">
+                      <div
+                        className="radar-role-fill"
+                        style={{ width: `${role.score}%` }}
+                      ></div>
+                    </div>
                   </div>
-                  <div className="radar-role-bar">
-                    <div
-                      className="radar-role-fill"
-                      style={{ width: `${role.score}%` }}
-                    ></div>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -1438,7 +1431,7 @@ function Profile({ onNavigate, onSaveProfile, onBackToWelcome, onBackToAuth }) {
             <Target size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
             {completionPercentage >= 95
               ? 'Outstanding! Your verified skills & credentials are ready for AI matching.'
-              : 'Add skills, degrees, or upload proof certificates to watch your score climb.'}
+              : 'Select your major, add skills, or upload proof certificates to watch your score climb.'}
           </div>
         </aside>
       </div>

@@ -1,47 +1,54 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap');
+
 .main-navbar {
   position: sticky;
   top: 0;
   z-index: 1200;
   width: 100%;
-  height: 68px;
-  padding: 0 28px;
-  background: rgba(255, 255, 255, 0.96);
+  height: 66px;
+  padding: 0 20px;
+  background: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid #ECE9FE;
   box-shadow: 0 4px 20px rgba(16, 31, 85, 0.04);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  font-family: 'Poppins', sans-serif;
+  gap: 8px;
+  font-family: 'Poppins', 'Cairo', sans-serif;
+  box-sizing: border-box;
 }
 
 .navbar-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .navbar-brand img {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   object-fit: cover;
 }
 
 .navbar-brand span {
-  font-size: 16.5px;
+  font-size: 14.5px;
   font-weight: 800;
   color: #101F55;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
 }
 
 .navbar-center-links {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
 }
 
 .nav-dropdown-wrapper {
@@ -51,14 +58,15 @@
 .nav-top-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
-  border-radius: 11px;
+  gap: 5px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 9px;
   border: 1.5px solid transparent;
   background: transparent;
   color: #475569;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -79,6 +87,7 @@
 
 .nav-chevron {
   transition: transform 0.2s ease;
+  flex-shrink: 0;
 }
 
 .nav-chevron.rotated {
@@ -88,8 +97,8 @@
 .nav-dropdown-menu {
   position: absolute;
   top: calc(100% + 10px);
-  left: 0;
-  min-width: 280px;
+  inset-inline-start: 0;
+  min-width: 265px;
   padding: 8px;
   border-radius: 16px;
   background: #FFFFFF;
@@ -102,20 +111,20 @@
 }
 
 .nav-dropdown-menu.align-right {
-  left: auto;
-  right: 0;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .nav-dropdown-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 11px;
+  padding: 9px 12px;
   border-radius: 12px;
   border: none;
   background: transparent;
-  text-align: left;
+  text-align: start;
   font-family: inherit;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -130,9 +139,9 @@
 }
 
 .nav-sub-icon {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
   border-radius: 10px;
   background: #F2F0FF;
   color: #6847F5;
@@ -152,7 +161,7 @@
 }
 
 .nav-sub-text strong {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #101F55;
 }
@@ -165,23 +174,90 @@
 .navbar-right-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+.nav-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1.5px solid #DDD6FE;
+  background: #F8F7FF;
+  color: #6847F5;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.nav-lang-btn:hover {
+  background: #EDE9FE;
+}
+
+.nav-notif-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.nav-notif-btn.has-unread {
+  border-color: #DDD6FE;
+  background: #F5F3FF;
+  color: #6847F5;
+}
+
+.nav-notif-btn:hover {
+  border-color: #6847F5;
+  color: #6847F5;
+}
+
+.nav-notif-badge {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 2px solid #FFFFFF;
 }
 
 .nav-account-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 14px;
-  border-radius: 11px;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
   border: 1.5px solid #DDD6FE;
   background: #FFFFFF;
   color: #101F55;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.2s ease;
 }
 
@@ -195,28 +271,30 @@
 .nav-admin-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 13px;
-  border-radius: 11px;
-  border: 1px solid #E2E8F0;
-  background: #F8FAFC;
-  color: #475569;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1.5px solid #DDD6FE;
+  background: #F5F3FF;
+  color: #6847F5;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.2s ease;
 }
 
-.nav-admin-pill:hover {
+.nav-admin-pill:hover,
+.nav-admin-pill.active {
+  background: #6847F5;
   border-color: #6847F5;
-  color: #6847F5;
-  background: #F5F3FF;
+  color: #FFFFFF;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
   .main-navbar {
-    padding: 0 14px;
     overflow-x: auto;
   }
 }

@@ -22,8 +22,8 @@ import {
   SlidersHorizontal,
   TrendingUp
 } from 'lucide-react';
-import { resolveUserDomain } from './utils/domainEngine';
-import { getAssessmentsApi, submitAssessmentApi } from './utils/api';
+import { resolveUserDomain } from '../../utils/domainEngine';
+import { getAssessmentsApi, submitAssessmentApi } from '../../utils/api';
 import './SkillTesting.css';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'];

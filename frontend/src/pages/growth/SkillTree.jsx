@@ -21,14 +21,14 @@ import {
   ShieldCheck,
   Lightbulb
 } from 'lucide-react';
-import { resolveUserDomain } from './utils/domainEngine';
+import { resolveUserDomain } from '../../utils/domainEngine';
 import {
   getProfileApi,
   updateProfileApi,
   getAssessmentsApi,
   getInterviewsApi,
   getDashboardApi
-} from './utils/api';
+} from '../../utils/api';
 import './SkillTree.css';
 
 function buildDomainAxes(domain, userSkillsList) {

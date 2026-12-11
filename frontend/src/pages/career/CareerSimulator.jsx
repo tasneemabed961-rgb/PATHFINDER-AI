@@ -22,12 +22,12 @@ import {
   Brain,
   Mic
 } from 'lucide-react';
-import { resolveUserDomain } from './utils/domainEngine';
+import { resolveUserDomain } from '../../utils/domainEngine';
 import {
   getProfileApi,
   getAssessmentsApi,
   getInterviewsApi
-} from './utils/api';
+} from '../../utils/api';
 import './CareerSimulator.css';
 
 const MASTER_CAREER_CATALOG = [

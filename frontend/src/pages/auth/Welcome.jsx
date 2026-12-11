@@ -1,4 +1,3 @@
-// ★ Import React hooks, UI icons, project images, and the page stylesheet.
 import React, { useState, useEffect } from 'react';
 import {
   Globe,
@@ -18,11 +17,12 @@ import {
   CheckCircle2,
   AlertTriangle
 } from 'lucide-react';
-import logoImg from './assets/logo.jpg';
-import heroBgImg from './assets/hero-bg.jpg';
+import logoImg from '../../assets/logo.jpg';
+import heroBgImg from '../../assets/hero-bg.jpg';
+import { getProfileApi } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './Welcome.css';
 
-// ★ Store the three demo slides with bilingual descriptions and illustrative performance metrics.
 const DEMO_SLIDES = [
   {
     step: '01',
@@ -30,9 +30,11 @@ const DEMO_SLIDES = [
     titleAr: 'مختبرات برمجة وتحليل بيانات حية',
     descEn: 'Write real Python & SQL solutions while our AI engine evaluates logic, edge cases, and code readability in seconds.',
     descAr: 'اكتب حلول بايثون و SQL حقيقية ليقوم الذكاء الاصطناعي بتقييم المنطق وجودة الكود خلال ثوانٍ.',
-    metricLabel: 'Logic & Accuracy Score',
+    metricLabelEn: 'Logic & Accuracy Score',
+    metricLabelAr: 'درجة المنطق والدقة',
     metricValue: '94 / 100',
-    tag: 'Screen 5 • Skill Testing'
+    tagEn: 'Skill Testing Lab',
+    tagAr: 'مختبر تقييم المهارات'
   },
   {
     step: '02',
@@ -40,9 +42,12 @@ const DEMO_SLIDES = [
     titleAr: 'محاكي المقابلات الذكي بالصوت والنص',
     descEn: 'Practice Technical, HR, and Internship interviews with instant scoring on Relevance, Clarity, and Structure.',
     descAr: 'تدرّب على المقابلات التقنية والشخصية مع تقييم فوري للوضوح والتركيب والأمثلة العملية.',
-    metricLabel: 'Interview Readiness',
-    metricValue: '89% Ready',
-    tag: 'Screen 6 • AI Interview'
+    metricLabelEn: 'Interview Readiness',
+    metricLabelAr: 'جاهزية المقابلة',
+    metricValueEn: '89% Ready',
+    metricValueAr: '89% جاهزية',
+    tagEn: 'AI Interview Simulator',
+    tagAr: 'محاكي المقابلات الذكي'
   },
   {
     step: '03',
@@ -50,19 +55,20 @@ const DEMO_SLIDES = [
     titleAr: 'خطة عمل 7 أيام وملف إنجازات موثق',
     descEn: 'Turn your skill gaps into a daily guided plan and export a verified career portfolio for recruiters.',
     descAr: 'حوّل فجوات مهاراتك إلى خطة يومية واضحة وصدّر ملف إنجازاتك الموثق لأصحاب العمل.',
-    metricLabel: 'Career Match Boost',
-    metricValue: '+38% Match',
-    tag: 'Screens 7–11 • Career Growth'
+    metricLabelEn: 'Career Match Boost',
+    metricLabelAr: 'نسبة توافق الوظائف',
+    metricValueEn: '+38% Match',
+    metricValueAr: '+38% توافق',
+    tagEn: 'Career Growth & Portfolio',
+    tagAr: 'النمو المهني وملف الإنجاز'
   }
 ];
 
-// ★ Store the animated headline words in both supported languages.
 const HERO_MORPH_WORDS = {
   EN: ['Your Future.', 'Your Edge.', 'Your Career.'],
   AR: ['مستقبلك.', 'تميّزك.', 'طموحك.']
 };
 
-// ★ Define bilingual content and animated headline words for English and Arabic interfaces.
 const TRANSLATIONS = {
   EN: {
     tagline: 'Your Skills. Your Future.',
@@ -77,6 +83,15 @@ const TRANSLATIONS = {
     smartTabSub: 'Click any core capability below to preview how our engine elevates your career:',
     tradTabTitle: 'The Traditional Obstacles',
     tradTabSub: 'See what holds standard job seekers back without intelligent guidance:',
+    walkthroughBadge: 'PATHFINDER AI INTERACTIVE WALKTHROUGH',
+    stepWord: 'STEP',
+    pause: 'Pause',
+    play: 'Play',
+    testPassed: 'All 3 Test Cases Passed',
+    voiceAnalyzing: 'Analyzing clarity, structure & STAR examples...',
+    roadDay1: 'Day 1–2: Core Python & SQL Labs',
+    roadDay2: 'Day 3–5: Mock AI Interviews',
+    roadDay3: 'Day 6–7: Export Verified Portfolio',
     smartItems: [
       {
         id: 'radar',
@@ -143,6 +158,15 @@ const TRANSLATIONS = {
     smartTabSub: 'اضغط على أي ميزة أدناه لمعاينة كيف يحلل النظام مسارك المهني:',
     tradTabTitle: 'عقبات التعلم التقليدي',
     tradTabSub: 'تعرف على التحديات التي تواجه الباحثين عن عمل بالطرق القديمة:',
+    walkthroughBadge: 'جولة تفاعلية في منصة PATHFINDER AI',
+    stepWord: 'الخطوة',
+    pause: 'إيقاف مؤقت',
+    play: 'تشغيل',
+    testPassed: 'تم اجتياز جميع حالات الاختبار الثلاث بنجاح',
+    voiceAnalyzing: 'جارٍ تحليل الوضوح وبنية الإجابة والأمثلة العملية...',
+    roadDay1: 'اليوم 1–2: مختبرات البرمجة وقواعد البيانات',
+    roadDay2: 'اليوم 3–5: محاكاة المقابلات الذكية',
+    roadDay3: 'اليوم 6–7: تصدير ملف الإنجاز الموثق',
     smartItems: [
       {
         id: 'radar',
@@ -198,11 +222,9 @@ const TRANSLATIONS = {
   }
 };
 
-// ★ Initialize component states to manage language, navigation, comparison,
-// ★ user data, demo playback, animated text, and mouse-based visual effects.
 function Welcome({ onGetStarted, onLogin }) {
+  const { lang, isAr, setLang } = useLanguage();
   const [langDropdown, setLangDropdown] = useState(false);
-  const [currentLang, setCurrentLang] = useState('EN');
   const [compareMode, setCompareMode] = useState('smart');
   const [activeCardIdx, setActiveCardIdx] = useState(0);
   const [savedUser, setSavedUser] = useState(null);
@@ -212,11 +234,10 @@ function Welcome({ onGetStarted, onLogin }) {
   const [morphIdx, setMorphIdx] = useState(0);
   const [glowPos, setGlowPos] = useState({ x: 50, y: 45 });
 
-  const t = TRANSLATIONS[currentLang];
-  const isArabic = currentLang === 'AR';
-  const morphWords = HERO_MORPH_WORDS[currentLang];
+  const currentLang = lang || 'EN';
+  const t = TRANSLATIONS[currentLang] || TRANSLATIONS.EN;
+  const morphWords = HERO_MORPH_WORDS[currentLang] || HERO_MORPH_WORDS.EN;
 
-  // ★ Load previously saved user information from localStorage when the component mounts.
   useEffect(() => {
     try {
       const raw = localStorage.getItem('pathfinder_user');
@@ -229,9 +250,22 @@ function Welcome({ onGetStarted, onLogin }) {
     } catch {
       setSavedUser(null);
     }
+
+    const token = localStorage.getItem('pathfinder_token');
+    if (token) {
+      getProfileApi()
+        .then((res) => {
+          if (res?.user) {
+            setSavedUser(res.user);
+            localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
+          }
+        })
+        .catch(() => {
+          setSavedUser(null);
+        });
+    }
   }, []);
 
-  // ★ Automatically rotate the hero headline words every 2.8 seconds.
   useEffect(() => {
     const wordTimer = setInterval(() => {
       setMorphIdx((prev) => (prev + 1) % morphWords.length);
@@ -239,7 +273,6 @@ function Welcome({ onGetStarted, onLogin }) {
     return () => clearInterval(wordTimer);
   }, [morphWords.length]);
 
-  // ★ Automatically advance demo slides every 3.4 seconds while the demo is visible and playing.
   useEffect(() => {
     if (!showDemo || !isPlaying) return undefined;
     const timer = setInterval(() => {
@@ -248,24 +281,20 @@ function Welcome({ onGetStarted, onLogin }) {
     return () => clearInterval(timer);
   }, [showDemo, isPlaying]);
 
-  // ★ Trigger the registration flow through the parent component.
   const handleGetStarted = () => {
     if (onGetStarted) onGetStarted();
   };
 
-  // ★ Trigger the login flow through the parent component.
   const handleLogin = () => {
     if (onLogin) onLogin();
   };
 
-  // ★ Reset the demo to its first slide, enable playback, and open the demo modal.
   const openDemoTour = () => {
     setDemoIndex(0);
     setIsPlaying(true);
     setShowDemo(true);
   };
 
-  // ★ Calculate the mouse position inside the hero section to update the ambient glow effect.
   const handleHeroMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
@@ -273,9 +302,9 @@ function Welcome({ onGetStarted, onLogin }) {
     setGlowPos({ x, y });
   };
 
-  // ★ Calculate and prepare dynamic values used by the interface.
-  // ★ Derive the active user, demo, comparison, and spotlight values
-  // ★ based on the current component state.
+  const displayUserName = savedUser
+    ? (savedUser.fullName || savedUser.name || (isAr ? 'بك' : 'Candidate'))
+    : '';
   const skillsCount = savedUser && Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
 
   const smartIcons = [ScanSearch, AudioWaveform, ShieldCheck];
@@ -285,9 +314,8 @@ function Welcome({ onGetStarted, onLogin }) {
   const activeSpotlight = currentCompareList[activeCardIdx] || currentCompareList[0];
   const ActiveSpotlightIcon = compareMode === 'smart' ? smartIcons[activeCardIdx] : AlertTriangle;
 
-  // ★ Render the main welcome page with a language-aware text direction.
   return (
-    <div className="welcome-page-wrapper" dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="welcome-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="welcome-browser-window">
         <nav className="welcome-navbar">
           <div className="nav-brand-group">
@@ -309,8 +337,8 @@ function Welcome({ onGetStarted, onLogin }) {
 
               {langDropdown && (
                 <div className="lang-menu">
-                  <div onClick={() => setCurrentLang('EN')}>English (EN)</div>
-                  <div onClick={() => setCurrentLang('AR')}>العربية (AR)</div>
+                  <div onClick={() => setLang('EN')}>English (EN)</div>
+                  <div onClick={() => setLang('AR')}>العربية (AR)</div>
                 </div>
               )}
             </div>
@@ -332,14 +360,13 @@ function Welcome({ onGetStarted, onLogin }) {
           />
 
           <div className="hero-content-clean">
-            {/* ★ Display a returning-user greeting when valid saved user data is available. */}
-            {savedUser && (
+            {savedUser && displayUserName && (
               <div className="wlc-returning-pill" onClick={handleLogin}>
                 <UserCheck size={15} />
                 <span>
-                  {isArabic
-                    ? 'أهلاً بعودتك، مريم! لديك ' + skillsCount + ' مهارات مسجلة'
-                    : 'Welcome back, Maryam! ' + skillsCount + ' skills tracked'}
+                  {isAr
+                    ? `أهلاً بعودتك، ${displayUserName}! لديك ${skillsCount} مهارات مسجلة`
+                    : `Welcome back, ${displayUserName}! ${skillsCount} skills tracked`}
                 </span>
                 <ArrowRight size={14} />
               </div>
@@ -377,7 +404,7 @@ function Welcome({ onGetStarted, onLogin }) {
           <div className="wlc-compare-header">
             <div>
               <span className="wlc-compare-eyebrow">
-                <Sparkles size={13} /> {isArabic ? 'تجربة تفاعلية ذكية' : 'INTERACTIVE WORKSPACE'}
+                <Sparkles size={13} /> {isAr ? 'تجربة تفاعلية ذكية' : 'INTERACTIVE WORKSPACE'}
               </span>
               <h3>{compareMode === 'smart' ? t.smartTabTitle : t.tradTabTitle}</h3>
               <p className="wlc-compare-sub">{compareMode === 'smart' ? t.smartTabSub : t.tradTabSub}</p>
@@ -389,14 +416,14 @@ function Welcome({ onGetStarted, onLogin }) {
                 className={compareMode === 'smart' ? 'active' : ''}
                 onClick={() => { setCompareMode('smart'); setActiveCardIdx(0); }}
               >
-                <Sparkles size={14} /> {isArabic ? 'مزايا AI' : 'PATHFINDER AI'}
+                <Sparkles size={14} /> {isAr ? 'مزايا AI' : 'PATHFINDER AI'}
               </button>
               <button
                 type="button"
                 className={compareMode === 'traditional' ? 'active' : ''}
                 onClick={() => { setCompareMode('traditional'); setActiveCardIdx(0); }}
               >
-                {isArabic ? 'الطريقة التقليدية' : 'Without Guidance'}
+                {isAr ? 'الطريقة التقليدية' : 'Without Guidance'}
               </button>
             </div>
           </div>
@@ -444,8 +471,8 @@ function Welcome({ onGetStarted, onLogin }) {
               <div className="wlc-spotlight-copy">
                 <strong>
                   {compareMode === 'smart'
-                    ? (isArabic ? 'تحليل النظام الذكي: ' : 'PATHFINDER INSIGHT: ')
-                    : (isArabic ? 'عائق متوقع: ' : 'BOTTLENECK IMPACT: ')}
+                    ? (isAr ? 'تحليل النظام الذكي: ' : 'PATHFINDER INSIGHT: ')
+                    : (isAr ? 'عائق متوقع: ' : 'BOTTLENECK IMPACT: ')}
                 </strong>
                 <span>{activeSpotlight.insight}</span>
               </div>
@@ -474,11 +501,11 @@ function Welcome({ onGetStarted, onLogin }) {
 
       {showDemo && (
         <div className="wlc-modal-backdrop" onClick={() => setShowDemo(false)}>
-          <div className="wlc-demo-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="wlc-demo-modal" onClick={(e) => e.stopPropagation()} dir={isAr ? 'rtl' : 'ltr'}>
             <div className="wlc-modal-top">
               <div className="wlc-modal-badge">
                 <Sparkles size={14} />
-                <span>PATHFINDER AI INTERACTIVE WALKTHROUGH</span>
+                <span>{t.walkthroughBadge}</span>
               </div>
               <button
                 type="button"
@@ -491,14 +518,14 @@ function Welcome({ onGetStarted, onLogin }) {
 
             <div className="wlc-video-stage">
               <div className="wlc-stage-header">
-                <span className="wlc-stage-tag">{activeDemo.tag}</span>
-                <span className="wlc-stage-step">STEP {activeDemo.step} / 03</span>
+                <span className="wlc-stage-tag">{isAr ? activeDemo.tagAr : activeDemo.tagEn}</span>
+                <span className="wlc-stage-step">{t.stepWord} {activeDemo.step} / 03</span>
               </div>
 
               <div className="wlc-stage-body" key={demoIndex}>
                 <div className="wlc-stage-visual">
                   {demoIndex === 0 && (
-                    <div className="wlc-mock-terminal">
+                    <div className="wlc-mock-terminal" dir="ltr">
                       <div className="wlc-terminal-dots">
                         <span></span><span></span><span></span>
                       </div>
@@ -507,7 +534,7 @@ function Welcome({ onGetStarted, onLogin }) {
                         &nbsp;&nbsp;return max(scores, key=scores.get)
                       </code>
                       <div className="wlc-mock-pass">
-                        <CheckCircle2 size={14} /> All 3 Test Cases Passed
+                        <CheckCircle2 size={14} /> {t.testPassed}
                       </div>
                     </div>
                   )}
@@ -520,32 +547,32 @@ function Welcome({ onGetStarted, onLogin }) {
                       <div className="wlc-sound-bars">
                         <span></span><span></span><span></span><span></span><span></span>
                       </div>
-                      <p>Analyzing clarity, structure & STAR examples...</p>
+                      <p>{t.voiceAnalyzing}</p>
                     </div>
                   )}
 
                   {demoIndex === 2 && (
                     <div className="wlc-mock-roadmap">
                       <div className="wlc-road-row done">
-                        <CheckCircle2 size={15} /> Day 1–2: Core Python & SQL Labs
+                        <CheckCircle2 size={15} /> {t.roadDay1}
                       </div>
                       <div className="wlc-road-row done">
-                        <CheckCircle2 size={15} /> Day 3–5: Mock AI Interviews
+                        <CheckCircle2 size={15} /> {t.roadDay2}
                       </div>
                       <div className="wlc-road-row active">
-                        <Sparkles size={15} /> Day 6–7: Export Verified Portfolio
+                        <Sparkles size={15} /> {t.roadDay3}
                       </div>
                     </div>
                   )}
                 </div>
 
                 <div className="wlc-stage-info">
-                  <h3>{isArabic ? activeDemo.titleAr : activeDemo.titleEn}</h3>
-                  <p>{isArabic ? activeDemo.descAr : activeDemo.descEn}</p>
+                  <h3>{isAr ? activeDemo.titleAr : activeDemo.titleEn}</h3>
+                  <p>{isAr ? activeDemo.descAr : activeDemo.descEn}</p>
 
                   <div className="wlc-stage-metric">
-                    <span>{activeDemo.metricLabel}</span>
-                    <strong>{activeDemo.metricValue}</strong>
+                    <span>{isAr ? activeDemo.metricLabelAr : activeDemo.metricLabelEn}</span>
+                    <strong>{isAr ? (activeDemo.metricValueAr || activeDemo.metricValue) : (activeDemo.metricValueEn || activeDemo.metricValue)}</strong>
                   </div>
                 </div>
               </div>
@@ -557,7 +584,7 @@ function Welcome({ onGetStarted, onLogin }) {
                   onClick={() => setIsPlaying(!isPlaying)}
                 >
                   {isPlaying ? <Pause size={15} /> : <Play size={15} />}
-                  <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                  <span>{isPlaying ? t.pause : t.play}</span>
                 </button>
 
                 <div className="wlc-timeline-dots">

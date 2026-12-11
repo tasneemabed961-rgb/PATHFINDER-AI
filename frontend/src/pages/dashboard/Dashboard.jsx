@@ -24,7 +24,7 @@ import {
   completeMissionApi,
   trackActiveTimeApi,
   simulateSkillApi
-} from './utils/api';
+} from '../../utils/api';
 
 const EMPTY_WEEKLY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => ({
   day,

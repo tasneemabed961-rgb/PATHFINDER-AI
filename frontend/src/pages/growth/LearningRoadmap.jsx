@@ -20,14 +20,14 @@ import {
   ShieldCheck,
   HelpCircle
 } from 'lucide-react';
-import { resolveUserDomain } from './utils/domainEngine';
+import { resolveUserDomain } from '../../utils/domainEngine';
 import {
   getProfileApi,
   getAssessmentsApi,
   getInterviewsApi,
   getRoadmapApi,
   saveRoadmapApi
-} from './utils/api';
+} from '../../utils/api';
 import './LearningRoadmap.css';
 
 const REQUIRED_WATCH_SECONDS = 30; // Minimum active study verification timer

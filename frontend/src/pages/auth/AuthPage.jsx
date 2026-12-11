@@ -23,15 +23,12 @@ import {
   Building2,
   Search,
   X,
-  Cpu,
-  Home,
-  UserCircle
+  Cpu
 } from 'lucide-react';
-import logoImg from './assets/logo.jpg';
+import logoImg from '../../assets/logo.jpg';
 import './AuthPage.css';
-import { registerUserApi, loginUserApi } from './utils/api';
+import { registerUserApi, loginUserApi } from '../../utils/api';
 
-// ★ Define the available academic and career statuses and suggest a suitable goal for each status.
 const STATUS_OPTIONS = [
   {
     value: 'University Student',
@@ -63,7 +60,6 @@ const STATUS_OPTIONS = [
   }
 ];
 
-// ★ Define the five career goals and the AI learning tracks associated with each goal.
 const GOALS_LIST = [
   {
     id: 'Find an Internship',
@@ -112,8 +108,7 @@ const GOALS_LIST = [
   }
 ];
 
-// ★ Initialize the authentication page and manage all user inputs, selections, and interface states.
-function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToProfile }) {
+function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
   const [showPassword, setShowPassword] = useState(false);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
@@ -136,27 +131,10 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   const statusDropdownRef = useRef(null);
   const statusListRef = useRef(null);
 
-  // ★ Restore previously saved user information from localStorage when the authentication page loads.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('pathfinder_user');
-      if (raw) {
-        const saved = JSON.parse(raw);
-        if (saved) {
-          if (saved.fullName) setFullName(saved.fullName);
-          if (saved.email) setEmail(saved.email);
-          if (saved.currentStatus && saved.currentStatus !== 'Returning User') {
-            setCurrentStatus(saved.currentStatus);
-          }
-          if (saved.goal) setSelectedGoal(saved.goal);
-        }
-      }
-    } catch {
-      setSelectedGoal('');
-    }
-  }, []);
+    setIsLogin(initialMode === 'login');
+  }, [initialMode]);
 
-  // ★ Close the status dropdown when the user clicks outside the dropdown area.
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (statusDropdownRef.current && !statusDropdownRef.current.contains(event.target)) {
@@ -167,14 +145,12 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // ★ Automatically dismiss toast notifications after a short delay and clean up the timer.
   useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // ★ Scroll the status options list smoothly upward or downward when the user clicks the navigation arrows.
   const scrollStatusList = (direction) => {
     if (!statusListRef.current) return;
     statusListRef.current.scrollBy({
@@ -183,69 +159,19 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
     });
   };
 
-  // ★ Create and display a toast notification with its type, title, message, and unique identifier.
   const triggerToast = (type, title, message) => {
     setToast({ type, title, message, id: Date.now() });
   };
 
-  // ★ Save the user's current form information and selections to localStorage without removing existing user data.
-  const persistDraftState = (nextGoal, nextStatus) => {
-    try {
-      const raw = localStorage.getItem('pathfinder_user');
-      const existing = raw ? JSON.parse(raw) : {};
-      const updated = {
-        ...existing,
-        fullName: fullName.trim() || existing.fullName || '',
-        email: email.trim() || existing.email || '',
-        currentStatus: nextStatus !== undefined ? nextStatus : currentStatus || existing.currentStatus || '',
-        goal: nextGoal !== undefined ? nextGoal : selectedGoal || existing.goal || ''
-      };
-      localStorage.setItem('pathfinder_user', JSON.stringify(updated));
-    } catch {
-      return;
-    }
-  };
-
-  // ★ Update the selected career goal and immediately save the new selection to localStorage.
   const handleGoalPick = (goalId) => {
     setSelectedGoal(goalId);
-    persistDraftState(goalId, currentStatus);
-  };
-
-  // ★ Prepare a complete user data object, preserve existing profile information, save it, and navigate to the Profile page.
-  const handleNavigateToProfile = () => {
-    let existingUser = null;
-    try {
-      const raw = localStorage.getItem('pathfinder_user');
-      if (raw) existingUser = JSON.parse(raw);
-    } catch {
-      existingUser = null;
-    }
-
-    const userPayload = {
-      ...(existingUser || {}),
-      fullName: fullName.trim() || (existingUser && existingUser.fullName) || 'Maryam',
-      email: email.trim() || (existingUser && existingUser.email) || 'maryam@pathfinder.ai',
-      currentStatus: currentStatus || (existingUser && existingUser.currentStatus) || 'University Student',
-      goal: selectedGoal || (existingUser && existingUser.goal) || 'Improve My Skills',
-      skills: (existingUser && existingUser.skills) || ['Python', 'SQL', 'Problem Solving']
-    };
-
-    localStorage.setItem('pathfinder_user', JSON.stringify(userPayload));
-
-    if (onGoToProfile) {
-      onGoToProfile(userPayload);
-    } else if (onComplete) {
-      onComplete(userPayload);
-    }
   };
 
   const validateEmailStrict = (value) => {
-    // ★ Validate the email address by checking required content, the @ symbol, username, domain, and domain extension.
     const trimmed = value.trim();
     if (!trimmed) return { valid: false, msg: 'Email address is required.' };
     if (!trimmed.includes('@')) {
-      return { valid: false, msg: "Missing '@' symbol (e.g. maryam@university.edu)." };
+      return { valid: false, msg: "Missing '@' symbol (e.g. student@university.edu)." };
     }
     const parts = trimmed.split('@');
     if (parts.length !== 2 || !parts[0]) {
@@ -262,7 +188,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   };
 
   const getPasswordAnalysis = (pwd) => {
-    // ★ Analyze password length and character requirements, then return its validity level, strength label, and feedback message.
     if (!pwd) return { valid: false, level: 0, label: '', msg: 'Password is required (min 6 characters).' };
     if (pwd.length < 6) {
       return {
@@ -280,7 +205,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
     return { valid: true, level: 2, label: 'Good', msg: '' };
   };
 
-  // ★ Calculate field validity, detect academic email addresses, track step completion, and identify the selected status and goal objects.
   const nameValid = fullName.trim().length >= 2;
   const emailCheck = validateEmailStrict(email);
   const passwordCheck = getPasswordAnalysis(password);
@@ -295,7 +219,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
   const activeGoalObj = GOALS_LIST.find((g) => g.id === selectedGoal) || null;
   const activeStatusObj = STATUS_OPTIONS.find((s) => s.value === currentStatus) || null;
 
-  // ★ Handle form submission, validate inputs, authenticate with MySQL backend, and launch workspace.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched({
@@ -368,7 +291,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
             skills: seedSkills
           });
 
-      // ★ Store JWT token and normalized user object locally
+      // Store verified JWT token & user profile
       localStorage.setItem('pathfinder_token', response.token);
       localStorage.setItem('pathfinder_user', JSON.stringify(response.user));
 
@@ -376,12 +299,14 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
         'success',
         isLogin ? 'Welcome Back!' : 'Workspace Calibrated!',
         isLogin
-          ? 'Signing you into your AI career dashboard...'
-          : `Account saved to MySQL! Launching your "${selectedGoal}" path...`
+          ? 'Signing you into your Dashboard...'
+          : `Account saved to MySQL! Complete your profile to calibrate your AI score...`
       );
 
+      // Login goes straight to Dashboard ('dashboard'); Sign Up goes to Profile setup ('profile')
+      const nextDestination = isLogin ? 'dashboard' : 'profile';
       if (onComplete) {
-        setTimeout(() => onComplete(response.user), 1000);
+        setTimeout(() => onComplete(nextDestination), 850);
       }
     } catch (err) {
       setShakeForm(true);
@@ -389,12 +314,11 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       triggerToast(
         'error',
         isLogin ? 'Login Failed' : 'Registration Failed',
-        err.message || 'Could not connect to server.'
+        err.message || 'Invalid credentials or server error.'
       );
     }
   };
 
-  // ★ Render the main authentication page wrapper and conditionally display success or error toast notifications.
   return (
     <div className="auth-page-wrapper">
       {toast && (
@@ -418,7 +342,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
       )}
 
       <div className="auth-container-card">
-        {/* ★ Render the PATHFINDER AI branding and navigation controls for returning home or proceeding to the Profile page. */}
+        {/* Clean unauthenticated top bar: only Back to Welcome + Sign Up / Log In toggle */}
         <header className="auth-top-bar">
           <div className="auth-brand" onClick={onBackToWelcome} title="Back to Welcome Page">
             <img src={logoImg} alt="PATHFINDER AI" className="auth-logo" />
@@ -433,37 +357,39 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
               <button
                 type="button"
                 className="auth-nav-btn"
-                onClick={() => {
-                  persistDraftState();
-                  onBackToWelcome();
-                }}
+                onClick={onBackToWelcome}
               >
                 <ArrowLeft size={14} />
-                <Home size={14} />
-                <span>Home</span>
+                <span>Welcome</span>
               </button>
             )}
 
-            <span className="auth-nav-btn active">
-              <span>Account & Goal</span>
-            </span>
+            <button
+              type="button"
+              className={`auth-nav-btn ${!isLogin ? 'active' : ''}`}
+              onClick={() => {
+                setIsLogin(false);
+                setToast(null);
+              }}
+            >
+              <span>Sign Up</span>
+            </button>
 
             <button
               type="button"
-              className="auth-nav-btn next-step"
-              onClick={handleNavigateToProfile}
+              className={`auth-nav-btn ${isLogin ? 'active' : ''}`}
+              onClick={() => {
+                setIsLogin(true);
+                setToast(null);
+              }}
             >
-              <UserCircle size={14} />
-              <span>Profile</span>
-              <ArrowRight size={14} />
+              <span>Log In</span>
             </button>
           </div>
         </header>
 
-        {/* ★ Divide the authentication interface into a left-side account form and a right-side career goal selection panel. */}
         <div className="auth-grid">
           <div className={`auth-left-panel ${shakeForm ? 'auth-shake' : ''}`}>
-            {/* ★ Display a dynamic page heading and a three-step progress indicator during account creation. */}
             <h1 className="auth-heading">
               {isLogin ? 'Welcome Back' : 'Create an Account'}
             </h1>
@@ -488,18 +414,13 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                   <span>Goal</span>
                 </div>
                 <div className={`step-line ${goalStepCompleted ? 'filled' : ''}`}></div>
-                <div
-                  className="step-item clickable-step"
-                  onClick={handleNavigateToProfile}
-                  title="Go to Profile"
-                >
+                <div className="step-item" title="Unlocks after account creation">
                   <div className="step-circle">3</div>
                   <span>Profile</span>
                 </div>
               </div>
             )}
 
-            {/* ★ Render the authentication form and connect its submission to the handleSubmit validation and processing function. */}
             <form onSubmit={handleSubmit} className="auth-form" noValidate>
               {!isLogin && (
                 <div className="field-block">
@@ -540,7 +461,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                   }`}
                 >
                   <Mail size={18} className="input-icon" />
-                  {/* ★ Render the email input field, validate its format dynamically, and display academic email feedback when applicable. */}
                   <input
                     type="email"
                     placeholder="Email Address"
@@ -576,7 +496,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                   }`}
                 >
                   <Lock size={18} className="input-icon" />
-                  {/* ★ Render the password field with visibility control, dynamic strength indicators, and validation feedback. */}
                   <input
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Password"
@@ -625,7 +544,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                 )}
               </div>
 
-              {/* ★ Display a custom dropdown for selecting the user's current academic or professional status. */}
               {!isLogin && (
                 <div className="field-block" ref={statusDropdownRef}>
                   <div
@@ -657,7 +575,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
 
                   {statusMenuOpen && (
                     <div className="custom-status-menu">
-                      {/* ★ Provide navigation buttons that smoothly scroll through the available status options. */}
                       <button
                         type="button"
                         className="status-scroll-btn"
@@ -678,11 +595,9 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                               onClick={() => {
                                 setCurrentStatus(opt.value);
                                 setStatusMenuOpen(false);
-                                const nextGoal = selectedGoal || opt.suggestedGoal;
                                 if (!selectedGoal) {
                                   setSelectedGoal(opt.suggestedGoal);
                                 }
-                                persistDraftState(nextGoal, opt.value);
                               }}
                             >
                               <div className="status-item-icon">
@@ -717,13 +632,12 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
                 </div>
               )}
 
-              {/* ★ Submit the authentication form and dynamically update the button label based on the selected mode and career goal. */}
               <button type="submit" className="btn-auth-submit">
                 <span>
                   {isLogin
-                    ? 'Log In to Workspace'
+                    ? 'Log In to Dashboard'
                     : selectedGoal
-                    ? `Continue with "${selectedGoal}"`
+                    ? `Create Account & Continue`
                     : 'Create Account & Next'}
                 </span>
                 <ArrowRight size={18} />
@@ -732,7 +646,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
 
             <p className="auth-switch-text">
               {isLogin ? "Don't have an account? " : 'Already have an account? '}
-              {/* ★ Allow users to switch between sign-up and login modes while resetting notification and field-interaction states. */}
               <button
                 type="button"
                 className="auth-switch-link"
@@ -752,7 +665,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
             </p>
           </div>
 
-          {/* ★ Render the career goal selection panel and display the user's current selection status. */}
           <div className="auth-right-panel">
             <div className="goals-header-row">
               <div>
@@ -769,7 +681,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
             </div>
 
             <div className="goals-list">
-              {/* ★ Generate selectable career goal cards dynamically and visually distinguish selected and recommended goals. */}
               {GOALS_LIST.map((goal) => {
                 const IconComponent = goal.icon;
                 const isSelected = selectedGoal === goal.id;
@@ -806,7 +717,6 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
               })}
             </div>
 
-            {/* ★ Display a personalized career track preview with its suggested AI modules, timeline, and focus areas based on the selected goal. */}
             <div className={`ai-calibration-card ${activeGoalObj ? 'active' : ''}`}>
               <div className="ai-cal-top">
                 <span className="ai-cal-badge">
@@ -817,19 +727,16 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete, onGoToP
 
               {activeGoalObj ? (
                 <div className="ai-cal-body" key={activeGoalObj.id}>
-                  <p className="ai-cal-module">
-                    <strong>Unlocked Track:</strong> {activeGoalObj.aiModule}
-                  </p>
+                  <p className="ai-cal-module">{activeGoalObj.aiModule}</p>
                   <div className="ai-cal-tags">
                     {activeGoalObj.focusTags.map((tag) => (
-                      <span key={tag}>{tag}</span>
+                      <span key={tag} className="ai-cal-tag">{tag}</span>
                     ))}
                   </div>
                 </div>
               ) : (
                 <p className="ai-cal-placeholder">
-                  Pick a goal above to preview the AI assessments, interview tracks, and roadmap
-                  we will prepare for you.
+                  Pick any goal above to preview your personalized AI training track.
                 </p>
               )}
             </div>

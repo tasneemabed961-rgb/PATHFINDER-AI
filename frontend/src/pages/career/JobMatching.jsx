@@ -18,12 +18,12 @@ import {
   Check,
   Copy
 } from 'lucide-react';
-import { resolveUserDomain } from './utils/domainEngine';
+import { resolveUserDomain } from '../../utils/domainEngine';
 import {
   getProfileApi,
   getAssessmentsApi,
   getInterviewsApi
-} from './utils/api';
+} from '../../utils/api';
 import './JobMatching.css';
 
 const JOBS_CATALOG = [

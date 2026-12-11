@@ -5,8 +5,8 @@ import {
   Star, Volume2, Play, Square, Headphones, Sparkles, AudioLines,
   Trophy, FileText, AlertCircle, Pause, Target, Zap, TrendingUp
 } from 'lucide-react';
-import { resolveUserDomain } from './utils/domainEngine';
-import { getInterviewsApi, submitInterviewApi } from './utils/api';
+import { resolveUserDomain } from '../../utils/domainEngine';
+import { getInterviewsApi, submitInterviewApi } from '../../utils/api';
 import './InterviewSimulator.css';
 
 // ==========================================
