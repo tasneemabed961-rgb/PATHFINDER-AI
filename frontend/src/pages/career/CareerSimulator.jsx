@@ -28,17 +28,21 @@ import {
   getAssessmentsApi,
   getInterviewsApi
 } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './CareerSimulator.css';
 
 const MASTER_CAREER_CATALOG = [
   {
     id: 'network-admin',
     title: 'Network & Systems Administrator',
+    titleAr: 'مدير شبكات وأنظمة',
     icon: Laptop,
     domain: 'informationTechnology',
     category: 'IT Infrastructure & Cloud',
+    categoryAr: 'البنية التحتية لتقنية المعلومات والسحابة',
     salaryRange: '$58,000 – $84,000 / yr',
     demandLabel: 'High Demand',
+    demandLabelAr: 'طلب مرتفع',
     requiredSkills: ['networking', 'linux', 'cloud', 'cloud computing', 'troubleshooting', 'tcp/ip', 'windows server', 'technical support'],
     preferredExamTrack: 'informationTechnology',
     preferredInterviewMode: 'technical',
@@ -50,11 +54,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'cloud-architect',
     title: 'Cloud & DevOps Engineer',
+    titleAr: 'مهندس سحابة و DevOps',
     icon: Cpu,
     domain: 'informationTechnology',
     category: 'Cloud & Automation',
+    categoryAr: 'الحوسبة السحابية والأتمتة',
     salaryRange: '$76,000 – $115,000 / yr',
     demandLabel: 'High Growth',
+    demandLabelAr: 'نمو سريع',
     requiredSkills: ['cloud', 'cloud computing', 'linux', 'docker', 'git', 'devops', 'python', 'networking', 'ci/cd'],
     preferredExamTrack: 'informationTechnology',
     preferredInterviewMode: 'technical',
@@ -66,11 +73,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'cybersecurity-analyst',
     title: 'Cybersecurity & SOC Analyst',
+    titleAr: 'محلل أمن سيبراني ومركز عمليات الأمن (SOC)',
     icon: Shield,
     domain: 'cybersecurity',
     category: 'Security & Risk Defense',
+    categoryAr: 'الأمن السيبراني وإدارة المخاطر',
     salaryRange: '$68,000 – $102,000 / yr',
     demandLabel: 'Fastest Growing',
+    demandLabelAr: 'الأسرع نمواً',
     requiredSkills: ['cybersecurity', 'network security', 'linux', 'wireshark', 'threat analysis', 'risk assessment', 'firewall', 'security'],
     preferredExamTrack: 'cybersecurity',
     preferredInterviewMode: 'technical',
@@ -82,11 +92,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'data-analyst',
     title: 'Data & Business Intelligence Analyst',
+    titleAr: 'محلل بيانات وذكاء أعمال (BI)',
     icon: Database,
     domain: 'data',
     category: 'Data & Analytics',
+    categoryAr: 'البيانات والتحليلات',
     salaryRange: '$62,000 – $90,000 / yr',
     demandLabel: 'Strong Demand',
+    demandLabelAr: 'طلب قوي',
     requiredSkills: ['sql', 'database', 'python', 'pandas', 'power bi', 'data analysis', 'statistics', 'excel', 'tableau'],
     preferredExamTrack: 'data',
     preferredInterviewMode: 'technical',
@@ -98,11 +111,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'ai-ml-engineer',
     title: 'Machine Learning & AI Specialist',
+    titleAr: 'أخصائي تعلم الآلة والذكاء الاصطناعي',
     icon: Brain,
     domain: 'data',
     category: 'Artificial Intelligence',
+    categoryAr: 'الذكاء الاصطناعي',
     salaryRange: '$82,000 – $128,000 / yr',
     demandLabel: 'Top Emerging Role',
+    demandLabelAr: 'وظيفة ناشئة رائدة',
     requiredSkills: ['python', 'machine learning', 'artificial intelligence', 'statistics', 'data science', 'algorithms', 'pandas', 'deep learning'],
     preferredExamTrack: 'data',
     preferredInterviewMode: 'technical',
@@ -114,11 +130,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'fullstack-developer',
     title: 'Full-Stack Software Engineer',
+    titleAr: 'مهندس برمجيات متكامل (Full-Stack)',
     icon: Code2,
     domain: 'softwareEngineering',
     category: 'Software Engineering',
+    categoryAr: 'هندسة البرمجيات',
     salaryRange: '$72,000 – $112,000 / yr',
     demandLabel: 'Top Hiring Role',
+    demandLabelAr: 'الأكثر توظيفاً',
     requiredSkills: ['react', 'javascript', 'typescript', 'node.js', 'python', 'java', 'git', 'rest apis', 'sql', 'software design', 'testing'],
     preferredExamTrack: 'softwareEngineering',
     preferredInterviewMode: 'technical',
@@ -130,11 +149,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'algorithms-engineer',
     title: 'Backend & Systems Software Developer',
+    titleAr: 'مطور أنظمة وخوادم خلفية (Backend)',
     icon: Code2,
     domain: 'computerScience',
     category: 'Computer Science Core',
+    categoryAr: 'علوم الحاسوب الأساسية',
     salaryRange: '$75,000 – $116,000 / yr',
     demandLabel: 'High Demand',
+    demandLabelAr: 'طلب مرتفع',
     requiredSkills: ['algorithms', 'data structures', 'python', 'c++', 'java', 'programming', 'database', 'git', 'problem solving'],
     preferredExamTrack: 'computerScience',
     preferredInterviewMode: 'technical',
@@ -146,11 +168,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'embedded-engineer',
     title: 'Embedded Systems & IoT Engineer',
+    titleAr: 'مهندس أنظمة مدمجة وإنترنت الأشياء (IoT)',
     icon: Cpu,
     domain: 'computerEngineering',
     category: 'Computer & Hardware Engineering',
+    categoryAr: 'هندسة الحاسوب والعتاد',
     salaryRange: '$70,000 – $104,000 / yr',
     demandLabel: 'Specialized Demand',
+    demandLabelAr: 'طلب تخصصي',
     requiredSkills: ['embedded systems', 'embedded c', 'c++', 'hardware', 'iot', 'computer systems', 'python', 'microcontrollers'],
     preferredExamTrack: 'computerEngineering',
     preferredInterviewMode: 'technical',
@@ -162,11 +187,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'mis-analyst',
     title: 'Business Systems & ERP Analyst',
+    titleAr: 'محلل نظم أعمال وتخطيط موارد المؤسسات (ERP)',
     icon: BarChart3,
     domain: 'managementInformationSystems',
     category: 'Management Information Systems',
+    categoryAr: 'نظم المعلومات الإدارية',
     salaryRange: '$64,000 – $94,000 / yr',
     demandLabel: 'Steady Growth',
+    demandLabelAr: 'نمو مستقر',
     requiredSkills: ['business analysis', 'database systems', 'project management', 'data analysis', 'sql', 'erp', 'agile', 'communication'],
     preferredExamTrack: 'managementInformationSystems',
     preferredInterviewMode: 'hr',
@@ -178,11 +206,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'digital-strategist',
     title: 'Digital Marketing & Growth Analyst',
+    titleAr: 'محلل تسويق رقمي ونمو الأعمال',
     icon: Megaphone,
     domain: 'marketing',
     category: 'Digital Marketing & Analytics',
+    categoryAr: 'التسويق الرقمي والتحليلات',
     salaryRange: '$54,000 – $82,000 / yr',
     demandLabel: 'High Demand',
+    demandLabelAr: 'طلب مرتفع',
     requiredSkills: ['seo', 'social media', 'analytics', 'content strategy', 'google analytics', 'communication', 'data analysis'],
     preferredExamTrack: 'marketing',
     preferredInterviewMode: 'hr',
@@ -194,11 +225,14 @@ const MASTER_CAREER_CATALOG = [
   {
     id: 'product-project-lead',
     title: 'Associate Product & Project Coordinator',
+    titleAr: 'منسق منتجات ومشاريع تقنية',
     icon: Briefcase,
     domain: 'business',
     category: 'Business & Tech Leadership',
+    categoryAr: 'إدارة الأعمال والقيادة التقنية',
     salaryRange: '$62,000 – $96,000 / yr',
     demandLabel: 'Leadership Track',
+    demandLabelAr: 'مسار قيادي',
     requiredSkills: ['management', 'leadership', 'strategy', 'decision making', 'agile', 'project management', 'communication'],
     preferredExamTrack: 'business',
     preferredInterviewMode: 'hr',
@@ -209,7 +243,7 @@ const MASTER_CAREER_CATALOG = [
   }
 ];
 
-function buildDynamicDomainRoles(domain) {
+function buildDynamicDomainRoles(domain, isAr) {
   const fieldLabel = domain.displayTitle || domain.title;
   const domainSkillsLower = domain.skills.map((s) => s.toLowerCase());
   const roleTitles =
@@ -235,11 +269,14 @@ function buildDynamicDomainRoles(domain) {
   return roleTitles.slice(0, 4).map((roleTitle, idx) => ({
     id: `custom-domain-${domain.id}-${idx}`,
     title: roleTitle,
+    titleAr: roleTitle,
     icon: icons[idx % icons.length],
     domain: domain.id,
     category: fieldLabel,
+    categoryAr: fieldLabel,
     salaryRange: '$52,000 – $86,000 / yr',
     demandLabel: idx === 0 ? 'Top Domain Fit' : idx === 1 ? 'High Demand' : 'Strong Growth',
+    demandLabelAr: idx === 0 ? 'أفضل توافق للتخصص' : idx === 1 ? 'طلب مرتفع' : 'نمو قوي',
     requiredSkills: [
       ...domainSkillsLower,
       fieldLabel.toLowerCase(),
@@ -249,21 +286,23 @@ function buildDynamicDomainRoles(domain) {
     ],
     preferredExamTrack: domain.id,
     preferredInterviewMode: 'technical',
-    recommendedCert: `Certified ${fieldLabel} Professional Credential`,
+    recommendedCert: isAr
+      ? `شهادة احترافية معتمدة في ${fieldLabel}`
+      : `Certified ${fieldLabel} Professional Credential`,
     certBoost: 10,
     roadmapTrack: `domain_${domain.id}`,
     coreFocus: domain.skills.slice(0, 3)
   }));
 }
 
-function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedCerts, simulateRoadmapDone) {
+function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedCerts, simulateRoadmapDone, isAr) {
   const userSkills = Array.isArray(user.skills) ? user.skills : [];
   const educations = Array.isArray(user.educations) ? user.educations : [];
   const credentials = Array.isArray(user.credentials) ? user.credentials : [];
   const resolvedDomain = resolveUserDomain(user);
   const userDomain = resolvedDomain.id;
 
-  const dynamicRoles = buildDynamicDomainRoles(resolvedDomain);
+  const dynamicRoles = buildDynamicDomainRoles(resolvedDomain, isAr);
   const existingTitlesLower = new Set(
     MASTER_CAREER_CATALOG.map((c) => c.title.toLowerCase())
   );
@@ -276,7 +315,6 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
     educations.filter((e) => Boolean(e.proofName)).length +
     credentials.length;
 
-  // Live MySQL Assessments data with localStorage fallback
   const specProgressMap =
     dbAssessments?.specializations ||
     user.assessmentProgress?.specializations ||
@@ -292,7 +330,6 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
     });
   }
 
-  // Live MySQL Interviews data with localStorage fallback
   const totalInterviewsDb = dbInterviews?.summary
     ? Number(dbInterviews.summary.totalAnswered || 0)
     : Array.isArray(user.interviewResults)
@@ -372,6 +409,7 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
     const fitScore = Math.max(32, Math.min(98, rawFit));
 
     const evidenceReasons = [];
+    const displayCat = isAr ? career.categoryAr || career.category : career.category;
 
     if (matchedSkills.length > 0) {
       const topSkillNames = matchedSkills
@@ -379,57 +417,86 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
         .map((s) => `${s.name} (${s.level})`)
         .join(', ');
       evidenceReasons.push(
-        `Verified MySQL profile skill match: ${topSkillNames}.`
+        isAr
+          ? `تطابق موثق مع مهارات ملفك الشخصي في MySQL: ${topSkillNames}.`
+          : `Verified MySQL profile skill match: ${topSkillNames}.`
       );
     } else {
       evidenceReasons.push(
-        `Aligns with core foundations in ${career.category}; adding matching skills in Profile will refine this score.`
+        isAr
+          ? `يتوافق مع الأساسيات الجوهرية في ${displayCat}؛ إضافة مهارات مطابقة في ملفك الشخصي سترفع هذه النسبة.`
+          : `Aligns with core foundations in ${career.category}; adding matching skills in Profile will refine this score.`
       );
     }
 
     if (passedLevels.length > 0 || highestTrackScore > 0) {
       evidenceReasons.push(
-        `Demonstrated assessment performance: ${passedLevels.length} level(s) passed with a peak score of ${highestTrackScore}%.`
+        isAr
+          ? `أداء مثبت في التقييمات: تم اجتياز ${passedLevels.length} مستوى بأعلى درجة ${highestTrackScore}%.`
+          : `Demonstrated assessment performance: ${passedLevels.length} level(s) passed with a peak score of ${highestTrackScore}%.`
       );
     } else if (totalPassedFromDb > 0) {
       evidenceReasons.push(
-        `Cross-domain analytical readiness proven by passing ${totalPassedFromDb} exam level(s) in Skill Testing.`
+        isAr
+          ? `جاهزية تحليلية مثبتة باجتياز ${totalPassedFromDb} مستوى في صفحة اختبار المهارات.`
+          : `Cross-domain analytical readiness proven by passing ${totalPassedFromDb} exam level(s) in Skill Testing.`
       );
     } else {
       evidenceReasons.push(
-        `No exam recorded yet in ${career.category} — taking Skill Testing will validate your readiness.`
+        isAr
+          ? `لم يُسجّل اختبار بعد في ${displayCat} — خوض اختبار المهارات سيوثق جاهزيتك.`
+          : `No exam recorded yet in ${career.category} — taking Skill Testing will validate your readiness.`
       );
     }
 
     if (totalInterviewsDb > 0) {
       evidenceReasons.push(
-        `AI Interview evidence: ${totalInterviewsDb} evaluated response(s) averaging ${avgInterviewDb}%.`
+        isAr
+          ? `أدلة المقابلات الذكية: ${totalInterviewsDb} إجابة مقيّمة بمتوسط ${avgInterviewDb}%.`
+          : `AI Interview evidence: ${totalInterviewsDb} evaluated response(s) averaging ${avgInterviewDb}%.`
       );
     } else if (userDomain === career.domain && (user.fieldOfStudy || resolvedDomain.displayTitle)) {
       evidenceReasons.push(
-        `Direct academic alignment with your specialization (${user.fieldOfStudy || resolvedDomain.displayTitle}).`
+        isAr
+          ? `توافق أكاديمي مباشر مع تخصصك الجامعي (${user.fieldOfStudy || resolvedDomain.displayTitle}).`
+          : `Direct academic alignment with your specialization (${user.fieldOfStudy || resolvedDomain.displayTitle}).`
       );
     } else {
       evidenceReasons.push(
-        `Completing a mock interview in ${career.category} will unlock communication fit metrics.`
+        isAr
+          ? `إكمال مقابلة تدريبية في ${displayCat} سيُفعّل مؤشرات جاهزية التواصل.`
+          : `Completing a mock interview in ${career.category} will unlock communication fit metrics.`
       );
     }
 
     let dynamicNextStep = '';
     if (matchedSkills.length === 0) {
-      dynamicNextStep = `Add foundational skills (${career.requiredSkills.slice(0, 2).join(', ')}) to your Profile and start Day 1 of the Learning Roadmap.`;
+      dynamicNextStep = isAr
+        ? `أضف المهارات الأساسية (${career.requiredSkills.slice(0, 2).join('، ')}) إلى ملفك الشخصي وابدأ اليوم الأول من خريطة التعلم.`
+        : `Add foundational skills (${career.requiredSkills.slice(0, 2).join(', ')}) to your Profile and start Day 1 of the Learning Roadmap.`;
     } else if (passedLevels.length === 0 && totalPassedFromDb === 0) {
-      dynamicNextStep = `Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.`;
+      dynamicNextStep = isAr
+        ? 'أكمل مستويي المبتدئ والمتوسط في صفحة اختبار المهارات لإثبات إتقانك العملي.'
+        : `Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.`;
     } else if (totalInterviewsDb === 0) {
-      dynamicNextStep = `Practice a session in the AI Interview Simulator to validate role readiness.`;
+      dynamicNextStep = isAr
+        ? 'تدرّب على جلسة في محاكي المقابلات الذكي (AI Interview) لتوثيق جاهزيتك للدور.'
+        : `Practice a session in the AI Interview Simulator to validate role readiness.`;
     } else if (missingSkills.length > 0) {
-      dynamicNextStep = `Close remaining skill gaps in ${missingSkills.slice(0, 2).join(' & ')} via the 7-Day Learning Roadmap.`;
+      dynamicNextStep = isAr
+        ? `سد فجوات المهارات المتبقية في (${missingSkills.slice(0, 2).join(' و ')}) عبر خطة التعلم ذات الـ 7 أيام.`
+        : `Close remaining skill gaps in ${missingSkills.slice(0, 2).join(' & ')} via the 7-Day Learning Roadmap.`;
     } else {
-      dynamicNextStep = `You meet core benchmarks — pursue ${career.recommendedCert} to stand out to employers.`;
+      dynamicNextStep = isAr
+        ? `أنت تستوفي المعايير الأساسية — احصل على شهادة ${career.recommendedCert} للتميز أمام أصحاب العمل.`
+        : `You meet core benchmarks — pursue ${career.recommendedCert} to stand out to employers.`;
     }
 
     return {
       ...career,
+      displayTitle: isAr ? career.titleAr || career.title : career.title,
+      displayCategory: displayCat,
+      displayDemand: isAr ? career.demandLabelAr || career.demandLabel : career.demandLabel,
       fitScore,
       matchedSkills,
       missingSkills: missingSkills.slice(0, 3),
@@ -448,6 +515,8 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
 }
 
 function CareerSimulator({ onNavigate }) {
+  const { isAr } = useLanguage();
+
   const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
@@ -491,9 +560,10 @@ function CareerSimulator({ onNavigate }) {
       dbAssessments,
       dbInterviews,
       simulatedCerts,
-      simulateRoadmapDone
+      simulateRoadmapDone,
+      isAr
     );
-  }, [userProfile, dbAssessments, dbInterviews, simulatedCerts, simulateRoadmapDone]);
+  }, [userProfile, dbAssessments, dbInterviews, simulatedCerts, simulateRoadmapDone, isAr]);
 
   const topRecommendedCareers = useMemo(() => {
     return rankedCareers.slice(0, 4);
@@ -527,7 +597,7 @@ function CareerSimulator({ onNavigate }) {
   const userSkillsCount = Array.isArray(userProfile.skills) ? userProfile.skills.length : 0;
 
   return (
-    <div className="career-page-wrapper">
+    <div className="career-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="cs-bg-glow cs-glow-1" />
       <div className="cs-bg-glow cs-glow-2" />
 
@@ -536,7 +606,11 @@ function CareerSimulator({ onNavigate }) {
           <div className="cs-header-left">
             <div className="cs-eyebrow-pill">
               <Sparkles size={13} />
-              <span>EVIDENCE-BASED CAREER ENGINE · {(userProfile.fieldOfStudy || 'ALL DOMAINS').toUpperCase()}</span>
+              <span>
+                {isAr
+                  ? `محرك المسارات المبني على الأدلة · ${userProfile.fieldOfStudy || 'جميع التخصصات'}`
+                  : `EVIDENCE-BASED CAREER ENGINE · ${(userProfile.fieldOfStudy || 'ALL DOMAINS').toUpperCase()}`}
+              </span>
             </div>
 
             <div className="cs-title-row">
@@ -545,10 +619,20 @@ function CareerSimulator({ onNavigate }) {
               </div>
               <div>
                 <h1 className="cs-page-title">
-                  Career Path <span>Simulator</span>
+                  {isAr ? (
+                    <>
+                      محاكي <span>المسار المهني</span>
+                    </>
+                  ) : (
+                    <>
+                      Career Path <span>Simulator</span>
+                    </>
+                  )}
                 </h1>
                 <p className="cs-page-subtitle">
-                  Dynamically ranked from your MySQL Profile ({userSkillsCount} skills), Skill Testing results, and AI Interview performance.
+                  {isAr
+                    ? `مُرتّبة ديناميكياً بناءً على ملفك في MySQL (${userSkillsCount} مهارات)، ونتائج اختبار المهارات، وأداء المقابلات الذكية.`
+                    : `Dynamically ranked from your MySQL Profile (${userSkillsCount} skills), Skill Testing results, and AI Interview performance.`}
                 </p>
               </div>
             </div>
@@ -561,7 +645,15 @@ function CareerSimulator({ onNavigate }) {
               onClick={() => setCompareAllMode(!compareAllMode)}
             >
               <SlidersHorizontal size={14} />
-              <span>{compareAllMode ? 'Top Matches View' : `Compare All ${rankedCareers.length} Roles`}</span>
+              <span>
+                {compareAllMode
+                  ? isAr
+                    ? 'عرض أفضل المطابقات'
+                    : 'Top Matches View'
+                  : isAr
+                  ? `مقارنة جميع الوظائف (${rankedCareers.length})`
+                  : `Compare All ${rankedCareers.length} Roles`}
+              </span>
             </button>
 
             {hasActiveSimulations && (
@@ -569,7 +661,7 @@ function CareerSimulator({ onNavigate }) {
                 type="button"
                 className="cs-reset-btn"
                 onClick={handleResetSimulations}
-                title="Reset simulated boosts"
+                title={isAr ? 'إعادة ضبط المحاكاة' : 'Reset simulated boosts'}
               >
                 <RotateCcw size={14} />
               </button>
@@ -581,10 +673,18 @@ function CareerSimulator({ onNavigate }) {
           <div className="cs-section-top">
             <div>
               <h2 className="cs-section-title">
-                {compareAllMode ? 'All Evaluated Career Paths' : 'Top Personalized Career Matches'}
+                {compareAllMode
+                  ? isAr
+                    ? 'جميع المسارات المهنية المُقيّمة'
+                    : 'All Evaluated Career Paths'
+                  : isAr
+                  ? 'أفضل المسارات المهنية المخصصة لك'
+                  : 'Top Personalized Career Matches'}
               </h2>
               <p className="cs-section-subtitle">
-                Calculated from your live MySQL skill evidence, exam scores, and interview feedback. Click any role to inspect full evidence.
+                {isAr
+                  ? 'محسوبة من أدلة مهاراتك الحية في MySQL ودرجات الاختبارات والمقابلات. انقر على أي وظيفة لاستعراض التفاصيل.'
+                  : 'Calculated from your live MySQL skill evidence, exam scores, and interview feedback. Click any role to inspect full evidence.'}
               </p>
             </div>
 
@@ -597,7 +697,11 @@ function CareerSimulator({ onNavigate }) {
                 <TrendingUp size={13} />
                 <span>
                   {simulateRoadmapDone
-                    ? '7-Day Roadmap Applied (+5%)'
+                    ? isAr
+                      ? 'تم تطبيق خطة الـ 7 أيام (+5%)'
+                      : '7-Day Roadmap Applied (+5%)'
+                    : isAr
+                    ? 'محاكاة إتمام خطة الـ 7 أيام (+5%)'
                     : 'Simulate 7-Day Roadmap (+5%)'}
                 </span>
               </button>
@@ -621,16 +725,16 @@ function CareerSimulator({ onNavigate }) {
                       <IconComp size={24} />
                     </div>
                     <span className="cs-demand-tag">
-                      {index === 0 ? 'Best Match' : career.demandLabel}
+                      {index === 0 ? (isAr ? 'أفضل تطابق' : 'Best Match') : career.displayDemand}
                     </span>
                   </div>
 
-                  <h3 className="cs-path-title">{career.title}</h3>
-                  <span className="cs-path-category">{career.category}</span>
+                  <h3 className="cs-path-title">{career.displayTitle}</h3>
+                  <span className="cs-path-category">{career.displayCategory}</span>
 
                   <div className="cs-fit-row">
                     <span className={`cs-fit-score ${isHighFit ? 'high' : 'mid'}`}>
-                      Fit: {career.fitScore}%
+                      {isAr ? `الملاءمة: ${career.fitScore}%` : `Fit: ${career.fitScore}%`}
                     </span>
                     <div className="cs-fit-mini-bar">
                       <div
@@ -649,10 +753,16 @@ function CareerSimulator({ onNavigate }) {
               <div className="cs-why-card">
                 <div className="cs-why-header">
                   <div>
-                    <span className="cs-kicker">DATA-DRIVEN EVIDENCE</span>
-                    <h3>Why {selectedCareer.title}?</h3>
+                    <span className="cs-kicker">
+                      {isAr ? 'أدلة مبنية على البيانات' : 'DATA-DRIVEN EVIDENCE'}
+                    </span>
+                    <h3>
+                      {isAr
+                        ? `لماذا يناسبك مسار ${selectedCareer.displayTitle}؟`
+                        : `Why ${selectedCareer.title}?`}
+                    </h3>
                   </div>
-                  <span className="cs-salary-badge">
+                  <span className="cs-salary-badge" dir="ltr">
                     <Briefcase size={13} /> {selectedCareer.salaryRange}
                   </span>
                 </div>
@@ -668,14 +778,14 @@ function CareerSimulator({ onNavigate }) {
 
                 <div className="cs-gaps-chips-row">
                   <span className="cs-gaps-label">
-                    <FileCheck2 size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                    Skills to Strengthen:
+                    <FileCheck2 size={13} style={{ verticalAlign: 'middle', marginInlineEnd: 4 }} />
+                    {isAr ? 'مهارات يُنصح بتعزيزها:' : 'Skills to Strengthen:'}
                   </span>
                   {(selectedCareer.missingSkills.length > 0
                     ? selectedCareer.missingSkills
                     : selectedCareer.coreFocus
                   ).map((skillItem, i) => (
-                    <span key={i} className="cs-gap-chip">
+                    <span key={i} className="cs-gap-chip" dir="ltr">
                       {skillItem}
                     </span>
                   ))}
@@ -684,8 +794,10 @@ function CareerSimulator({ onNavigate }) {
 
               <div className="cs-next-step-card">
                 <div className="cs-next-top">
-                  <span className="cs-kicker">RECOMMENDED ACTION</span>
-                  <h3>Next Step</h3>
+                  <span className="cs-kicker">
+                    {isAr ? 'الإجراء الموصى به' : 'RECOMMENDED ACTION'}
+                  </span>
+                  <h3>{isAr ? 'الخطوة التالية' : 'Next Step'}</h3>
                 </div>
 
                 <div className="cs-next-highlight">
@@ -699,7 +811,9 @@ function CareerSimulator({ onNavigate }) {
                   <div className="cs-cert-info">
                     <Award size={16} />
                     <div>
-                      <span>Target Industry Credential</span>
+                      <span>
+                        {isAr ? 'الشهادة المهنية المستهدفة' : 'Target Industry Credential'}
+                      </span>
                       <strong>{selectedCareer.recommendedCert}</strong>
                     </div>
                   </div>
@@ -712,7 +826,11 @@ function CareerSimulator({ onNavigate }) {
                     onClick={() => handleToggleCertSim(selectedCareer.id)}
                   >
                     {simulatedCerts[selectedCareer.id]
-                      ? `Credential Simulated (+${selectedCareer.certBoost}% Fit)`
+                      ? isAr
+                        ? `تمت محاكاة الشهادة (+${selectedCareer.certBoost}% ملاءمة)`
+                        : `Credential Simulated (+${selectedCareer.certBoost}% Fit)`
+                      : isAr
+                      ? `محاكاة الحصول على الشهادة (+${selectedCareer.certBoost}%)`
                       : `Simulate Credential (+${selectedCareer.certBoost}%)`}
                   </button>
                 </div>
@@ -725,7 +843,9 @@ function CareerSimulator({ onNavigate }) {
                       onClick={() => onNavigate('learning')}
                     >
                       <BookOpen size={15} />
-                      <span>Open 7-Day Learning Plan</span>
+                      <span>
+                        {isAr ? 'افتح خطة التعلم لـ 7 أيام' : 'Open 7-Day Learning Plan'}
+                      </span>
                       <ArrowRight size={15} />
                     </button>
 
@@ -736,7 +856,7 @@ function CareerSimulator({ onNavigate }) {
                         onClick={() => onNavigate('assessments')}
                       >
                         <Target size={14} />
-                        <span>Skill Testing</span>
+                        <span>{isAr ? 'اختبار المهارات' : 'Skill Testing'}</span>
                       </button>
 
                       <button
@@ -745,7 +865,7 @@ function CareerSimulator({ onNavigate }) {
                         onClick={() => onNavigate('interviews')}
                       >
                         <Mic size={14} />
-                        <span>AI Interview</span>
+                        <span>{isAr ? 'المقابلة الذكية' : 'AI Interview'}</span>
                       </button>
                     </div>
                   </div>
@@ -757,12 +877,12 @@ function CareerSimulator({ onNavigate }) {
               <table className="cs-matrix-table">
                 <thead>
                   <tr>
-                    <th>Career Path</th>
-                    <th>Evidence Fit</th>
-                    <th>Matched Skills</th>
-                    <th>Est. Salary</th>
-                    <th>Personalized Next Step</th>
-                    <th>Action</th>
+                    <th>{isAr ? 'المسار المهني' : 'Career Path'}</th>
+                    <th>{isAr ? 'نسبة الملاءمة' : 'Evidence Fit'}</th>
+                    <th>{isAr ? 'المهارات المتطابقة' : 'Matched Skills'}</th>
+                    <th>{isAr ? 'متوسط الراتب التقديري' : 'Est. Salary'}</th>
+                    <th>{isAr ? 'الخطوة التالية المخصصة' : 'Personalized Next Step'}</th>
+                    <th>{isAr ? 'الإجراء' : 'Action'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -773,8 +893,8 @@ function CareerSimulator({ onNavigate }) {
                       onClick={() => setSelectedCareerId(item.id)}
                     >
                       <td>
-                        <strong>{item.title}</strong>
-                        <small>{item.category}</small>
+                        <strong>{item.displayTitle}</strong>
+                        <small>{item.displayCategory}</small>
                       </td>
                       <td>
                         <span className={`cs-table-fit ${item.fitScore >= 70 ? 'high' : 'mid'}`}>
@@ -784,9 +904,11 @@ function CareerSimulator({ onNavigate }) {
                       <td>
                         {item.matchedSkills.length > 0
                           ? item.matchedSkills.map((s) => s.name).join(', ')
+                          : isAr
+                          ? 'تطابق أساسي مع التخصص'
                           : 'Domain / Baseline Match'}
                       </td>
-                      <td>{item.salaryRange}</td>
+                      <td dir="ltr">{item.salaryRange}</td>
                       <td>{item.dynamicNextStep}</td>
                       <td>
                         {onNavigate && (
@@ -798,7 +920,7 @@ function CareerSimulator({ onNavigate }) {
                               onNavigate('learning');
                             }}
                           >
-                            Train <ArrowRight size={13} />
+                            {isAr ? 'تدرّب' : 'Train'} <ArrowRight size={13} />
                           </button>
                         )}
                       </td>

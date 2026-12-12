@@ -22,6 +22,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import logoImg from '../../assets/logo.jpg';
+import { useLanguage } from '../../utils/i18n';
 import './AdminDashboard.css';
 
 const ADMIN_STORAGE_KEY = 'pathfinder_admin_data_v1';
@@ -55,13 +56,15 @@ const DEFAULT_ADMIN_DATA = {
     { id: 'j-3', title: 'Cybersecurity & SOC Analyst Intern', company: 'CyberShield Defense Lab', type: 'Internship', workMode: 'Remote', active: true }
   ],
   activities: [
-    { id: 'act-1', type: 'user', text: 'New user registered', time: '2 min ago' },
-    { id: 'act-2', type: 'assessment', text: 'New assessment completed', time: '5 min ago' },
-    { id: 'act-3', type: 'challenge', text: 'New challenge started', time: '10 min ago' }
+    { id: 'act-1', type: 'user', text: 'New user registered', textAr: 'تسجيل مستخدم جديد', time: '2 min ago', timeAr: 'منذ دقيقتين' },
+    { id: 'act-2', type: 'assessment', text: 'New assessment completed', textAr: 'إتمام تقييم مهارات جديد', time: '5 min ago', timeAr: 'منذ 5 دقائق' },
+    { id: 'act-3', type: 'challenge', text: 'New challenge started', textAr: 'بدء تحدٍ عملي جديد', time: '10 min ago', timeAr: 'منذ 10 دقائق' }
   ]
 };
 
 function AdminDashboard({ onNavigate }) {
+  const { isAr } = useLanguage();
+
   const registeredUser = useMemo(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || null;
@@ -125,7 +128,7 @@ function AdminDashboard({ onNavigate }) {
     {
       id: 'users',
       value: (12576 + allUsersList.length).toLocaleString(),
-      label: 'Total Users',
+      label: isAr ? 'إجمالي المستخدمين' : 'Total Users',
       trend: '+8%',
       icon: Users,
       tone: 'purple'
@@ -133,7 +136,7 @@ function AdminDashboard({ onNavigate }) {
     {
       id: 'skills',
       value: String(44 + adminData.skills.length),
-      label: 'Skills Available',
+      label: isAr ? 'المهارات المتاحة' : 'Skills Available',
       trend: '+2%',
       icon: Star,
       tone: 'blue'
@@ -141,7 +144,7 @@ function AdminDashboard({ onNavigate }) {
     {
       id: 'assessments',
       value: String(317 + adminData.assessments.length),
-      label: 'Assessments',
+      label: isAr ? 'الاختبارات' : 'Assessments',
       trend: '+5%',
       icon: ClipboardCheck,
       tone: 'green'
@@ -149,7 +152,7 @@ function AdminDashboard({ onNavigate }) {
     {
       id: 'challenges',
       value: String(147 + adminData.challenges.length),
-      label: 'Challenges',
+      label: isAr ? 'التحديات العملية' : 'Challenges',
       trend: '+7%',
       icon: Trophy,
       tone: 'amber'
@@ -157,7 +160,7 @@ function AdminDashboard({ onNavigate }) {
     {
       id: 'jobs',
       value: String(117 + adminData.jobs.length),
-      label: 'Job Opportunities',
+      label: isAr ? 'الفرص الوظيفية' : 'Job Opportunities',
       trend: '+6%',
       icon: Briefcase,
       tone: 'indigo'
@@ -167,29 +170,36 @@ function AdminDashboard({ onNavigate }) {
   const chartSeries =
     timeframe === 'Last 30 Days'
       ? [
-          { day: 'Mon', val: 2100, y: 112 },
-          { day: 'Tue', val: 3200, y: 86 },
-          { day: 'Wed', val: 4300, y: 60 },
-          { day: 'Thu', val: 3400, y: 80 },
-          { day: 'Fri', val: 4100, y: 64 },
-          { day: 'Sat', val: 5200, y: 38 },
-          { day: 'Sun', val: 4400, y: 56 }
+          { day: isAr ? 'إثنين' : 'Mon', val: 2100, y: 112 },
+          { day: isAr ? 'ثلاثاء' : 'Tue', val: 3200, y: 86 },
+          { day: isAr ? 'أربعاء' : 'Wed', val: 4300, y: 60 },
+          { day: isAr ? 'خميس' : 'Thu', val: 3400, y: 80 },
+          { day: isAr ? 'جمعة' : 'Fri', val: 4100, y: 64 },
+          { day: isAr ? 'سبت' : 'Sat', val: 5200, y: 38 },
+          { day: isAr ? 'أحد' : 'Sun', val: 4400, y: 56 }
         ]
       : [
-          { day: 'Mon', val: 1800, y: 118 },
-          { day: 'Tue', val: 2700, y: 96 },
-          { day: 'Wed', val: 3600, y: 76 },
-          { day: 'Thu', val: 4200, y: 62 },
-          { day: 'Fri', val: 3900, y: 68 },
-          { day: 'Sat', val: 4800, y: 46 },
-          { day: 'Sun', val: 5100, y: 40 }
+          { day: isAr ? 'إثنين' : 'Mon', val: 1800, y: 118 },
+          { day: isAr ? 'ثلاثاء' : 'Tue', val: 2700, y: 96 },
+          { day: isAr ? 'أربعاء' : 'Wed', val: 3600, y: 76 },
+          { day: isAr ? 'خميس' : 'Thu', val: 4200, y: 62 },
+          { day: isAr ? 'جمعة' : 'Fri', val: 3900, y: 68 },
+          { day: isAr ? 'سبت' : 'Sat', val: 4800, y: 46 },
+          { day: isAr ? 'أحد' : 'Sun', val: 5100, y: 40 }
         ];
 
-  const logAdminActivity = (type, text) => {
+  const logAdminActivity = (type, text, textAr) => {
     setAdminData((prev) => ({
       ...prev,
       activities: [
-        { id: `act-${Date.now()}`, type, text, time: 'Just now' },
+        {
+          id: `act-${Date.now()}`,
+          type,
+          text,
+          textAr: textAr || text,
+          time: 'Just now',
+          timeAr: 'الآن'
+        },
         ...prev.activities.slice(0, 6)
       ]
     }));
@@ -217,7 +227,7 @@ function AdminDashboard({ onNavigate }) {
       active: true
     };
     setAdminData((prev) => ({ ...prev, skills: [item, ...prev.skills] }));
-    logAdminActivity('skill', `New skill added: ${item.name}`);
+    logAdminActivity('skill', `New skill added: ${item.name}`, `تمت إضافة مهارة جديدة: ${item.name}`);
     setNewSkill({ name: '', category: 'Programming', difficulty: 'Intermediate' });
   };
 
@@ -233,7 +243,11 @@ function AdminDashboard({ onNavigate }) {
       active: true
     };
     setAdminData((prev) => ({ ...prev, assessments: [item, ...prev.assessments] }));
-    logAdminActivity('assessment', `New assessment published: ${item.title}`);
+    logAdminActivity(
+      'assessment',
+      `New assessment published: ${item.title}`,
+      `تم نشر اختبار جديد: ${item.title}`
+    );
     setNewAssessment({ title: '', domain: 'Computer Science', questionsCount: 15 });
   };
 
@@ -248,7 +262,11 @@ function AdminDashboard({ onNavigate }) {
       completions: 1
     };
     setAdminData((prev) => ({ ...prev, challenges: [item, ...prev.challenges] }));
-    logAdminActivity('challenge', `New practical challenge added: ${item.title}`);
+    logAdminActivity(
+      'challenge',
+      `New practical challenge added: ${item.title}`,
+      `تمت إضافة تحدٍ عملي جديد: ${item.title}`
+    );
     setNewChallenge({ title: '', skill: 'Python', duration: '35 mins' });
   };
 
@@ -264,7 +282,11 @@ function AdminDashboard({ onNavigate }) {
       active: true
     };
     setAdminData((prev) => ({ ...prev, jobs: [item, ...prev.jobs] }));
-    logAdminActivity('job', `New job opportunity posted: ${item.title}`);
+    logAdminActivity(
+      'job',
+      `New job opportunity posted: ${item.title}`,
+      `تم نشر فرصة وظيفية جديدة: ${item.title}`
+    );
     setNewJob({ title: '', company: '', type: 'Internship', workMode: 'Remote' });
   };
 
@@ -276,17 +298,32 @@ function AdminDashboard({ onNavigate }) {
   };
 
   const sidebarMenu = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'users', label: 'Manage Users', icon: Users },
-    { id: 'skills', label: 'Manage Skills', icon: Star },
-    { id: 'assessments', label: 'Manage Assessments', icon: ClipboardCheck },
-    { id: 'challenges', label: 'Manage Practical Challenges', icon: Trophy },
-    { id: 'jobs', label: 'Manage Job Opportunities', icon: Briefcase },
-    { id: 'settings', label: 'Settings', icon: Settings }
+    { id: 'dashboard', label: isAr ? 'لوحة القيادة' : 'Dashboard', icon: LayoutDashboard },
+    { id: 'users', label: isAr ? 'إدارة المستخدمين' : 'Manage Users', icon: Users },
+    { id: 'skills', label: isAr ? 'إدارة المهارات' : 'Manage Skills', icon: Star },
+    { id: 'assessments', label: isAr ? 'إدارة الاختبارات' : 'Manage Assessments', icon: ClipboardCheck },
+    { id: 'challenges', label: isAr ? 'إدارة التحديات العملية' : 'Manage Practical Challenges', icon: Trophy },
+    { id: 'jobs', label: isAr ? 'إدارة الفرص الوظيفية' : 'Manage Job Opportunities', icon: Briefcase },
+    { id: 'settings', label: isAr ? 'إعدادات المنصة' : 'Settings', icon: Settings }
   ];
 
+  const translateRole = (r) => {
+    if (!isAr) return r;
+    if (r === 'Student') return 'طالب';
+    if (r === 'Job Seeker') return 'باحث عن عمل';
+    return r;
+  };
+
+  const translateStatus = (st) => {
+    if (!isAr) return st;
+    if (st === 'Active') return 'نشط';
+    if (st === 'Suspended') return 'موقوف';
+    if (st === 'Pending Review') return 'قيد المراجعة';
+    return st;
+  };
+
   return (
-    <div className="admin-shell-wrapper">
+    <div className="admin-shell-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <aside className="admin-sidebar">
         <div className="admin-sidebar-top">
           <div className="admin-brand" onClick={() => setActiveSection('dashboard')}>
@@ -316,7 +353,7 @@ function AdminDashboard({ onNavigate }) {
               onClick={() => onNavigate && onNavigate('dashboard')}
             >
               <LogOut size={18} />
-              <span>Log Out</span>
+              <span>{isAr ? 'الخروج لوضع الطالب' : 'Log Out'}</span>
             </button>
           </nav>
         </div>
@@ -324,8 +361,12 @@ function AdminDashboard({ onNavigate }) {
         <div className="admin-sidebar-footer-card">
           <div className="admin-footer-glow" />
           <Sparkles size={20} />
-          <strong>Build a Better Future Together</strong>
-          <span>PATHFINDER AI Control Center</span>
+          <strong>
+            {isAr ? 'نبني مستقبلاً أفضل معاً' : 'Build a Better Future Together'}
+          </strong>
+          <span>
+            {isAr ? 'مركز تحكم PATHFINDER AI' : 'PATHFINDER AI Control Center'}
+          </span>
         </div>
       </aside>
 
@@ -338,8 +379,12 @@ function AdminDashboard({ onNavigate }) {
               <span />
             </div>
             <div>
-              <h1>Admin Dashboard</h1>
-              <p>Welcome back, Admin! Here's an overview of the platform.</p>
+              <h1>{isAr ? 'لوحة تحكم الإدارة' : 'Admin Dashboard'}</h1>
+              <p>
+                {isAr
+                  ? 'مرحباً بعودتك أيها المشرف! إليك نظرة شاملة على أداء المنصة.'
+                  : "Welcome back, Admin! Here's an overview of the platform."}
+              </p>
             </div>
           </div>
 
@@ -350,7 +395,7 @@ function AdminDashboard({ onNavigate }) {
                 className="admin-student-preview-btn"
                 onClick={() => onNavigate('dashboard')}
               >
-                Student View
+                {isAr ? 'واجهة الطالب' : 'Student View'}
               </button>
             )}
 
@@ -358,7 +403,7 @@ function AdminDashboard({ onNavigate }) {
               type="button"
               className="admin-notif-btn"
               onClick={() => setActiveSection('dashboard')}
-              title="Notifications"
+              title={isAr ? 'الإشعارات' : 'Notifications'}
             >
               <Bell size={18} />
               <span className="admin-notif-badge">{adminData.activities.length}</span>
@@ -368,7 +413,7 @@ function AdminDashboard({ onNavigate }) {
               <div className="admin-avatar-circle">
                 <ShieldCheck size={16} />
               </div>
-              <span>Admin</span>
+              <span>{isAr ? 'المشرف' : 'Admin'}</span>
               <ChevronDown size={15} />
             </div>
           </div>
@@ -403,7 +448,7 @@ function AdminDashboard({ onNavigate }) {
                 <div className="admin-panel-header">
                   <div className="admin-panel-title">
                     <TrendingUp size={18} />
-                    <h2>Platform Statistics</h2>
+                    <h2>{isAr ? 'إحصائيات المنصة' : 'Platform Statistics'}</h2>
                   </div>
 
                   <select
@@ -411,12 +456,16 @@ function AdminDashboard({ onNavigate }) {
                     value={timeframe}
                     onChange={(e) => setTimeframe(e.target.value)}
                   >
-                    <option value="Last 30 Days">Last 30 Days</option>
-                    <option value="Last 7 Days">Last 7 Days</option>
+                    <option value="Last 30 Days">
+                      {isAr ? 'آخر 30 يوماً' : 'Last 30 Days'}
+                    </option>
+                    <option value="Last 7 Days">
+                      {isAr ? 'آخر 7 أيام' : 'Last 7 Days'}
+                    </option>
                   </select>
                 </div>
 
-                <div className="admin-line-chart-wrap">
+                <div className="admin-line-chart-wrap" dir="ltr">
                   <svg viewBox="0 0 460 165" className="admin-line-svg">
                     <defs>
                       <linearGradient id="adminAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -466,7 +515,7 @@ function AdminDashboard({ onNavigate }) {
                     {chartSeries.map((pt, i) => {
                       const cx = 55 + i * 62;
                       return (
-                        <g key={pt.day}>
+                        <g key={i}>
                           <circle
                             cx={cx}
                             cy={pt.y}
@@ -494,7 +543,7 @@ function AdminDashboard({ onNavigate }) {
                 <div className="admin-panel-header">
                   <div className="admin-panel-title">
                     <Users size={18} />
-                    <h2>User Overview</h2>
+                    <h2>{isAr ? 'نظرة عامة على المستخدمين' : 'User Overview'}</h2>
                   </div>
                 </div>
 
@@ -502,24 +551,24 @@ function AdminDashboard({ onNavigate }) {
                   <div className="admin-donut-ring">
                     <div className="admin-donut-hole">
                       <strong>78%</strong>
-                      <span>Students</span>
+                      <span>{isAr ? 'طلاب' : 'Students'}</span>
                     </div>
                   </div>
 
                   <ul className="admin-donut-legend">
                     <li>
                       <span className="dot dot-students" />
-                      <span>Students</span>
+                      <span>{isAr ? 'الطلاب' : 'Students'}</span>
                       <strong>78%</strong>
                     </li>
                     <li>
                       <span className="dot dot-seekers" />
-                      <span>Job Seekers</span>
+                      <span>{isAr ? 'الباحثون عن عمل' : 'Job Seekers'}</span>
                       <strong>15%</strong>
                     </li>
                     <li>
                       <span className="dot dot-others" />
-                      <span>Others</span>
+                      <span>{isAr ? 'أخرى' : 'Others'}</span>
                       <strong>7%</strong>
                     </li>
                   </ul>
@@ -532,7 +581,7 @@ function AdminDashboard({ onNavigate }) {
                 <div className="admin-panel-header">
                   <div className="admin-panel-title">
                     <Clock size={18} />
-                    <h2>Recent Activity</h2>
+                    <h2>{isAr ? 'أحدث النشاطات' : 'Recent Activity'}</h2>
                   </div>
 
                   <button
@@ -540,7 +589,7 @@ function AdminDashboard({ onNavigate }) {
                     className="admin-link-btn"
                     onClick={() => setActiveSection('users')}
                   >
-                    View All →
+                    {isAr ? 'عرض الكل ←' : 'View All →'}
                   </button>
                 </div>
 
@@ -555,8 +604,12 @@ function AdminDashboard({ onNavigate }) {
                           act.type !== 'assessment' &&
                           act.type !== 'challenge' && <Sparkles size={15} />}
                       </div>
-                      <span className="admin-act-text">{act.text}</span>
-                      <small className="admin-act-time">{act.time}</small>
+                      <span className="admin-act-text">
+                        {isAr ? act.textAr || act.text : act.text}
+                      </span>
+                      <small className="admin-act-time">
+                        {isAr ? act.timeAr || act.time : act.time}
+                      </small>
                     </div>
                   ))}
                 </div>
@@ -566,17 +619,42 @@ function AdminDashboard({ onNavigate }) {
                 <div className="admin-panel-header">
                   <div className="admin-panel-title">
                     <Zap size={18} />
-                    <h2>Quick Actions</h2>
+                    <h2>{isAr ? 'إجراءات سريعة' : 'Quick Actions'}</h2>
                   </div>
                 </div>
 
                 <div className="admin-quick-actions-grid">
                   {[
-                    { id: 'users', label: 'Manage Users', icon: Users, tone: 'purple' },
-                    { id: 'skills', label: 'Manage Skills', icon: Star, tone: 'amber' },
-                    { id: 'assessments', label: 'Manage Assessments', icon: ClipboardCheck, tone: 'blue' },
-                    { id: 'challenges', label: 'Manage Challenges', icon: Trophy, tone: 'orange' },
-                    { id: 'jobs', label: 'Manage Jobs', icon: Briefcase, tone: 'indigo' }
+                    {
+                      id: 'users',
+                      label: isAr ? 'إدارة المستخدمين' : 'Manage Users',
+                      icon: Users,
+                      tone: 'purple'
+                    },
+                    {
+                      id: 'skills',
+                      label: isAr ? 'إدارة المهارات' : 'Manage Skills',
+                      icon: Star,
+                      tone: 'amber'
+                    },
+                    {
+                      id: 'assessments',
+                      label: isAr ? 'إدارة الاختبارات' : 'Manage Assessments',
+                      icon: ClipboardCheck,
+                      tone: 'blue'
+                    },
+                    {
+                      id: 'challenges',
+                      label: isAr ? 'إدارة التحديات' : 'Manage Challenges',
+                      icon: Trophy,
+                      tone: 'orange'
+                    },
+                    {
+                      id: 'jobs',
+                      label: isAr ? 'إدارة الوظائف' : 'Manage Jobs',
+                      icon: Briefcase,
+                      tone: 'indigo'
+                    }
                   ].map((qa) => {
                     const IconComp = qa.icon;
                     return (
@@ -604,13 +682,19 @@ function AdminDashboard({ onNavigate }) {
             <div className="admin-panel-header">
               <div className="admin-panel-title">
                 <Users size={19} />
-                <h2>Manage Users ({allUsersList.length})</h2>
+                <h2>
+                  {isAr
+                    ? `إدارة المستخدمين (${allUsersList.length})`
+                    : `Manage Users (${allUsersList.length})`}
+                </h2>
               </div>
               <div className="admin-search-input">
                 <Search size={15} />
                 <input
                   type="text"
-                  placeholder="Search user name or major..."
+                  placeholder={
+                    isAr ? 'ابحث باسم المستخدم أو التخصص...' : 'Search user name or major...'
+                  }
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -621,11 +705,11 @@ function AdminDashboard({ onNavigate }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Role</th>
-                    <th>Field of Study</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th>{isAr ? 'الاسم' : 'Name'}</th>
+                    <th>{isAr ? 'الدور' : 'Role'}</th>
+                    <th>{isAr ? 'التخصص' : 'Field of Study'}</th>
+                    <th>{isAr ? 'الحالة' : 'Status'}</th>
+                    <th>{isAr ? 'الإجراء' : 'Action'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -637,12 +721,18 @@ function AdminDashboard({ onNavigate }) {
                     )
                     .map((user) => (
                       <tr key={user.id}>
-                        <td><strong>{user.name}</strong></td>
-                        <td>{user.role}</td>
+                        <td>
+                          <strong>{user.name}</strong>
+                        </td>
+                        <td>{translateRole(user.role)}</td>
                         <td>{user.field}</td>
                         <td>
-                          <span className={`admin-status-pill ${user.status === 'Active' ? 'active' : 'pending'}`}>
-                            {user.status}
+                          <span
+                            className={`admin-status-pill ${
+                              user.status === 'Active' ? 'active' : 'pending'
+                            }`}
+                          >
+                            {translateStatus(user.status)}
                           </span>
                         </td>
                         <td>
@@ -652,10 +742,18 @@ function AdminDashboard({ onNavigate }) {
                               className="admin-sm-btn"
                               onClick={() => handleToggleUserStatus(user.id)}
                             >
-                              {user.status === 'Active' ? 'Suspend' : 'Activate'}
+                              {user.status === 'Active'
+                                ? isAr
+                                  ? 'إيقاف'
+                                  : 'Suspend'
+                                : isAr
+                                ? 'تفعيل'
+                                : 'Activate'}
                             </button>
                           ) : (
-                            <span className="admin-live-tag">Current Session</span>
+                            <span className="admin-live-tag">
+                              {isAr ? 'الجلسة الحالية' : 'Current Session'}
+                            </span>
                           )}
                         </td>
                       </tr>
@@ -671,14 +769,20 @@ function AdminDashboard({ onNavigate }) {
             <div className="admin-panel-header">
               <div className="admin-panel-title">
                 <Star size={19} />
-                <h2>Manage Skills ({adminData.skills.length})</h2>
+                <h2>
+                  {isAr
+                    ? `إدارة المهارات (${adminData.skills.length})`
+                    : `Manage Skills (${adminData.skills.length})`}
+                </h2>
               </div>
             </div>
 
             <form className="admin-inline-form" onSubmit={handleAddSkill}>
               <input
                 type="text"
-                placeholder="Skill name (e.g., Docker, Power BI)"
+                placeholder={
+                  isAr ? 'اسم المهارة (مثال: Docker, Power BI)' : 'Skill name (e.g., Docker, Power BI)'
+                }
                 value={newSkill.name}
                 onChange={(e) => setNewSkill({ ...newSkill, name: e.target.value })}
               />
@@ -686,13 +790,19 @@ function AdminDashboard({ onNavigate }) {
                 value={newSkill.category}
                 onChange={(e) => setNewSkill({ ...newSkill, category: e.target.value })}
               >
-                <option value="Programming">Programming</option>
-                <option value="Data & Analytics">Data & Analytics</option>
-                <option value="Cybersecurity & IT">Cybersecurity & IT</option>
-                <option value="Software Engineering">Software Engineering</option>
+                <option value="Programming">{isAr ? 'البرمجة' : 'Programming'}</option>
+                <option value="Data & Analytics">
+                  {isAr ? 'البيانات والتحليلات' : 'Data & Analytics'}
+                </option>
+                <option value="Cybersecurity & IT">
+                  {isAr ? 'الأمن السيبراني وتقنية المعلومات' : 'Cybersecurity & IT'}
+                </option>
+                <option value="Software Engineering">
+                  {isAr ? 'هندسة البرمجيات' : 'Software Engineering'}
+                </option>
               </select>
               <button type="submit" className="admin-add-btn">
-                <Plus size={15} /> Add Skill
+                <Plus size={15} /> {isAr ? 'إضافة مهارة' : 'Add Skill'}
               </button>
             </form>
 
@@ -700,16 +810,18 @@ function AdminDashboard({ onNavigate }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Skill Name</th>
-                    <th>Category</th>
-                    <th>Levels</th>
-                    <th>Remove</th>
+                    <th>{isAr ? 'اسم المهارة' : 'Skill Name'}</th>
+                    <th>{isAr ? 'التصنيف' : 'Category'}</th>
+                    <th>{isAr ? 'المستويات' : 'Levels'}</th>
+                    <th>{isAr ? 'حذف' : 'Remove'}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {adminData.skills.map((sk) => (
                     <tr key={sk.id}>
-                      <td><strong>{sk.name}</strong></td>
+                      <td>
+                        <strong>{sk.name}</strong>
+                      </td>
                       <td>{sk.category}</td>
                       <td>{sk.difficulty}</td>
                       <td>
@@ -734,25 +846,29 @@ function AdminDashboard({ onNavigate }) {
             <div className="admin-panel-header">
               <div className="admin-panel-title">
                 <ClipboardCheck size={19} />
-                <h2>Manage Assessments ({adminData.assessments.length})</h2>
+                <h2>
+                  {isAr
+                    ? `إدارة الاختبارات (${adminData.assessments.length})`
+                    : `Manage Assessments (${adminData.assessments.length})`}
+                </h2>
               </div>
             </div>
 
             <form className="admin-inline-form" onSubmit={handleAddAssessment}>
               <input
                 type="text"
-                placeholder="Assessment title..."
+                placeholder={isAr ? 'عنوان الاختبار...' : 'Assessment title...'}
                 value={newAssessment.title}
                 onChange={(e) => setNewAssessment({ ...newAssessment, title: e.target.value })}
               />
               <input
                 type="text"
-                placeholder="Domain (e.g., Cloud)"
+                placeholder={isAr ? 'المجال (مثال: Cloud)' : 'Domain (e.g., Cloud)'}
                 value={newAssessment.domain}
                 onChange={(e) => setNewAssessment({ ...newAssessment, domain: e.target.value })}
               />
               <button type="submit" className="admin-add-btn">
-                <Plus size={15} /> Publish Exam
+                <Plus size={15} /> {isAr ? 'نشر الاختبار' : 'Publish Exam'}
               </button>
             </form>
 
@@ -760,19 +876,23 @@ function AdminDashboard({ onNavigate }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Assessment Title</th>
-                    <th>Domain</th>
-                    <th>Questions</th>
-                    <th>Avg Score</th>
-                    <th>Remove</th>
+                    <th>{isAr ? 'عنوان الاختبار' : 'Assessment Title'}</th>
+                    <th>{isAr ? 'المجال' : 'Domain'}</th>
+                    <th>{isAr ? 'الأسئلة' : 'Questions'}</th>
+                    <th>{isAr ? 'متوسط الدرجات' : 'Avg Score'}</th>
+                    <th>{isAr ? 'حذف' : 'Remove'}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {adminData.assessments.map((ex) => (
                     <tr key={ex.id}>
-                      <td><strong>{ex.title}</strong></td>
+                      <td>
+                        <strong>{ex.title}</strong>
+                      </td>
                       <td>{ex.domain}</td>
-                      <td>{ex.questionsCount} Qs</td>
+                      <td>
+                        {isAr ? `${ex.questionsCount} سؤال` : `${ex.questionsCount} Qs`}
+                      </td>
                       <td>{ex.avgScore}</td>
                       <td>
                         <button
@@ -796,25 +916,29 @@ function AdminDashboard({ onNavigate }) {
             <div className="admin-panel-header">
               <div className="admin-panel-title">
                 <Trophy size={19} />
-                <h2>Manage Practical Challenges ({adminData.challenges.length})</h2>
+                <h2>
+                  {isAr
+                    ? `إدارة التحديات العملية (${adminData.challenges.length})`
+                    : `Manage Practical Challenges (${adminData.challenges.length})`}
+                </h2>
               </div>
             </div>
 
             <form className="admin-inline-form" onSubmit={handleAddChallenge}>
               <input
                 type="text"
-                placeholder="Practical challenge title..."
+                placeholder={isAr ? 'عنوان التحدي العملي...' : 'Practical challenge title...'}
                 value={newChallenge.title}
                 onChange={(e) => setNewChallenge({ ...newChallenge, title: e.target.value })}
               />
               <input
                 type="text"
-                placeholder="Target skill (e.g., SQL)"
+                placeholder={isAr ? 'المهارة المستهدفة (مثال: SQL)' : 'Target skill (e.g., SQL)'}
                 value={newChallenge.skill}
                 onChange={(e) => setNewChallenge({ ...newChallenge, skill: e.target.value })}
               />
               <button type="submit" className="admin-add-btn">
-                <Plus size={15} /> Add Challenge
+                <Plus size={15} /> {isAr ? 'إضافة تحدٍ' : 'Add Challenge'}
               </button>
             </form>
 
@@ -822,17 +946,19 @@ function AdminDashboard({ onNavigate }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Challenge Title</th>
-                    <th>Skill Track</th>
-                    <th>Duration</th>
-                    <th>Completions</th>
-                    <th>Remove</th>
+                    <th>{isAr ? 'عنوان التحدي' : 'Challenge Title'}</th>
+                    <th>{isAr ? 'مسار المهارة' : 'Skill Track'}</th>
+                    <th>{isAr ? 'المدة' : 'Duration'}</th>
+                    <th>{isAr ? 'مرات الإتمام' : 'Completions'}</th>
+                    <th>{isAr ? 'حذف' : 'Remove'}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {adminData.challenges.map((ch) => (
                     <tr key={ch.id}>
-                      <td><strong>{ch.title}</strong></td>
+                      <td>
+                        <strong>{ch.title}</strong>
+                      </td>
                       <td>{ch.skill}</td>
                       <td>{ch.duration}</td>
                       <td>{ch.completions}</td>
@@ -858,20 +984,26 @@ function AdminDashboard({ onNavigate }) {
             <div className="admin-panel-header">
               <div className="admin-panel-title">
                 <Briefcase size={19} />
-                <h2>Manage Job Opportunities ({adminData.jobs.length})</h2>
+                <h2>
+                  {isAr
+                    ? `إدارة الفرص الوظيفية (${adminData.jobs.length})`
+                    : `Manage Job Opportunities (${adminData.jobs.length})`}
+                </h2>
               </div>
             </div>
 
             <form className="admin-inline-form" onSubmit={handleAddJob}>
               <input
                 type="text"
-                placeholder="Job title (e.g., Junior Frontend Dev)"
+                placeholder={
+                  isAr ? 'المسمى الوظيفي (مثال: مطور واجهات)' : 'Job title (e.g., Junior Frontend Dev)'
+                }
                 value={newJob.title}
                 onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
               />
               <input
                 type="text"
-                placeholder="Company name"
+                placeholder={isAr ? 'اسم الشركة' : 'Company name'}
                 value={newJob.company}
                 onChange={(e) => setNewJob({ ...newJob, company: e.target.value })}
               />
@@ -879,11 +1011,11 @@ function AdminDashboard({ onNavigate }) {
                 value={newJob.type}
                 onChange={(e) => setNewJob({ ...newJob, type: e.target.value })}
               >
-                <option value="Internship">Internship</option>
-                <option value="Full-Time">Full-Time</option>
+                <option value="Internship">{isAr ? 'تدريب عملي' : 'Internship'}</option>
+                <option value="Full-Time">{isAr ? 'دوام كامل' : 'Full-Time'}</option>
               </select>
               <button type="submit" className="admin-add-btn">
-                <Plus size={15} /> Post Job
+                <Plus size={15} /> {isAr ? 'نشر الوظيفة' : 'Post Job'}
               </button>
             </form>
 
@@ -891,20 +1023,40 @@ function AdminDashboard({ onNavigate }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Job Role</th>
-                    <th>Company</th>
-                    <th>Type</th>
-                    <th>Work Mode</th>
-                    <th>Remove</th>
+                    <th>{isAr ? 'المسمى الوظيفي' : 'Job Role'}</th>
+                    <th>{isAr ? 'الشركة' : 'Company'}</th>
+                    <th>{isAr ? 'النوع' : 'Type'}</th>
+                    <th>{isAr ? 'نمط العمل' : 'Work Mode'}</th>
+                    <th>{isAr ? 'حذف' : 'Remove'}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {adminData.jobs.map((jb) => (
                     <tr key={jb.id}>
-                      <td><strong>{jb.title}</strong></td>
+                      <td>
+                        <strong>{jb.title}</strong>
+                      </td>
                       <td>{jb.company}</td>
-                      <td>{jb.type}</td>
-                      <td>{jb.workMode}</td>
+                      <td>
+                        {jb.type === 'Internship'
+                          ? isAr
+                            ? 'تدريب عملي'
+                            : 'Internship'
+                          : isAr
+                          ? 'دوام كامل'
+                          : 'Full-Time'}
+                      </td>
+                      <td>
+                        {jb.workMode === 'Remote'
+                          ? isAr
+                            ? 'عن بُعد'
+                            : 'Remote'
+                          : jb.workMode === 'Hybrid'
+                          ? isAr
+                            ? 'هجين'
+                            : 'Hybrid'
+                          : jb.workMode}
+                      </td>
                       <td>
                         <button
                           type="button"
@@ -927,7 +1079,9 @@ function AdminDashboard({ onNavigate }) {
             <div className="admin-panel-header">
               <div className="admin-panel-title">
                 <Settings size={19} />
-                <h2>Platform Governance Settings</h2>
+                <h2>
+                  {isAr ? 'إعدادات حوكمة المنصة' : 'Platform Governance Settings'}
+                </h2>
               </div>
             </div>
 
@@ -935,18 +1089,30 @@ function AdminDashboard({ onNavigate }) {
               {[
                 {
                   key: 'autoVerifyCertificates',
-                  title: 'Require Document Proof for Verified Credentials',
-                  desc: 'Only mark uploaded certificates as Verified when a supporting file is attached.'
+                  title: isAr
+                    ? 'اشتراط إرفاق مستند إثبات لتوثيق الشهادات'
+                    : 'Require Document Proof for Verified Credentials',
+                  desc: isAr
+                    ? 'يتم تمييز الشهادات المرفوعة كـ "موثّقة" فقط عند إرفاق ملف داعم.'
+                    : 'Only mark uploaded certificates as Verified when a supporting file is attached.'
                 },
                 {
                   key: 'allowPublicPortfolios',
-                  title: 'Allow Students to Publish Shareable Digital Portfolios',
-                  desc: 'Enable candidates to toggle their Digital Portfolio link between Private and Public.'
+                  title: isAr
+                    ? 'السماح للطلاب بنشر ملفاتهم المهنية الرقمية'
+                    : 'Allow Students to Publish Shareable Digital Portfolios',
+                  desc: isAr
+                    ? 'تمكين المرشحين من تبديل رابط ملفهم المهني الرقمي بين خاص وعام.'
+                    : 'Enable candidates to toggle their Digital Portfolio link between Private and Public.'
                 },
                 {
                   key: 'adaptiveExamDifficulty',
-                  title: 'Enforce Sequential Level Unlocking in Skill Testing',
-                  desc: 'Require passing Beginner before unlocking Intermediate and Advanced challenges.'
+                  title: isAr
+                    ? 'فرض الفتح المتسلسل للمستويات في اختبارات المهارات'
+                    : 'Enforce Sequential Level Unlocking in Skill Testing',
+                  desc: isAr
+                    ? 'اشتراط اجتياز مستوى المبتدئ قبل فتح مستويي المتوسط والمتقدم.'
+                    : 'Require passing Beginner before unlocking Intermediate and Advanced challenges.'
                 }
               ].map((st) => (
                 <div key={st.key} className="admin-setting-row">

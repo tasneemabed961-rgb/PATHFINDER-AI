@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Globe,
   ArrowRight,
@@ -8,14 +8,20 @@ import {
   Pause,
   X,
   ScanSearch,
-  AudioWaveform,
-  ShieldCheck,
-  Compass,
-  MessageSquareOff,
-  FileWarning,
   Mic,
+  Video,
   CheckCircle2,
-  AlertTriangle
+  FileText,
+  Briefcase,
+  Award,
+  Sliders,
+  Clock,
+  TrendingUp,
+  Link2,
+  ShieldCheck,
+  ExternalLink,
+  Zap,
+  Quote
 } from 'lucide-react';
 import logoImg from '../../assets/logo.jpg';
 import heroBgImg from '../../assets/hero-bg.jpg';
@@ -26,217 +32,254 @@ import './Welcome.css';
 const DEMO_SLIDES = [
   {
     step: '01',
-    titleEn: 'Live Coding & Data Labs',
-    titleAr: 'مختبرات برمجة وتحليل بيانات حية',
-    descEn: 'Write real Python & SQL solutions while our AI engine evaluates logic, edge cases, and code readability in seconds.',
-    descAr: 'اكتب حلول بايثون و SQL حقيقية ليقوم الذكاء الاصطناعي بتقييم المنطق وجودة الكود خلال ثوانٍ.',
-    metricLabelEn: 'Logic & Accuracy Score',
-    metricLabelAr: 'درجة المنطق والدقة',
-    metricValue: '94 / 100',
-    tagEn: 'Skill Testing Lab',
-    tagAr: 'مختبر تقييم المهارات'
+    titleEn: 'AI Skill Radar & Domain Diagnostics',
+    titleAr: 'رادار المهارات وتشخيص التخصص الذكي',
+    descEn: 'Map your academic field, projects, and technical stack to uncover exact skill gaps before applying to any company.',
+    descAr: 'تحليل تخصصك الأكاديمي ومشاريعك ومهاراتك لاكتشاف الفجوات التقنية بدقة قبل التقديم لأي شركة.',
+    metricLabelEn: 'Diagnostic Precision',
+    metricLabelAr: 'دقة التشخيص المهارى',
+    metricValueEn: '96% Accuracy',
+    metricValueAr: 'دقة 96%',
+    tagEn: '01 · Skill & Domain Engine',
+    tagAr: '01 · محرك تحليل المهارات'
   },
   {
     step: '02',
-    titleEn: 'AI Voice & Text Interviewer',
-    titleAr: 'محاكي المقابلات الذكي بالصوت والنص',
-    descEn: 'Practice Technical, HR, and Internship interviews with instant scoring on Relevance, Clarity, and Structure.',
-    descAr: 'تدرّب على المقابلات التقنية والشخصية مع تقييم فوري للوضوح والتركيب والأمثلة العملية.',
-    metricLabelEn: 'Interview Readiness',
-    metricLabelAr: 'جاهزية المقابلة',
-    metricValueEn: '89% Ready',
-    metricValueAr: '89% جاهزية',
-    tagEn: 'AI Interview Simulator',
-    tagAr: 'محاكي المقابلات الذكي'
+    titleEn: 'Hands-On Coding, Data & System Labs',
+    titleAr: 'مختبرات وتحديات تطبيقية حية',
+    descEn: 'Prove what you know in practical labs that validate real execution and attach verified badges directly to your profile.',
+    descAr: 'أثبت قدراتك في مختبرات عملية للبرمجة والبيانات والشبكات واحصل على نتائج موثقة تُضاف تلقائياً لملفك.',
+    metricLabelEn: 'Execution Score',
+    metricLabelAr: 'درجة التنفيذ العملي',
+    metricValueEn: '94 / 100',
+    metricValueAr: '94 / 100',
+    tagEn: '02 · Verified Skill Testing',
+    tagAr: '02 · التقييم العملي الموثق'
   },
   {
     step: '03',
-    titleEn: '7-Day Action Roadmap & Portfolio',
-    titleAr: 'خطة عمل 7 أيام وملف إنجازات موثق',
-    descEn: 'Turn your skill gaps into a daily guided plan and export a verified career portfolio for recruiters.',
-    descAr: 'حوّل فجوات مهاراتك إلى خطة يومية واضحة وصدّر ملف إنجازاتك الموثق لأصحاب العمل.',
-    metricLabelEn: 'Career Match Boost',
-    metricLabelAr: 'نسبة توافق الوظائف',
-    metricValueEn: '+38% Match',
-    metricValueAr: '+38% توافق',
-    tagEn: 'Career Growth & Portfolio',
-    tagAr: 'النمو المهني وملف الإنجاز'
+    titleEn: 'Live Jobs + 1-Click Tailored CV & Cover Letter',
+    titleAr: 'وظائف حقيقية + توليد CV و Cover Letter بضغطة زر',
+    descEn: 'Match with real jobs & internships and auto-generate an ATS-optimized CV & personalized Cover Letter tailored to each employer.',
+    descAr: 'تطابق مع وظائف وتدريبات حقيقية، وولّد سيرة ذاتية كاملة متوافقة مع ATS وخطاب تقديم مخصص لكل شركة فوراً.',
+    metricLabelEn: 'ATS Keyword Match Boost',
+    metricLabelAr: 'توافق السيرة مع ATS',
+    metricValueEn: '+42% Higher Fit',
+    metricValueAr: '+42% تطابق أعلى',
+    tagEn: '03 · Smart CV & Job Studio',
+    tagAr: '03 · استوديو الوظائف والسيرة الذاتية'
+  },
+  {
+    step: '04',
+    titleEn: 'Company-Tailored Camera & Voice AI Interviews',
+    titleAr: 'مقابلات ذكية بالصوت والصورة مخصصة للشركة',
+    descEn: 'Click "Apply & Start Interview" on any job to launch a live video & voice session customized to that exact role and company.',
+    descAr: 'اضغط على "قدّم وانتقل للمقابلة" لبدء جلسة حية بالصوت والصورة بأسئلة مخصصة لتلك الشركة مع تقييم فوري للأداء.',
+    metricLabelEn: 'Interview Readiness',
+    metricLabelAr: 'مؤشر جاهزية المقابلة',
+    metricValueEn: '91% Hired-Ready',
+    metricValueAr: '91% جاهز للتوظيف',
+    tagEn: '04 · Live AI Interviewer',
+    tagAr: '04 · المقابلات بالصوت والصورة'
+  },
+  {
+    step: '05',
+    titleEn: '7-Day Gap Sprint & Verified Digital Portfolio',
+    titleAr: 'خطة 7 أيام لسد الفجوات وملف إنجازات رقمي',
+    descEn: 'Close missing role requirements with an AI 7-day learning plan and share a verified Digital Portfolio link with recruiters.',
+    descAr: 'أغلق فجواتك المهنية عبر خطة تدريب ذكية لمدة 7 أيام، وشارك رابط ملف إنجازاتك الرقمي الموثق مع أصحاب العمل.',
+    metricLabelEn: 'Recruiter Trust & Proof',
+    metricLabelAr: 'موثوقية ملف الإنجاز',
+    metricValueEn: '100% Verified',
+    metricValueAr: '100% موثق رقمياً',
+    tagEn: '05 · Roadmap & Portfolio',
+    tagAr: '05 · خطة التطوير والبورتفوليو'
   }
 ];
 
 const HERO_MORPH_WORDS = {
-  EN: ['Your Future.', 'Your Edge.', 'Your Career.'],
-  AR: ['مستقبلك.', 'تميّزك.', 'طموحك.']
+  EN: ['Your Edge.', 'Your Tailored CV.', 'Your Dream Role.', 'Your Future.'],
+  AR: ['تميّزك المهني.', 'سيرتك الذكية.', 'وظيفتك المثالية.', 'مستقبلك.']
 };
 
 const TRANSLATIONS = {
   EN: {
-    tagline: 'Your Skills. Your Future.',
+    tagline: 'From Skill Proof to Hired.',
     line1: 'Your Skills.',
-    line3: 'Your Path.',
-    desc: 'Discover your strengths, practice real-world skills, and find career opportunities that fit you with precision AI.',
-    getStarted: 'Get Started',
-    watchDemo: 'Interactive AI Tour',
+    line3: 'Your Career.',
+    desc: 'Validate your real abilities, auto-generate ATS-tailored CVs & Cover Letters for live jobs, and master company-specific Voice & Video AI interviews.',
+    getStarted: 'Start Free Now',
+    watchDemo: 'Interactive AI Tour (5 Steps)',
     login: 'Log In',
     already: 'Already have an account?',
-    smartTabTitle: 'The AI-Powered Edge',
-    smartTabSub: 'Click any core capability below to preview how our engine elevates your career:',
-    tradTabTitle: 'The Traditional Obstacles',
-    tradTabSub: 'See what holds standard job seekers back without intelligent guidance:',
-    walkthroughBadge: 'PATHFINDER AI INTERACTIVE WALKTHROUGH',
-    stepWord: 'STEP',
-    pause: 'Pause',
-    play: 'Play',
-    testPassed: 'All 3 Test Cases Passed',
-    voiceAnalyzing: 'Analyzing clarity, structure & STAR examples...',
-    roadDay1: 'Day 1–2: Core Python & SQL Labs',
-    roadDay2: 'Day 3–5: Mock AI Interviews',
-    roadDay3: 'Day 6–7: Export Verified Portfolio',
-    smartItems: [
+    simEyebrow: 'INTERACTIVE ROI & HIRING CALCULATOR',
+    simTitle: 'See How Much Faster You Land Interviews',
+    simSub: 'Drag the slider to set how many jobs you apply to per month and compare your odds:',
+    simLabel: 'Monthly Job Applications:',
+    simJobsUnit: 'applications / mo',
+    simHoursSaved: 'Hours Saved on Tailoring',
+    simAtsPass: 'ATS Shortlist Rate',
+    simInterviews: 'Expected Interviews / Mo',
+    simTradNote: 'Without PATHFINDER AI: ~2 interviews',
+    portEyebrow: 'WHAT RECRUITERS SEE WHEN YOU APPLY',
+    portTitle: 'Your Verified Digital Portfolio Card',
+    portSub: 'Stand out from 500+ generic resumes with a live verified profile attached to every application:',
+    portRole: 'Junior Software & AI Engineer · Verified Candidate',
+    portBadge1: 'Python & SQL Lab: 96%',
+    portBadge2: 'AI Video Interview: 92%',
+    portBadge3: 'ATS Resume Fit: 95%',
+    portCta: 'Claim Your Verified Profile',
+    storiesEyebrow: 'REAL CANDIDATE MOMENTUM',
+    storiesTitle: 'From Graduation Uncertainty to Signed Offers',
+    stories: [
       {
-        id: 'radar',
-        badge: 'Instant Radar',
-        title: 'Blind-Spot Diagnostics',
-        text: 'Pinpoint exact technical gaps in seconds before you apply.',
-        insight: 'Our diagnostic engine benchmarks your profile against real role requirements and highlights the exact gap to fix first.',
-        previewTag: 'Gap Detected: SQL Joins (-18%)'
+        name: 'Sara K.',
+        role: 'Computer Science Graduate',
+        metric: '3 Interviews in 10 Days',
+        quote: 'Tailoring my CV and Cover Letter for each role and practicing on camera removed all my interview anxiety.'
       },
       {
-        id: 'coaching',
-        badge: 'Live Coaching',
-        title: 'Voice & STAR Simulation',
-        text: 'Rehearse with an AI interviewer that scores clarity and structure.',
-        insight: 'Speak or type your answers and receive instant breakdowns on Relevance, Clarity, Structure, and Concrete Examples.',
-        previewTag: 'Clarity: 92% • STAR Ready'
+        name: 'Omar M.',
+        role: 'Data & Business Analyst',
+        metric: '94% ATS Match Score',
+        quote: 'Instead of sending one PDF everywhere, every employer got a custom resume with my verified lab scores.'
       },
       {
-        id: 'proof',
-        badge: 'Verified Proof',
-        title: 'Execution-Backed Credentials',
-        text: 'Back every skill with passed coding labs and shareable proof.',
-        insight: 'Every completed lab and interview updates your Skill Tree with verified metrics that stand out to hiring managers.',
-        previewTag: '3/3 Python Labs Verified'
+        name: 'Lina H.',
+        role: 'Network & Cloud Intern',
+        metric: 'Hired Before Graduation',
+        quote: 'Sharing my Verified Digital Portfolio link alongside my LinkedIn made recruiters trust my skills immediately.'
       }
     ],
-    tradItems: [
-      {
-        id: 'guess',
-        badge: '40+ Hrs Lost',
-        title: 'Hidden Skill Blind Spots',
-        text: 'Guessing what employers expect without knowing your weak areas.',
-        insight: 'Without diagnostic feedback, students spend weeks studying topics they already know while missing critical technical gaps.',
-        previewTag: 'High Unfocused Effort'
-      },
-      {
-        id: 'anxiety',
-        badge: 'High Anxiety',
-        title: 'Unrehearsed Interview Answers',
-        text: 'Walking into interviews without vocal, structural, or STAR feedback.',
-        insight: 'Reading static interview questions online does not prepare you for real-time pressure or structured technical explanations.',
-        previewTag: 'No Feedback Loop'
-      },
-      {
-        id: 'zero',
-        badge: 'Zero Proof',
-        title: 'Unverified Resume Claims',
-        text: 'Listing buzzwords on a CV with nothing to back up real execution.',
-        insight: 'Anyone can write Python or SQL on a resume—without tested proof, recruiters have no way to verify your actual capability.',
-        previewTag: 'Low Recruiter Trust'
-      }
-    ]
+    finalTitle: 'Your Next Interview Starts With One Click',
+    finalSub: 'Create your free account in 30 seconds — no credit card required.',
+    finalBtn: 'Create Free Account',
+    walkthroughBadge: 'PATHFINDER AI · FULL PLATFORM TOUR',
+    stepWord: 'MODULE',
+    pause: 'Pause',
+    play: 'Auto-Play',
+    testPassed: 'All 3 Test Cases Passed • Verified Badge Earned',
+    voiceAnalyzing: 'Live Camera & Voice AI: Scoring STAR structure, clarity & confidence...',
+    roadDay1: 'Day 1–2: Close Missing Job Skill Gaps',
+    roadDay2: 'Day 3–5: Company-Specific Video Interviews',
+    roadDay3: 'Day 6–7: Share Verified Digital Portfolio Link'
   },
   AR: {
-    tagline: 'مهاراتك. مستقبلك.',
+    tagline: 'من إثبات المهارة إلى التوظيف.',
     line1: 'مهاراتك.',
-    line3: 'مسارك الذكي.',
-    desc: 'اكتشف نقاط قوتك، تدرّب على مهارات حقيقية، واعثر على الفرص المهنية الأنسب لطموحك بدقة متناهية.',
-    getStarted: 'ابدأ الآن',
-    watchDemo: 'جولة الذكاء الاصطناعي التفاعلية',
+    line3: 'مسارك للتوظيف.',
+    desc: 'أثبت مهاراتك عملياً، ولّد سيرة ذاتية (CV) وخطاب تقديم (Cover Letter) مخصصين لكل وظيفة بضغطة زر، وتدرّب على مقابلات ذكية بالصوت والصورة.',
+    getStarted: 'ابدأ مجاناً الآن',
+    watchDemo: 'جولة AI التفاعلية (5 خطوات)',
     login: 'تسجيل الدخول',
     already: 'لديك حساب بالفعل؟',
-    smartTabTitle: 'مزايا الذكاء الاصطناعي المتقدمة',
-    smartTabSub: 'اضغط على أي ميزة أدناه لمعاينة كيف يحلل النظام مسارك المهني:',
-    tradTabTitle: 'عقبات التعلم التقليدي',
-    tradTabSub: 'تعرف على التحديات التي تواجه الباحثين عن عمل بالطرق القديمة:',
-    walkthroughBadge: 'جولة تفاعلية في منصة PATHFINDER AI',
-    stepWord: 'الخطوة',
-    pause: 'إيقاف مؤقت',
-    play: 'تشغيل',
-    testPassed: 'تم اجتياز جميع حالات الاختبار الثلاث بنجاح',
-    voiceAnalyzing: 'جارٍ تحليل الوضوح وبنية الإجابة والأمثلة العملية...',
-    roadDay1: 'اليوم 1–2: مختبرات البرمجة وقواعد البيانات',
-    roadDay2: 'اليوم 3–5: محاكاة المقابلات الذكية',
-    roadDay3: 'اليوم 6–7: تصدير ملف الإنجاز الموثق',
-    smartItems: [
+    simEyebrow: 'حاسبة فرص التوظيف وتوفير الوقت',
+    simTitle: 'اكتشف كم أسرع ستحصل على مقابلات عمل',
+    simSub: 'حرّك المؤشر لتحديد عدد الوظائف التي تتقدم إليها شهرياً وقارن النتيجة بنفسك:',
+    simLabel: 'عدد طلبات التوظيف شهرياً:',
+    simJobsUnit: 'طلب توظيف / شهر',
+    simHoursSaved: 'ساعة موفّرة شهرياً',
+    simAtsPass: 'نسبة تجاوز فلتر ATS',
+    simInterviews: 'المقابلات المتوقعة شهرياً',
+    simTradNote: 'بالطريقة التقليدية: ~2 مقابلة فقط',
+    portEyebrow: 'هكذا يراك مسؤول التوظيف عند التقديم',
+    portTitle: 'بطاقة ملف إنجازك الرقمي الموثق',
+    portSub: 'تميّز عن مئات المتقدمين بسيرة ذاتية مخصصة مدعومة بنتائج مختبراتك ومقابلاتك الموثقة:',
+    portRole: 'مهندس برمجيات وذكاء اصطناعي · مرشح موثق',
+    portBadge1: 'مختبر Python & SQL: 96%',
+    portBadge2: 'مقابلة الفيديو الذكية: 92%',
+    portBadge3: 'توافق السيرة مع ATS: 95%',
+    portCta: 'أنشئ ملفك الموثق مجاناً',
+    storiesEyebrow: 'نتائج حقيقية لطلاب وخريجين',
+    storiesTitle: 'من الحيرة بعد التخرج إلى توقيع عقد العمل',
+    stories: [
       {
-        id: 'radar',
-        badge: 'تشخيص فوري',
-        title: 'كشف الثغرات بدقة',
-        text: 'تحديد الفجوات التقنية خلال ثوانٍ قبل التقديم للوظائف.',
-        insight: 'يقارن المحرك الذكي مستواك الحالي بمتطلبات الوظيفة المستهدفة ويحدد لك الأولوية القصوى للتحسين.',
-        previewTag: 'تحليل الفجوة: SQL (-18%)'
+        name: 'سارة ك.',
+        role: 'خريجة علوم حاسوب',
+        metric: '3 مقابلات خلال 10 أيام',
+        quote: 'تخصيص السيرة الذاتية وخطاب التقديم لكل شركة والتدرب أمام الكاميرا أزال عني توتر المقابلات تماماً.'
       },
       {
-        id: 'coaching',
-        badge: 'تدريب صوتي',
-        title: 'محاكاة المقابلات الذكية',
-        text: 'تدرّب مع محاور AI يقيّم وضوح إجابتك وتنظيمها فوراً.',
-        insight: 'أجب بصوتك أو كتابةً واحصل على تحليل فوري للصلة والوضوح والبنية والأمثلة العملية.',
-        previewTag: 'الوضوح: 92% • جاهز للمقابلة'
+        name: 'عمر م.',
+        role: 'محلل بيانات وأعمال',
+        metric: 'توافق 94% مع ATS',
+        quote: 'بدلاً من إرسال ملف واحد للجميع، أصبحت كل شركة تستلم سيرة مفصّلة مع درجات مختبراتي الموثقة.'
       },
       {
-        id: 'proof',
-        badge: 'إثبات عملي',
-        title: 'مهارات موثقة بالتطبيق',
-        text: 'ادعم كل مهارة بنتائج مختبرات برمجة وبيانات حقيقية.',
-        insight: 'كل مختبر أو مقابلة تجتازها تُضاف تلقائياً إلى شجرة مهاراتك كدليل عملي موثق أمام الشركات.',
-        previewTag: 'تم توثيق 3 مختبرات بنجاح'
+        name: 'لينا ح.',
+        role: 'متدربة شبكات وسحابة',
+        metric: 'توظيف قبل التخرج',
+        quote: 'مشاركة رابط ملف الإنجاز الرقمي الموثق مع LinkedIn جعلت مسؤولي التوظيف يثقون بمهاراتي فوراً.'
       }
     ],
-    tradItems: [
-      {
-        id: 'guess',
-        badge: '+40 ساعة ضائعة',
-        title: 'ثغرات مهارية غير مرئية',
-        text: 'تخمين متطلبات سوق العمل دون معرفة نقاط ضعفك الحقيقية.',
-        insight: 'بدون تشخيص دقيق، يقضي الطالب أسابيع في دراسة مواضيع يتقنها أصلاً بينما يغفل عن المهارات الأساسية.',
-        previewTag: 'تشتت في الأولويات'
-      },
-      {
-        id: 'anxiety',
-        badge: 'توتر المقابلات',
-        title: 'إجابات غير مهيأة للمقابلات',
-        text: 'دخول المقابلات دون تقييم مسبق لطريقة الشرح وبنية الإجابة.',
-        insight: 'قراءة الأسئلة النظرية وحدها لا تجهزك لضغط المقابلة الحقيقية أو صياغة أمثلة عملية مقنعة.',
-        previewTag: 'غياب التقييم الفوري'
-      },
-      {
-        id: 'zero',
-        badge: 'بدون إثبات',
-        title: 'ادعاءات غير موثقة بالسيرة',
-        text: 'كتابة أسماء مهارات في السيرة الذاتية دون دليل عملي يثبتها.',
-        insight: 'أي شخص يستطيع كتابة مهارات في سيرته، لكن بدون اختبار عملي موثق يصعب إقناع جهات التوظيف.',
-        previewTag: 'بدون إثبات عملي'
-      }
-    ]
+    finalTitle: 'مقابلتك الوظيفية القادمة تبدأ بضغطة زر',
+    finalSub: 'أنشئ حسابك المجاني خلال 30 ثانية وابدأ رحلتك نحو الوظيفة المناسبة.',
+    finalBtn: 'أنشئ حسابك المجاني الآن',
+    walkthroughBadge: 'جولة شاملة في منصة PATHFINDER AI',
+    stepWord: 'المحور',
+    pause: 'إيقاف مؤقت',
+    play: 'تشغيل تلقائي',
+    testPassed: 'تم اجتياز جميع الاختبارات بنجاح • شارة مهارة موثقة',
+    voiceAnalyzing: 'مقابلة بالصوت والكاميرا: تحليل الوضوح وبنية STAR والثقة بالنفس...',
+    roadDay1: 'اليوم 1–2: سد فجوات المهارات المطلوبة للوظيفة',
+    roadDay2: 'اليوم 3–5: مقابلات فيديو ذكية مخصصة للشركة',
+    roadDay3: 'اليوم 6–7: مشاركة رابط ملف الإنجاز الرقمي الموثق'
   }
 };
 
 function Welcome({ onGetStarted, onLogin }) {
-  const { lang, isAr, setLang } = useLanguage();
+  const langCtx = useLanguage() || {};
+  const [localLang, setLocalLang] = useState(() => {
+    const stored = localStorage.getItem('pathfinder_lang') || langCtx.lang || 'en';
+    return stored.toLowerCase() === 'ar' ? 'AR' : 'EN';
+  });
+
   const [langDropdown, setLangDropdown] = useState(false);
-  const [compareMode, setCompareMode] = useState('smart');
-  const [activeCardIdx, setActiveCardIdx] = useState(0);
+  const [appsPerMonth, setAppsPerMonth] = useState(18);
   const [savedUser, setSavedUser] = useState(null);
   const [showDemo, setShowDemo] = useState(false);
   const [demoIndex, setDemoIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [morphIdx, setMorphIdx] = useState(0);
   const [glowPos, setGlowPos] = useState({ x: 50, y: 45 });
+  const dropdownRef = useRef(null);
 
-  const currentLang = lang || 'EN';
-  const t = TRANSLATIONS[currentLang] || TRANSLATIONS.EN;
-  const morphWords = HERO_MORPH_WORDS[currentLang] || HERO_MORPH_WORDS.EN;
+  const rawLang = String(langCtx.lang || langCtx.language || localLang).toUpperCase();
+  const isAr = rawLang === 'AR' || Boolean(langCtx.isAr);
+  const currentLang = isAr ? 'AR' : 'EN';
+  const t = TRANSLATIONS[currentLang];
+  const morphWords = HERO_MORPH_WORDS[currentLang];
+
+  const handleSelectLanguage = (target) => {
+    const upper = target.toUpperCase();
+    const lower = target.toLowerCase();
+    setLocalLang(upper);
+    localStorage.setItem('pathfinder_lang', lower);
+    document.documentElement.dir = upper === 'AR' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lower;
+
+    if (typeof langCtx.setLang === 'function') {
+      langCtx.setLang(lower);
+    } else if (typeof langCtx.setLanguage === 'function') {
+      langCtx.setLanguage(lower);
+    } else if (typeof langCtx.toggleLanguage === 'function') {
+      if ((upper === 'AR' && !isAr) || (upper === 'EN' && isAr)) {
+        langCtx.toggleLanguage();
+      }
+    }
+
+    setLangDropdown(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setLangDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     try {
@@ -269,7 +312,7 @@ function Welcome({ onGetStarted, onLogin }) {
   useEffect(() => {
     const wordTimer = setInterval(() => {
       setMorphIdx((prev) => (prev + 1) % morphWords.length);
-    }, 2800);
+    }, 2600);
     return () => clearInterval(wordTimer);
   }, [morphWords.length]);
 
@@ -277,7 +320,7 @@ function Welcome({ onGetStarted, onLogin }) {
     if (!showDemo || !isPlaying) return undefined;
     const timer = setInterval(() => {
       setDemoIndex((prev) => (prev + 1) % DEMO_SLIDES.length);
-    }, 3400);
+    }, 4200);
     return () => clearInterval(timer);
   }, [showDemo, isPlaying]);
 
@@ -289,9 +332,9 @@ function Welcome({ onGetStarted, onLogin }) {
     if (onLogin) onLogin();
   };
 
-  const openDemoTour = () => {
-    setDemoIndex(0);
-    setIsPlaying(true);
+  const openDemoTour = (startIdx = 0) => {
+    setDemoIndex(startIdx);
+    setIsPlaying(startIdx === 0);
     setShowDemo(true);
   };
 
@@ -307,16 +350,15 @@ function Welcome({ onGetStarted, onLogin }) {
     : '';
   const skillsCount = savedUser && Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
 
-  const smartIcons = [ScanSearch, AudioWaveform, ShieldCheck];
-  const tradIcons = [Compass, MessageSquareOff, FileWarning];
+  // Dynamic ROI Calculator Values
+  const hoursSaved = Math.round(appsPerMonth * 1.4);
+  const expectedInterviews = Math.max(2, Math.round(appsPerMonth * 0.42));
   const activeDemo = DEMO_SLIDES[demoIndex];
-  const currentCompareList = compareMode === 'smart' ? t.smartItems : t.tradItems;
-  const activeSpotlight = currentCompareList[activeCardIdx] || currentCompareList[0];
-  const ActiveSpotlightIcon = compareMode === 'smart' ? smartIcons[activeCardIdx] : AlertTriangle;
 
   return (
     <div className="welcome-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="welcome-browser-window">
+        {/* Sticky Glass Navbar */}
         <nav className="welcome-navbar">
           <div className="nav-brand-group">
             <img src={logoImg} alt="PATHFINDER AI Logo" className="nav-logo-img" />
@@ -326,36 +368,60 @@ function Welcome({ onGetStarted, onLogin }) {
             </div>
           </div>
 
-          <div className="nav-right">
-            <div
-              className="lang-selector"
-              onClick={() => setLangDropdown(!langDropdown)}
+          <div className="nav-right" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              onClick={handleLogin}
+              className="wlc-nav-login-btn"
             >
-              <Globe size={16} className="globe-icon" />
-              <span>{currentLang}</span>
-              <span className="dropdown-arrow">▾</span>
+              {t.login}
+            </button>
 
-              {langDropdown && (
-                <div className="lang-menu">
-                  <div onClick={() => setLang('EN')}>English (EN)</div>
-                  <div onClick={() => setLang('AR')}>العربية (AR)</div>
-                </div>
-              )}
+            <div ref={dropdownRef} style={{ position: 'relative' }}>
+              <div
+                className="lang-selector"
+                onClick={() => setLangDropdown((prev) => !prev)}
+              >
+                <Globe size={16} className="globe-icon" />
+                <span>{isAr ? 'العربية' : 'EN'}</span>
+                <span className="dropdown-arrow">▾</span>
+
+                {langDropdown && (
+                  <div
+                    className="lang-menu"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div
+                      onClick={() => handleSelectLanguage('en')}
+                      style={{ fontWeight: !isAr ? 800 : 500 }}
+                    >
+                      English (EN)
+                    </div>
+                    <div
+                      onClick={() => handleSelectLanguage('ar')}
+                      style={{ fontWeight: isAr ? 800 : 500 }}
+                    >
+                      العربية (AR)
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </nav>
 
+        {/* 1. HERO SECTION */}
         <div
           className="hero-section-clean"
           onMouseMove={handleHeroMouseMove}
           style={{
-            backgroundImage: 'linear-gradient(rgba(16, 31, 85, 0.72), rgba(16, 31, 85, 0.86)), url(' + heroBgImg + ')'
+            backgroundImage: 'linear-gradient(rgba(16, 31, 85, 0.74), rgba(16, 31, 85, 0.90)), url(' + heroBgImg + ')'
           }}
         >
           <div
             className="wlc-hero-ambient-glow"
             style={{
-              background: 'radial-gradient(circle 340px at ' + glowPos.x + '% ' + glowPos.y + '%, rgba(139, 108, 255, 0.28), transparent 75%)'
+              background: 'radial-gradient(circle 340px at ' + glowPos.x + '% ' + glowPos.y + '%, rgba(139, 108, 255, 0.34), transparent 75%)'
             }}
           />
 
@@ -365,12 +431,28 @@ function Welcome({ onGetStarted, onLogin }) {
                 <UserCheck size={15} />
                 <span>
                   {isAr
-                    ? `أهلاً بعودتك، ${displayUserName}! لديك ${skillsCount} مهارات مسجلة`
-                    : `Welcome back, ${displayUserName}! ${skillsCount} skills tracked`}
+                    ? `أهلاً بعودتك، ${displayUserName}! لديك ${skillsCount} مهارات مسجلة — اضغط للمتابعة`
+                    : `Welcome back, ${displayUserName}! ${skillsCount} skills tracked — Continue`}
                 </span>
                 <ArrowRight size={14} />
               </div>
             )}
+
+            <div className="wlc-hero-pills">
+              {[
+                { icon: FileText, text: isAr ? 'توليد CV و Cover Letter مخصص' : '1-Click Tailored CV & Cover' },
+                { icon: Video, text: isAr ? 'مقابلات ذكية بالصوت والصورة' : 'Camera & Voice AI Interviews' },
+                { icon: Briefcase, text: isAr ? 'مطابقة وظائف حية' : 'Live Job Matching' }
+              ].map((badge, i) => {
+                const BadgeIcon = badge.icon;
+                return (
+                  <span key={i} className="wlc-hero-pill">
+                    <BadgeIcon size={13} />
+                    <span>{badge.text}</span>
+                  </span>
+                );
+              })}
+            </div>
 
             <h1 className="hero-heading-clean">
               {t.line1}{' '}
@@ -386,7 +468,7 @@ function Welcome({ onGetStarted, onLogin }) {
               <button className="btn-get-started wlc-shimmer-btn" onClick={handleGetStarted}>
                 {t.getStarted} <ArrowRight size={18} />
               </button>
-              <button className="btn-login wlc-demo-trigger" onClick={openDemoTour}>
+              <button className="btn-login wlc-demo-trigger" onClick={() => openDemoTour(0)}>
                 <span className="wlc-play-dot">
                   <Play size={12} fill="currentColor" />
                 </span>
@@ -394,98 +476,173 @@ function Welcome({ onGetStarted, onLogin }) {
               </button>
             </div>
 
-            <div className="hero-footer-login-text">
-              {t.already} <span onClick={handleLogin} className="login-link">{t.login}</span>
+            <div className="wlc-metrics-strip">
+              {[
+                { val: '+42%', lbl: isAr ? 'تحسن توافق ATS' : 'ATS Match Boost' },
+                { val: '1-Click', lbl: isAr ? 'توليد CV و Cover Letter' : 'Tailored CV & Cover' },
+                { val: '5-Axis', lbl: isAr ? 'تقييم المقابلة بالصوت والصورة' : 'Voice & Video Scoring' },
+                { val: '100%', lbl: isAr ? 'بورتفوليو رقمي موثق' : 'Verified Skill Proof' }
+              ].map((stat, idx) => (
+                <div key={idx} className="wlc-metric-item">
+                  <div className="wlc-metric-val">{stat.val}</div>
+                  <div className="wlc-metric-lbl">{stat.lbl}</div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        <section className={'wlc-compare-section ' + compareMode}>
-          <div className="wlc-compare-header">
-            <div>
-              <span className="wlc-compare-eyebrow">
-                <Sparkles size={13} /> {isAr ? 'تجربة تفاعلية ذكية' : 'INTERACTIVE WORKSPACE'}
-              </span>
-              <h3>{compareMode === 'smart' ? t.smartTabTitle : t.tradTabTitle}</h3>
-              <p className="wlc-compare-sub">{compareMode === 'smart' ? t.smartTabSub : t.tradTabSub}</p>
-            </div>
-
-            <div className="wlc-toggle-group">
-              <button
-                type="button"
-                className={compareMode === 'smart' ? 'active' : ''}
-                onClick={() => { setCompareMode('smart'); setActiveCardIdx(0); }}
-              >
-                <Sparkles size={14} /> {isAr ? 'مزايا AI' : 'PATHFINDER AI'}
-              </button>
-              <button
-                type="button"
-                className={compareMode === 'traditional' ? 'active' : ''}
-                onClick={() => { setCompareMode('traditional'); setActiveCardIdx(0); }}
-              >
-                {isAr ? 'الطريقة التقليدية' : 'Without Guidance'}
-              </button>
-            </div>
+        {/* 2. INTERACTIVE HIRING IMPACT & TIME-SAVED SIMULATOR */}
+        <section className="wlc-roi-section">
+          <div className="wlc-roi-header">
+            <span className="wlc-section-pill">
+              <Sliders size={13} /> {t.simEyebrow}
+            </span>
+            <h2>{t.simTitle}</h2>
+            <p>{t.simSub}</p>
           </div>
 
-          <div className={'wlc-compare-cards ' + compareMode} key={compareMode}>
-            {currentCompareList.map((item, idx) => {
-              const IconComponent = compareMode === 'smart' ? smartIcons[idx] : tradIcons[idx];
-              const isSelected = activeCardIdx === idx;
-              return (
-                <div
-                  className={
-                    'wlc-vivid-card theme-' +
-                    idx +
-                    ' ' +
-                    compareMode +
-                    (isSelected ? ' selected' : '')
-                  }
-                  key={item.id}
-                  onClick={() => setActiveCardIdx(idx)}
-                >
-                  <div className="wlc-vivid-orb"></div>
-                  <div className="wlc-vivid-top">
-                    <div className="wlc-vivid-icon">
-                      <IconComponent size={22} />
-                    </div>
-                    <span className="wlc-vivid-badge">{item.badge}</span>
-                  </div>
+          <div className="wlc-roi-card">
+            <div className="wlc-roi-slider-box">
+              <div className="wlc-roi-slider-top">
+                <label htmlFor="apps-range">{t.simLabel}</label>
+                <span className="wlc-roi-count-badge">
+                  {appsPerMonth} {t.simJobsUnit}
+                </span>
+              </div>
 
-                  <h4>{item.title}</h4>
-                  <p>{item.text}</p>
+              <input
+                id="apps-range"
+                type="range"
+                min="5"
+                max="50"
+                value={appsPerMonth}
+                onChange={(e) => setAppsPerMonth(Number(e.target.value))}
+                className="wlc-range-input"
+              />
 
-                  <div className="wlc-vivid-meter">
-                    <div className="wlc-vivid-meter-fill"></div>
+              <div className="wlc-range-ticks">
+                <span>5</span>
+                <span>15</span>
+                <span>30</span>
+                <span>50</span>
+              </div>
+            </div>
+
+            <div className="wlc-roi-results">
+              <div className="wlc-roi-stat">
+                <div className="wlc-roi-stat-icon"><Clock size={18} /></div>
+                <div className="wlc-roi-stat-val">{hoursSaved}h</div>
+                <div className="wlc-roi-stat-lbl">{t.simHoursSaved}</div>
+              </div>
+
+              <div className="wlc-roi-stat">
+                <div className="wlc-roi-stat-icon"><Zap size={18} /></div>
+                <div className="wlc-roi-stat-val">92%</div>
+                <div className="wlc-roi-stat-lbl">{t.simAtsPass}</div>
+              </div>
+
+              <div className="wlc-roi-stat highlight">
+                <div className="wlc-roi-stat-icon"><TrendingUp size={18} /></div>
+                <div className="wlc-roi-stat-val">~{expectedInterviews}</div>
+                <div className="wlc-roi-stat-lbl">{t.simInterviews}</div>
+                <span className="wlc-roi-subnote">{t.simTradNote}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. LIVE RECRUITER-VIEW DIGITAL PORTFOLIO PREVIEW */}
+        <section className="wlc-portfolio-showcase">
+          <div className="wlc-port-copy">
+            <span className="wlc-section-pill dark">
+              <ShieldCheck size={13} /> {t.portEyebrow}
+            </span>
+            <h2>{t.portTitle}</h2>
+            <p>{t.portSub}</p>
+
+            <button
+              type="button"
+              className="btn-get-started wlc-shimmer-btn"
+              onClick={handleGetStarted}
+            >
+              <span>{t.portCta}</span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
+
+          <div className="wlc-recruiter-card">
+            <div className="wlc-rec-top">
+              <div className="wlc-rec-avatar">AI</div>
+              <div>
+                <div className="wlc-rec-name-row">
+                  <strong>{isAr ? 'ملف مرشح موثق · PATHFINDER' : 'Verified Candidate · PATHFINDER'}</strong>
+                  <span className="wlc-verified-tag">
+                    <CheckCircle2 size={12} /> {isAr ? 'موثق' : 'VERIFIED'}
+                  </span>
+                </div>
+                <span className="wlc-rec-role">{t.portRole}</span>
+              </div>
+            </div>
+
+            <div className="wlc-rec-badges">
+              <span><Award size={13} /> {t.portBadge1}</span>
+              <span><Video size={13} /> {t.portBadge2}</span>
+              <span><FileText size={13} /> {t.portBadge3}</span>
+            </div>
+
+            <div className="wlc-rec-footer">
+              <span className="wlc-rec-link">
+                <Link2 size={13} /> linkedin.com/in/candidate
+              </span>
+              <span className="wlc-rec-link accent">
+                <ExternalLink size={13} /> pathfinder.ai/portfolio
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. CANDIDATE OUTCOMES & INSTANT LAUNCHPAD */}
+        <section className="wlc-stories-section">
+          <div className="wlc-stories-header">
+            <span className="wlc-section-pill">
+              <Sparkles size={13} /> {t.storiesEyebrow}
+            </span>
+            <h2>{t.storiesTitle}</h2>
+          </div>
+
+          <div className="wlc-stories-grid">
+            {t.stories.map((st, idx) => (
+              <div key={idx} className="wlc-story-card">
+                <div className="wlc-story-top">
+                  <Quote size={18} className="wlc-quote-icon" />
+                  <span className="wlc-story-metric">{st.metric}</span>
+                </div>
+                <p className="wlc-story-quote">"{st.quote}"</p>
+                <div className="wlc-story-author">
+                  <div className="wlc-story-avatar">{st.name.charAt(0)}</div>
+                  <div>
+                    <strong>{st.name}</strong>
+                    <span>{st.role}</span>
                   </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
 
-          <div className={'wlc-spotlight-bar ' + compareMode} key={compareMode + '-' + activeCardIdx}>
-            <div className="wlc-spotlight-left">
-              <div className="wlc-spotlight-icon">
-                <ActiveSpotlightIcon size={18} />
-              </div>
-              <div className="wlc-spotlight-copy">
-                <strong>
-                  {compareMode === 'smart'
-                    ? (isAr ? 'تحليل النظام الذكي: ' : 'PATHFINDER INSIGHT: ')
-                    : (isAr ? 'عائق متوقع: ' : 'BOTTLENECK IMPACT: ')}
-                </strong>
-                <span>{activeSpotlight.insight}</span>
-              </div>
+          <div className="wlc-final-banner">
+            <div>
+              <h3>{t.finalTitle}</h3>
+              <p>{t.finalSub}</p>
             </div>
-
-            <div className={'wlc-spotlight-chip ' + compareMode}>
-              {compareMode === 'smart' && activeCardIdx === 1 && (
-                <span className="wlc-mini-bars">
-                  <span></span><span></span><span></span><span></span>
-                </span>
-              )}
-              <span>{activeSpotlight.previewTag}</span>
-            </div>
+            <button
+              type="button"
+              className="wlc-final-btn"
+              onClick={handleGetStarted}
+            >
+              <span>{t.finalBtn}</span>
+              <ArrowRight size={17} />
+            </button>
           </div>
         </section>
 
@@ -499,6 +656,7 @@ function Welcome({ onGetStarted, onLogin }) {
         </div>
       </div>
 
+      {/* 5-STEP INTERACTIVE AI TOUR MODAL */}
       {showDemo && (
         <div className="wlc-modal-backdrop" onClick={() => setShowDemo(false)}>
           <div className="wlc-demo-modal" onClick={(e) => e.stopPropagation()} dir={isAr ? 'rtl' : 'ltr'}>
@@ -519,12 +677,26 @@ function Welcome({ onGetStarted, onLogin }) {
             <div className="wlc-video-stage">
               <div className="wlc-stage-header">
                 <span className="wlc-stage-tag">{isAr ? activeDemo.tagAr : activeDemo.tagEn}</span>
-                <span className="wlc-stage-step">{t.stepWord} {activeDemo.step} / 03</span>
+                <span className="wlc-stage-step">{t.stepWord} {activeDemo.step} / 05</span>
               </div>
 
               <div className="wlc-stage-body" key={demoIndex}>
                 <div className="wlc-stage-visual">
                   {demoIndex === 0 && (
+                    <div className="wlc-mock-roadmap">
+                      <div className="wlc-road-row done">
+                        <ScanSearch size={15} /> {isAr ? 'تحليل التخصص والمهارات الحالية' : 'Academic & Skill Graph Mapped'}
+                      </div>
+                      <div className="wlc-road-row done">
+                        <CheckCircle2 size={15} /> {isAr ? 'تحديد نقاط القوة الجاهزة للتوظيف' : 'Core Strengths Benchmarked (96%)'}
+                      </div>
+                      <div className="wlc-road-row active">
+                        <Sparkles size={15} /> {isAr ? 'كشف الفجوات ذات الأولوية للتحسين' : 'Priority Skill Gaps Highlighted'}
+                      </div>
+                    </div>
+                  )}
+
+                  {demoIndex === 1 && (
                     <div className="wlc-mock-terminal" dir="ltr">
                       <div className="wlc-terminal-dots">
                         <span></span><span></span><span></span>
@@ -539,10 +711,50 @@ function Welcome({ onGetStarted, onLogin }) {
                     </div>
                   )}
 
-                  {demoIndex === 1 && (
+                  {demoIndex === 2 && (
+                    <div
+                      style={{
+                        background: '#FFFFFF',
+                        borderRadius: 12,
+                        padding: 14,
+                        border: '1.5px solid #DDD6FE',
+                        textAlign: isAr ? 'right' : 'left',
+                        width: '100%'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <strong style={{ fontSize: '0.82rem', color: '#4C1D95' }}>
+                          {isAr ? 'سيرة ذاتية و Cover Letter مخصصان' : 'ATS Tailored CV & Cover Letter'}
+                        </strong>
+                        <span style={{ background: '#ECFDF5', color: '#047857', fontSize: '0.7rem', fontWeight: 800, padding: '2px 7px', borderRadius: 6 }}>
+                          94% ATS Match
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#475569', marginBottom: 8 }}>
+                        {isAr
+                          ? 'تمت مواءمة الكلمات المفتاحية وربط LinkedIn وبورتفوليو الإنجازات تلقائياً.'
+                          : 'Auto-matched job keywords, LinkedIn URL & verified lab proof.'}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <span style={{ background: '#6847F5', color: '#fff', fontSize: '0.7rem', fontWeight: 700, padding: '4px 9px', borderRadius: 6 }}>
+                          {isAr ? 'تحميل PDF CV' : 'Download PDF CV'}
+                        </span>
+                        <span style={{ background: '#F3E8FF', color: '#6847F5', fontSize: '0.7rem', fontWeight: 700, padding: '4px 9px', borderRadius: 6 }}>
+                          {isAr ? 'نسخ Cover Letter' : 'Copy Cover Letter'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {demoIndex === 3 && (
                     <div className="wlc-mock-voice">
-                      <div className="wlc-voice-circle">
-                        <Mic size={24} />
+                      <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 6 }}>
+                        <div className="wlc-voice-circle">
+                          <Video size={22} />
+                        </div>
+                        <div className="wlc-voice-circle">
+                          <Mic size={22} />
+                        </div>
                       </div>
                       <div className="wlc-sound-bars">
                         <span></span><span></span><span></span><span></span><span></span>
@@ -551,7 +763,7 @@ function Welcome({ onGetStarted, onLogin }) {
                     </div>
                   )}
 
-                  {demoIndex === 2 && (
+                  {demoIndex === 4 && (
                     <div className="wlc-mock-roadmap">
                       <div className="wlc-road-row done">
                         <CheckCircle2 size={15} /> {t.roadDay1}
@@ -572,7 +784,7 @@ function Welcome({ onGetStarted, onLogin }) {
 
                   <div className="wlc-stage-metric">
                     <span>{isAr ? activeDemo.metricLabelAr : activeDemo.metricLabelEn}</span>
-                    <strong>{isAr ? (activeDemo.metricValueAr || activeDemo.metricValue) : (activeDemo.metricValueEn || activeDemo.metricValue)}</strong>
+                    <strong>{isAr ? activeDemo.metricValueAr : activeDemo.metricValueEn}</strong>
                   </div>
                 </div>
               </div>

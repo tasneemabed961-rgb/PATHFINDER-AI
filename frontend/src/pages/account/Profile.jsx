@@ -1,4 +1,3 @@
-{/* Import React hooks, icons, assets, styles, domain recommendations, and API service.*/}
 import React, { useState, useEffect } from 'react';
 import {
   User,
@@ -27,39 +26,45 @@ import {
   BookOpen,
   FolderGit2,
   RefreshCw,
-  LogOut
+  LogOut,
+  Globe
 } from 'lucide-react';
 import logoImg from '../../assets/logo.jpg';
 import './Profile.css';
 import { resolveUserDomain } from '../../utils/domainEngine';
 import { getProfileApi, updateProfileApi } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 
 const FIELD_OPTIONS = [
-  'Information Technology',
-  'Computer Science',
-  'Software Engineering',
-  'Cybersecurity',
-  'Data Science & AI',
-  'Computer Engineering',
-  'Management Information Systems',
-  'Other'
+  { value: 'Information Technology', ar: 'تكنولوجيا المعلومات (IT)' },
+  { value: 'Computer Science', ar: 'علوم الحاسوب (Computer Science)' },
+  { value: 'Software Engineering', ar: 'هندسة البرمجيات (Software Engineering)' },
+  { value: 'Cybersecurity', ar: 'الأمن السيبراني (Cybersecurity)' },
+  { value: 'Data Science & AI', ar: 'علم البيانات والذكاء الاصطناعي' },
+  { value: 'Computer Engineering', ar: 'هندسة الحاسوب' },
+  { value: 'Management Information Systems', ar: 'نظم المعلومات الإدارية (MIS)' },
+  { value: 'Other', ar: 'تخصص آخر' }
 ];
 
 const GOAL_OPTIONS = [
-  'Find an Internship',
-  'Find a Job',
-  'Improve My Skills',
-  'Change My Career',
-  'Explore Career Paths'
+  { value: 'Find an Internship', ar: 'الحصول على تدريب عملي (Internship)' },
+  { value: 'Find a Job', ar: 'الحصول على وظيفة' },
+  { value: 'Improve My Skills', ar: 'تطوير مهاراتي التقنية' },
+  { value: 'Change My Career', ar: 'تغيير مساري المهني' },
+  { value: 'Explore Career Paths', ar: 'استكشاف المسارات المهنية' }
 ];
 
-const SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const SKILL_LEVELS = [
+  { value: 'Beginner', ar: 'مبتدئ' },
+  { value: 'Intermediate', ar: 'متوسط' },
+  { value: 'Advanced', ar: 'متقدم' }
+];
 
 const CREDENTIAL_TYPES = [
-  { id: 'Experience', label: 'Experience / Internship', icon: Briefcase },
-  { id: 'Course', label: 'Course / Workshop', icon: BookOpen },
-  { id: 'Certificate', label: 'Certificate / License', icon: Award },
-  { id: 'Project', label: 'Domain Project', icon: FolderGit2 }
+  { id: 'Experience', labelEn: 'Experience / Internship', labelAr: 'خبرة عملية / تدريب', icon: Briefcase },
+  { id: 'Course', labelEn: 'Course / Workshop', labelAr: 'دورة تدريبية / ورشة عمل', icon: BookOpen },
+  { id: 'Certificate', labelEn: 'Certificate / License', labelAr: 'شهادة معتمدة / رخصة', icon: Award },
+  { id: 'Project', labelEn: 'Domain Project', labelAr: 'مشروع تطبيقي', icon: FolderGit2 }
 ];
 
 const GRADUATION_YEARS = [
@@ -171,11 +176,12 @@ function resolveFieldOption(rawField) {
   if (lower.includes('mis') || lower.includes('management information')) {
     return 'Management Information Systems';
   }
-  const exact = FIELD_OPTIONS.find((f) => f.toLowerCase() === lower);
-  return exact || 'Other';
+  const exact = FIELD_OPTIONS.find((f) => f.value.toLowerCase() === lower);
+  return exact ? exact.value : 'Other';
 }
 
 function Profile({ onNavigate, onSaveProfile, onLogout }) {
+  const { isAr, toggleLang } = useLanguage();
   const savedUser = JSON.parse(localStorage.getItem('pathfinder_user')) || {};
 
   const initialFieldOption = resolveFieldOption(savedUser.fieldOfStudy);
@@ -260,7 +266,6 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
 
   const [saveMessage, setSaveMessage] = useState('');
 
-  // Sync latest MySQL profile when opening page
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
@@ -334,14 +339,20 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
     }
 
     const displayField =
-      newField === 'Other' ? customField.trim() || 'Custom Specialization' : newField;
-    setSaveMessage(`Synced suggestions for ${displayField}`);
+      newField === 'Other'
+        ? customField.trim() || (isAr ? 'تخصص مخصص' : 'Custom Specialization')
+        : newField;
+    setSaveMessage(
+      isAr ? `تمت مزامنة اقتراحات ${displayField}` : `Synced suggestions for ${displayField}`
+    );
     setTimeout(() => setSaveMessage(''), 2200);
   };
 
   const handleApplyDomainPreset = () => {
     if (!fieldOfStudy) {
-      setSaveMessage('Please select your field of study first.');
+      setSaveMessage(
+        isAr ? 'يرجى اختيار التخصص الدراسي أولاً.' : 'Please select your field of study first.'
+      );
       setTimeout(() => setSaveMessage(''), 2200);
       return;
     }
@@ -355,7 +366,11 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
         level: idx < 2 ? 'Intermediate' : 'Beginner'
       }))
     );
-    setSaveMessage(`Loaded ${displayLabel} starter kit!`);
+    setSaveMessage(
+      isAr
+        ? `تم تحميل حزمة مهارات ${displayLabel}!`
+        : `Loaded ${displayLabel} starter kit!`
+    );
     setTimeout(() => setSaveMessage(''), 2200);
   };
 
@@ -402,38 +417,44 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
   const checklistItems = [
     {
       id: 'basic',
-      label: 'Basic Info & Goal',
-      detail: `${Math.round(basicScore + fieldGoalScore)}/24 pts`,
+      label: isAr ? 'المعلومات الأساسية والهدف' : 'Basic Info & Goal',
+      detail: `${Math.round(basicScore + fieldGoalScore)}/24 ${isAr ? 'نقطة' : 'pts'}`,
       completed: basicScore + fieldGoalScore >= 24
     },
     {
       id: 'skills',
-      label: `Skills (${skills.length}${advancedSkillsCount ? ` • ${advancedSkillsCount} Adv` : ''})`,
-      detail: `${Math.round(skillsScore)}/24 pts`,
+      label: isAr
+        ? `المهارات (${skills.length}${advancedSkillsCount ? ` • ${advancedSkillsCount} متقدمة` : ''})`
+        : `Skills (${skills.length}${advancedSkillsCount ? ` • ${advancedSkillsCount} Adv` : ''})`,
+      detail: `${Math.round(skillsScore)}/24 ${isAr ? 'نقطة' : 'pts'}`,
       completed: skillsScore >= 20
     },
     {
       id: 'education',
-      label: `Education (${educations.length} ${educations.length === 1 ? 'Degree' : 'Degrees'})`,
-      detail: `${Math.round(educationScore)}/16 pts`,
+      label: isAr
+        ? `التعليم (${educations.length} شهادة)`
+        : `Education (${educations.length} ${educations.length === 1 ? 'Degree' : 'Degrees'})`,
+      detail: `${Math.round(educationScore)}/16 ${isAr ? 'نقطة' : 'pts'}`,
       completed: educations.length > 0
     },
     {
       id: 'credentials',
-      label: `Credentials (${credentials.length} • ${verifiedProofsCount} Proof)`,
-      detail: `${Math.round(credentialsScore)}/16 pts`,
+      label: isAr
+        ? `الخبرات والشهادات (${credentials.length} • ${verifiedProofsCount} موثقة)`
+        : `Credentials (${credentials.length} • ${verifiedProofsCount} Proof)`,
+      detail: `${Math.round(credentialsScore)}/16 ${isAr ? 'نقطة' : 'pts'}`,
       completed: credentials.length > 0
     },
     {
       id: 'interests',
-      label: `Interests (${interests.length})`,
-      detail: `${Math.round(interestsScore)}/10 pts`,
+      label: isAr ? `الاهتمامات (${interests.length})` : `Interests (${interests.length})`,
+      detail: `${Math.round(interestsScore)}/10 ${isAr ? 'نقطة' : 'pts'}`,
       completed: interests.length >= 2
     },
     {
       id: 'picture',
-      label: 'Profile Picture',
-      detail: `${pictureScore}/10 pts`,
+      label: isAr ? 'الصورة الشخصية' : 'Profile Picture',
+      detail: `${pictureScore}/10 ${isAr ? 'نقطة' : 'pts'}`,
       completed: pictureScore > 0
     }
   ];
@@ -462,39 +483,61 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
   const handleGenerateSmartBio = () => {
     const latestEdu = educations[0];
     const majorText =
-      (latestEdu && latestEdu.degree) || effectiveField || 'Professional Studies';
+      (latestEdu && latestEdu.degree) ||
+      effectiveField ||
+      (isAr ? 'الدراسات التقنية' : 'Professional Studies');
     const uniText =
       latestEdu && latestEdu.institution
-        ? ` at ${latestEdu.institution} (Class of ${latestEdu.year})`
+        ? isAr
+          ? ` في ${latestEdu.institution} (دفعة ${latestEdu.year})`
+          : ` at ${latestEdu.institution} (Class of ${latestEdu.year})`
         : '';
     const topSkills = skills.slice(0, 3).map((s) => s.name);
     const skillsPhrase =
       topSkills.length > 0
         ? topSkills.join(', ')
+        : isAr
+        ? 'حل المشكلات التقنية الحديثة'
         : 'modern domain problem-solving';
     const proofPhrase =
       verifiedProofsCount > 0
-        ? ` backed by ${verifiedProofsCount} verified credential${verifiedProofsCount > 1 ? 's' : ''}`
+        ? isAr
+          ? ` مدعوم بـ ${verifiedProofsCount} وثائق إنجاز معتمدة`
+          : ` backed by ${verifiedProofsCount} verified credential${verifiedProofsCount > 1 ? 's' : ''}`
         : '';
     const goalAction =
       careerGoal === 'Find an Internship'
-        ? 'seeking an impactful internship opportunity'
+        ? isAr
+          ? 'أسعى للحصول على فرصة تدريب عملي مؤثرة'
+          : 'seeking an impactful internship opportunity'
         : careerGoal === 'Find a Job'
-        ? 'ready to contribute to high-impact teams'
+        ? isAr
+          ? 'جاهز للمساهمة في فرق عمل احترافية'
+          : 'ready to contribute to high-impact teams'
         : careerGoal === 'Change My Career'
-        ? 'transitioning into a high-growth role'
+        ? isAr
+          ? 'أنتقل نحو مسار مهني عالي النمو'
+          : 'transitioning into a high-growth role'
+        : isAr
+        ? 'أركز على إتقان المهارات العملية المطلوبة في سوق العمل'
         : 'focused on mastering production-grade skills';
 
-    const templates = [
-      `${majorText} specialist${uniText} skilled in ${skillsPhrase}${proofPhrase}, ${goalAction}.`,
-      `Results-driven ${majorText} learner${uniText} building practical solutions with ${skillsPhrase}${proofPhrase} and ${goalAction}.`,
-      `Analytical ${majorText} candidate${uniText} combining ${skillsPhrase}${proofPhrase} to solve real-world challenges while ${goalAction}.`
-    ];
+    const templates = isAr
+      ? [
+          `متخصص في ${majorText}${uniText} أمتلك خبرة في ${skillsPhrase}${proofPhrase}، و${goalAction}.`,
+          `طالب وباحث شغوف في مجال ${majorText}${uniText} أبني حلولاً عملية باستخدام ${skillsPhrase}${proofPhrase}، و${goalAction}.`,
+          `مرشح طموح في ${majorText}${uniText} أجمع بين ${skillsPhrase}${proofPhrase} لحل التحديات الواقعية، و${goalAction}.`
+        ]
+      : [
+          `${majorText} specialist${uniText} skilled in ${skillsPhrase}${proofPhrase}, ${goalAction}.`,
+          `Results-driven ${majorText} learner${uniText} building practical solutions with ${skillsPhrase}${proofPhrase} and ${goalAction}.`,
+          `Analytical ${majorText} candidate${uniText} combining ${skillsPhrase}${proofPhrase} to solve real-world challenges while ${goalAction}.`
+        ];
 
     const nextIdx = bioVariant % templates.length;
     setBio(templates[nextIdx]);
     setBioVariant(bioVariant + 1);
-    setSaveMessage('AI Bio updated!');
+    setSaveMessage(isAr ? 'تم توليد النبذة الذكية!' : 'AI Bio updated!');
     setTimeout(() => setSaveMessage(''), 2000);
   };
 
@@ -565,7 +608,10 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
     const newEdu = {
       id: Date.now(),
       institution: eduInstitution.trim(),
-      degree: eduDegree.trim() || effectiveField || 'Bachelor Degree',
+      degree:
+        eduDegree.trim() ||
+        effectiveField ||
+        (isAr ? 'درجة البكالوريوس' : 'Bachelor Degree'),
       year: eduYear,
       proofName: eduProofName
     };
@@ -596,7 +642,9 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
       id: Date.now(),
       type: credType,
       title: credTitle.trim(),
-      issuer: credIssuer.trim() || 'Self / Verified Platform',
+      issuer:
+        credIssuer.trim() ||
+        (isAr ? 'جهة معتمدة / تعلم ذاتي' : 'Self / Verified Platform'),
       year: credYear,
       proofName: credProofName
     };
@@ -713,14 +761,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
       if (token) {
         const res = await updateProfileApi(updated);
         localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
-        setSaveMessage('Saved to MySQL!');
+        setSaveMessage(isAr ? 'تم الحفظ في MySQL بنجاح!' : 'Saved to MySQL!');
         if (onSaveProfile) onSaveProfile(res.user);
       } else {
-        setSaveMessage('Profile saved locally!');
+        setSaveMessage(isAr ? 'تم الحفظ محلياً!' : 'Profile saved locally!');
         if (onSaveProfile) onSaveProfile(updated);
       }
     } catch (err) {
-      setSaveMessage(err.message || 'Save failed');
+      setSaveMessage(err.message || (isAr ? 'فشل الحفظ' : 'Save failed'));
     }
 
     setTimeout(() => setSaveMessage(''), 2500);
@@ -728,25 +776,32 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
   };
 
   const sidebarItems = [
-    { id: 'profile', label: 'Profile', icon: User },
-    { id: 'skills', label: 'Skills', icon: Code2 },
-    { id: 'interests', label: 'Interests', icon: Heart },
-    { id: 'education', label: 'Education', icon: GraduationCap },
-    { id: 'experience', label: 'Credentials & Proof', icon: Award },
-    { id: 'settings', label: 'Settings', icon: Settings }
+    { id: 'profile', label: isAr ? 'الملف الشخصي' : 'Profile', icon: User },
+    { id: 'skills', label: isAr ? 'المهارات' : 'Skills', icon: Code2 },
+    { id: 'interests', label: isAr ? 'الاهتمامات' : 'Interests', icon: Heart },
+    { id: 'education', label: isAr ? 'التعليم' : 'Education', icon: GraduationCap },
+    { id: 'experience', label: isAr ? 'الخبرات والوثائق' : 'Credentials & Proof', icon: Award },
+    { id: 'settings', label: isAr ? 'الحفظ والإعدادات' : 'Settings', icon: Settings }
   ];
 
-  const activeFieldDisplay = effectiveField || fieldOfStudy || 'Your Specialization';
+  const activeFieldDisplay =
+    effectiveField || fieldOfStudy || (isAr ? 'تخصصك الدراسي' : 'Your Specialization');
 
   return (
-    <div className="profile-page-wrapper">
+    <div className="profile-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="profile-main-container">
         <aside className="profile-sidebar">
-          <div className="sidebar-brand" onClick={goToDashboardHome} title="Go to Dashboard Home">
+          <div
+            className="sidebar-brand"
+            onClick={goToDashboardHome}
+            title={isAr ? 'الانتقال إلى لوحة التحكم' : 'Go to Dashboard Home'}
+          >
             <img src={logoImg} alt="PATHFINDER AI" className="sidebar-logo-img" />
             <div>
               <span className="sidebar-brand-text">PATHFINDER AI</span>
-              <span className="sidebar-brand-sub">Smart Profile Workspace</span>
+              <span className="sidebar-brand-sub">
+                {isAr ? 'مساحة الملف الشخصي الذكية' : 'Smart Profile Workspace'}
+              </span>
             </div>
           </div>
 
@@ -776,7 +831,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               onClick={() => handleSaveChanges(true)}
             >
               <LayoutDashboard size={16} />
-              <span>Home (Dashboard)</span>
+              <span>{isAr ? 'الرئيسية (لوحة التحكم)' : 'Home (Dashboard)'}</span>
             </button>
 
             <button
@@ -786,7 +841,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               style={{ color: '#ef4444' }}
             >
               <LogOut size={15} />
-              <span>Log Out</span>
+              <span>{isAr ? 'تسجيل الخروج' : 'Log Out'}</span>
             </button>
           </div>
         </aside>
@@ -799,20 +854,34 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               onClick={goToDashboardHome}
             >
               <Home size={14} />
-              <span>Home (Dashboard)</span>
+              <span>{isAr ? 'الرئيسية (لوحة التحكم)' : 'Home (Dashboard)'}</span>
             </button>
 
             <span className="profile-step-pill active">
               <User size={14} />
-              <span>My Profile</span>
+              <span>{isAr ? 'ملفي الشخصي' : 'My Profile'}</span>
             </span>
+
+            <button
+              type="button"
+              className="profile-step-pill"
+              onClick={toggleLang}
+              style={{ marginInlineStart: 'auto' }}
+            >
+              <Globe size={14} />
+              <span>{isAr ? 'EN' : 'AR'}</span>
+            </button>
           </div>
 
           <div className="profile-card-header">
             <div>
-              <h1 className="profile-title">Personal Profile</h1>
+              <h1 className="profile-title">
+                {isAr ? 'الملف الشخصي' : 'Personal Profile'}
+              </h1>
               <p className="profile-subtitle">
-                Choose your field of study and add your skills, degrees, and credentials so PATHFINDER AI calibrates your score live.
+                {isAr
+                  ? 'اختر تخصصك الدراسي وأضف مهاراتك وشهاداتك ليقوم PATHFINDER AI بمعايرة نقاط جاهزيتك مباشرة.'
+                  : 'Choose your field of study and add your skills, degrees, and credentials so PATHFINDER AI calibrates your score live.'}
               </p>
             </div>
             {saveMessage && (
@@ -834,7 +903,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                     <User size={32} color="#64748b" />
                   </div>
                 )}
-                <label className="avatar-camera-btn" title="Upload Photo">
+                <label className="avatar-camera-btn" title={isAr ? 'رفع صورة' : 'Upload Photo'}>
                   <Camera size={14} />
                   <input
                     type="file"
@@ -848,18 +917,20 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               <div className="field-study-wrapper">
                 <div className="bio-label-row">
                   <label className="input-label" style={{ marginBottom: 0 }}>
-                    Primary Field of Study
+                    {isAr ? 'التخصص الدراسي الرئيسي' : 'Primary Field of Study'}
                   </label>
                   {fieldOfStudy && (
                     <button
                       type="button"
                       className="ai-bio-btn"
                       onClick={handleApplyDomainPreset}
-                      title="Auto-fill starter skills & interests for this major"
+                      title={isAr ? 'تعبئة تلقائية لمهارات واهتمامات التخصص' : 'Auto-fill starter skills & interests for this major'}
                     >
                       <RefreshCw size={12} />
                       <span>
-                        Load {activeFieldDisplay === 'Management Information Systems' ? 'MIS' : activeFieldDisplay} Starter Kit
+                        {isAr
+                          ? `تحميل حزمة ${activeFieldDisplay === 'Management Information Systems' ? 'MIS' : activeFieldDisplay}`
+                          : `Load ${activeFieldDisplay === 'Management Information Systems' ? 'MIS' : activeFieldDisplay} Starter Kit`}
                       </span>
                     </button>
                   )}
@@ -870,10 +941,12 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                   value={fieldOfStudy}
                   onChange={(e) => handleFieldChange(e.target.value)}
                 >
-                  <option value="">-- Select your field of study --</option>
+                  <option value="">
+                    {isAr ? '-- اختر تخصصك الدراسي --' : '-- Select your field of study --'}
+                  </option>
                   {FIELD_OPTIONS.map((field) => (
-                    <option key={field} value={field}>
-                      {field}
+                    <option key={field.value} value={field.value}>
+                      {isAr ? field.ar : field.value}
                     </option>
                   ))}
                 </select>
@@ -882,7 +955,11 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                   <input
                     type="text"
                     className="profile-input mt-8"
-                    placeholder="Type your major / field of study (e.g., English Language, Marketing, Nursing)..."
+                    placeholder={
+                      isAr
+                        ? 'اكتب اسم تخصصك (مثال: تسويق، تمريض، لغة إنجليزية)...'
+                        : 'Type your major / field of study (e.g., English Language, Marketing, Nursing)...'
+                    }
                     value={customField}
                     onChange={(e) => setCustomField(e.target.value)}
                   />
@@ -892,27 +969,33 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
 
             <div className="two-col-inputs">
               <div>
-                <label className="input-label">Full Name</label>
+                <label className="input-label">
+                  {isAr ? 'الاسم الكامل' : 'Full Name'}
+                </label>
                 <input
                   type="text"
                   className="profile-input"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Enter your full name"
+                  placeholder={isAr ? 'أدخل اسمك الكامل' : 'Enter your full name'}
                 />
               </div>
 
               <div>
-                <label className="input-label">Career Goal</label>
+                <label className="input-label">
+                  {isAr ? 'الهدف المهني' : 'Career Goal'}
+                </label>
                 <select
                   className="profile-select"
                   value={careerGoal}
                   onChange={(e) => setCareerGoal(e.target.value)}
                 >
-                  <option value="">-- Select your main goal --</option>
+                  <option value="">
+                    {isAr ? '-- اختر هدفك الرئيسي --' : '-- Select your main goal --'}
+                  </option>
                   {GOAL_OPTIONS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
+                    <option key={g.value} value={g.value}>
+                      {isAr ? g.ar : g.value}
                     </option>
                   ))}
                 </select>
@@ -922,7 +1005,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
             <div className="mt-12">
               <div className="bio-label-row">
                 <label className="input-label" style={{ marginBottom: 0 }}>
-                  Short Bio
+                  {isAr ? 'نبذة مختصرة' : 'Short Bio'}
                 </label>
                 <button
                   type="button"
@@ -930,7 +1013,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                   onClick={handleGenerateSmartBio}
                 >
                   <Wand2 size={13} />
-                  <span>AI Smart Bio</span>
+                  <span>{isAr ? 'توليد نبذة ذكية (AI)' : 'AI Smart Bio'}</span>
                 </button>
               </div>
               <input
@@ -938,13 +1021,19 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 className="profile-input"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Briefly describe your background or ambition..."
+                placeholder={
+                  isAr
+                    ? 'اكتب نبذة موجزة عن خلفيتك العلمية وطموحك المهني...'
+                    : 'Briefly describe your background or ambition...'
+                }
               />
             </div>
           </section>
 
           <section id="section-interests" className="profile-section-block">
-            <label className="input-label">Interests ({activeFieldDisplay})</label>
+            <label className="input-label">
+              {isAr ? `الاهتمامات (${activeFieldDisplay})` : `Interests (${activeFieldDisplay})`}
+            </label>
             <div className="tags-container">
               {interests.map((interest) => (
                 <span key={interest} className="interest-tag">
@@ -964,7 +1053,10 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
             {suggestedInterests.length > 0 && (
               <div className="ai-suggest-row">
                 <span className="ai-suggest-label">
-                  <Sparkles size={12} /> AI Suggested for {activeFieldDisplay}:
+                  <Sparkles size={12} />{' '}
+                  {isAr
+                    ? `اقتراحات الذكاء الاصطناعي لتخصص ${activeFieldDisplay}:`
+                    : `AI Suggested for ${activeFieldDisplay}:`}
                 </span>
                 {suggestedInterests.map((item) => (
                   <button
@@ -983,13 +1075,13 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               <input
                 type="text"
                 className="profile-input"
-                placeholder={`Add an interest...`}
+                placeholder={isAr ? 'أضف اهتماماً جديداً...' : 'Add an interest...'}
                 value={newInterest}
                 onChange={(e) => setNewInterest(e.target.value)}
               />
               <button type="submit" className="secondary-add-btn">
                 <Plus size={16} />
-                <span>Add</span>
+                <span>{isAr ? 'إضافة' : 'Add'}</span>
               </button>
             </form>
           </section>
@@ -997,10 +1089,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
           <section id="section-skills" className="profile-section-block">
             <div className="skills-header-row">
               <label className="input-label" style={{ marginBottom: 0 }}>
-                My Skills (affects live score & role match)
+                {isAr
+                  ? 'مهاراتي (تؤثر مباشرة على نقاط الجاهزية ومطابقة الوظائف)'
+                  : 'My Skills (affects live score & role match)'}
               </label>
               <span className="skills-count-pill">
-                {skills.length} Skills • +{Math.round(skillsScore)} pts
+                {isAr
+                  ? `${skills.length} مهارات • +${Math.round(skillsScore)} نقطة`
+                  : `${skills.length} Skills • +${Math.round(skillsScore)} pts`}
               </span>
             </div>
 
@@ -1020,14 +1116,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                       <div className="skill-level-pills">
                         {SKILL_LEVELS.map((lvl) => (
                           <button
-                            key={lvl}
+                            key={lvl.value}
                             type="button"
                             className={`skill-pill-btn ${
-                              skill.level === lvl ? `active level-${lvl.toLowerCase()}` : ''
+                              skill.level === lvl.value ? `active level-${lvl.value.toLowerCase()}` : ''
                             }`}
-                            onClick={() => handleSkillLevelChange(skill.id, lvl)}
+                            onClick={() => handleSkillLevelChange(skill.id, lvl.value)}
                           >
-                            {lvl}
+                            {isAr ? lvl.ar : lvl.value}
                           </button>
                         ))}
                       </div>
@@ -1035,7 +1131,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                         type="button"
                         className="delete-skill-btn"
                         onClick={() => handleDeleteSkill(skill.id)}
-                        title="Delete Skill"
+                        title={isAr ? 'حذف المهارة' : 'Delete Skill'}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -1048,7 +1144,10 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
             {suggestedSkills.length > 0 && (
               <div className="ai-suggest-row mt-10">
                 <span className="ai-suggest-label">
-                  <Sparkles size={12} /> Recommended for {activeFieldDisplay}:
+                  <Sparkles size={12} />{' '}
+                  {isAr
+                    ? `مهارات موصى بها لتخصص ${activeFieldDisplay}:`
+                    : `Recommended for ${activeFieldDisplay}:`}
                 </span>
                 {suggestedSkills.map((recSkill) => (
                   <button
@@ -1067,7 +1166,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               <input
                 type="text"
                 className="profile-input"
-                placeholder="Add a skill..."
+                placeholder={isAr ? 'أضف مهارة...' : 'Add a skill...'}
                 value={newSkillName}
                 onChange={(e) => setNewSkillName(e.target.value)}
               />
@@ -1077,14 +1176,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 onChange={(e) => setNewSkillLevel(e.target.value)}
               >
                 {SKILL_LEVELS.map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    {lvl}
+                  <option key={lvl.value} value={lvl.value}>
+                    {isAr ? lvl.ar : lvl.value}
                   </option>
                 ))}
               </select>
               <button type="submit" className="secondary-add-btn">
                 <Plus size={16} />
-                <span>Add</span>
+                <span>{isAr ? 'إضافة' : 'Add'}</span>
               </button>
             </form>
           </section>
@@ -1092,10 +1191,12 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
           <section id="section-education" className="profile-section-block">
             <div className="skills-header-row">
               <label className="input-label" style={{ marginBottom: 0 }}>
-                Academic Degrees & Specializations
+                {isAr ? 'الشهادات الجامعية والتخصصات' : 'Academic Degrees & Specializations'}
               </label>
               <span className="skills-count-pill">
-                {educations.length} {educations.length === 1 ? 'Degree' : 'Degrees'}
+                {isAr
+                  ? `${educations.length} شهادة`
+                  : `${educations.length} ${educations.length === 1 ? 'Degree' : 'Degrees'}`}
               </span>
             </div>
 
@@ -1109,19 +1210,25 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                     <div className="record-body">
                       <div className="record-top-line">
                         <strong>{edu.degree}</strong>
-                        <span className="record-year-pill">Class of {edu.year}</span>
+                        <span className="record-year-pill">
+                          {isAr ? `دفعة ${edu.year}` : `Class of ${edu.year}`}
+                        </span>
                       </div>
                       <span className="record-sub-line">{edu.institution}</span>
                       <div className="record-proof-row">
                         {edu.proofName ? (
                           <span className="verified-proof-pill">
                             <FileCheck2 size={13} />
-                            <span>Verified: {edu.proofName}</span>
+                            <span>
+                              {isAr ? `موثّق: ${edu.proofName}` : `Verified: ${edu.proofName}`}
+                            </span>
                           </span>
                         ) : (
                           <label className="attach-proof-btn">
                             <Upload size={12} />
-                            <span>Attach Transcript / Proof</span>
+                            <span>
+                              {isAr ? 'إرفاق كشف علامات / إثبات' : 'Attach Transcript / Proof'}
+                            </span>
                             <input
                               type="file"
                               accept="image/*,.pdf"
@@ -1138,7 +1245,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                       type="button"
                       className="delete-skill-btn"
                       onClick={() => handleDeleteEducation(edu.id)}
-                      title="Remove Degree"
+                      title={isAr ? 'حذف الشهادة' : 'Remove Degree'}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -1152,14 +1259,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="University / Institution Name"
+                  placeholder={isAr ? 'اسم الجامعة / المؤسسة التعليمية' : 'University / Institution Name'}
                   value={eduInstitution}
                   onChange={(e) => setEduInstitution(e.target.value)}
                 />
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="Major / Degree (e.g., B.Sc. Computer Science)"
+                  placeholder={isAr ? 'التخصص / الدرجة (مثال: بكالوريوس علوم حاسوب)' : 'Major / Degree (e.g., B.Sc. Computer Science)'}
                   value={eduDegree}
                   onChange={(e) => setEduDegree(e.target.value)}
                 />
@@ -1170,7 +1277,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 >
                   {GRADUATION_YEARS.map((yr) => (
                     <option key={yr} value={yr}>
-                      Grad Year: {yr}
+                      {isAr ? `سنة التخرج: ${yr}` : `Grad Year: ${yr}`}
                     </option>
                   ))}
                 </select>
@@ -1180,7 +1287,9 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 <label className="file-upload-pill">
                   <Upload size={14} />
                   <span>
-                    {eduProofName ? `Attached: ${eduProofName}` : 'Upload Degree / Proof (PDF or Image)'}
+                    {eduProofName
+                      ? (isAr ? `مرفق: ${eduProofName}` : `Attached: ${eduProofName}`)
+                      : (isAr ? 'رفع وثيقة التخرج / الإثبات (PDF أو صورة)' : 'Upload Degree / Proof (PDF or Image)')}
                   </span>
                   <input
                     type="file"
@@ -1192,7 +1301,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
 
                 <button type="submit" className="secondary-add-btn builder-submit">
                   <Plus size={16} />
-                  <span>Add Degree</span>
+                  <span>{isAr ? 'إضافة شهادة' : 'Add Degree'}</span>
                 </button>
               </div>
             </form>
@@ -1201,10 +1310,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
           <section id="section-experience" className="profile-section-block">
             <div className="skills-header-row">
               <label className="input-label" style={{ marginBottom: 0 }}>
-                Experience, Courses, Certificates & Projects
+                {isAr
+                  ? 'الخبرات، الدورات، الشهادات والمشاريع'
+                  : 'Experience, Courses, Certificates & Projects'}
               </label>
               <span className="skills-count-pill">
-                {verifiedProofsCount} Verified Proof{verifiedProofsCount === 1 ? '' : 's'}
+                {isAr
+                  ? `${verifiedProofsCount} وثائق موثقة`
+                  : `${verifiedProofsCount} Verified Proof${verifiedProofsCount === 1 ? '' : 's'}`}
               </span>
             </div>
 
@@ -1223,7 +1336,9 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                       <div className="record-body">
                         <div className="record-top-line">
                           <strong>{cred.title}</strong>
-                          <span className="record-type-tag">{cred.type}</span>
+                          <span className="record-type-tag">
+                            {isAr ? TypeMeta.labelAr : cred.type}
+                          </span>
                           <span className="record-year-pill">{cred.year}</span>
                         </div>
                         <span className="record-sub-line">{cred.issuer}</span>
@@ -1231,12 +1346,16 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                           {cred.proofName ? (
                             <span className="verified-proof-pill">
                               <FileCheck2 size={13} />
-                              <span>Verified Proof: {cred.proofName}</span>
+                              <span>
+                                {isAr ? `إثبات موثق: ${cred.proofName}` : `Verified Proof: ${cred.proofName}`}
+                              </span>
                             </span>
                           ) : (
                             <label className="attach-proof-btn">
                               <Upload size={12} />
-                              <span>Upload Certificate / Proof</span>
+                              <span>
+                                {isAr ? 'رفع شهادة / إثبات' : 'Upload Certificate / Proof'}
+                              </span>
                               <input
                                 type="file"
                                 accept="image/*,.pdf"
@@ -1253,7 +1372,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                         type="button"
                         className="delete-skill-btn"
                         onClick={() => handleDeleteCredential(cred.id)}
-                        title="Remove Item"
+                        title={isAr ? 'حذف العنصر' : 'Remove Item'}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -1272,7 +1391,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 >
                   {CREDENTIAL_TYPES.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.label}
+                      {isAr ? t.labelAr : t.labelEn}
                     </option>
                   ))}
                 </select>
@@ -1280,7 +1399,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="Title (e.g., Internship, Workshop, Research Project)"
+                  placeholder={isAr ? 'العنوان (مثال: تدريب عملي، دورة، مشروع)' : 'Title (e.g., Internship, Workshop, Research Project)'}
                   value={credTitle}
                   onChange={(e) => setCredTitle(e.target.value)}
                 />
@@ -1288,7 +1407,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 <input
                   type="text"
                   className="profile-input"
-                  placeholder="Company / Platform (e.g., Coursera, University)"
+                  placeholder={isAr ? 'الشركة / المنصة (مثال: Coursera، الجامعة)' : 'Company / Platform (e.g., Coursera, University)'}
                   value={credIssuer}
                   onChange={(e) => setCredIssuer(e.target.value)}
                 />
@@ -1300,7 +1419,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                 >
                   {GRADUATION_YEARS.map((yr) => (
                     <option key={yr} value={yr}>
-                      Year: {yr}
+                      {isAr ? `السنة: ${yr}` : `Year: ${yr}`}
                     </option>
                   ))}
                 </select>
@@ -1311,8 +1430,8 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
                   <Upload size={14} />
                   <span>
                     {credProofName
-                      ? `Attached: ${credProofName}`
-                      : 'Attach Certificate / Proof (PDF or Image)'}
+                      ? (isAr ? `مرفق: ${credProofName}` : `Attached: ${credProofName}`)
+                      : (isAr ? 'إرفاق شهادة / إثبات (PDF أو صورة)' : 'Attach Certificate / Proof (PDF or Image)')}
                   </span>
                   <input
                     type="file"
@@ -1324,7 +1443,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
 
                 <button type="submit" className="secondary-add-btn builder-submit">
                   <Plus size={16} />
-                  <span>Add Credential</span>
+                  <span>{isAr ? 'إضافة وثيقة' : 'Add Credential'}</span>
                 </button>
               </div>
             </form>
@@ -1337,7 +1456,7 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               onClick={() => handleSaveChanges(false)}
             >
               <Save size={16} />
-              <span>Save Profile</span>
+              <span>{isAr ? 'حفظ الملف الشخصي' : 'Save Profile'}</span>
             </button>
 
             <button
@@ -1345,14 +1464,16 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
               className="btn-continue-primary"
               onClick={() => handleSaveChanges(true)}
             >
-              <span>Save & Go to Dashboard</span>
+              <span>{isAr ? 'حفظ والانتقال للوحة التحكم' : 'Save & Go to Dashboard'}</span>
               <ArrowRight size={17} />
             </button>
           </div>
         </main>
 
         <aside className="profile-completion-card">
-          <h2 className="completion-title">Live Profile Strength</h2>
+          <h2 className="completion-title">
+            {isAr ? 'قوة الملف الشخصي المباشرة' : 'Live Profile Strength'}
+          </h2>
 
           <div className="completion-ring-wrapper">
             <svg className="completion-svg" width="130" height="130">
@@ -1400,13 +1521,17 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
           <div className="ai-role-radar-box">
             <div className="radar-box-header">
               <Cpu size={14} />
-              <span>LIVE AI ROLE MATCH</span>
+              <span>
+                {isAr ? 'مطابقة الوظائف الذكية المباشرة' : 'LIVE AI ROLE MATCH'}
+              </span>
             </div>
 
             <div className="radar-roles-list">
               {computedRoleMatches.length === 0 ? (
                 <p style={{ fontSize: '0.78rem', color: '#64748b', margin: 0 }}>
-                  Select your field of study to see live AI role matching.
+                  {isAr
+                    ? 'اختر تخصصك الدراسي لعرض نسبة التوافق الوظيفي المباشرة.'
+                    : 'Select your field of study to see live AI role matching.'}
                 </p>
               ) : (
                 computedRoleMatches.map((role) => (
@@ -1428,10 +1553,14 @@ function Profile({ onNavigate, onSaveProfile, onLogout }) {
           </div>
 
           <div className="completion-tip-box">
-            <Target size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+            <Target size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 5 }} />
             {completionPercentage >= 95
-              ? 'Outstanding! Your verified skills & credentials are ready for AI matching.'
-              : 'Select your major, add skills, or upload proof certificates to watch your score climb.'}
+              ? (isAr
+                  ? 'ممتاز! مهاراتك ووثائقك المعتمدة جاهزة للمطابقة الذكية.'
+                  : 'Outstanding! Your verified skills & credentials are ready for AI matching.')
+              : (isAr
+                  ? 'اختر تخصصك وأضف مهاراتك أو ارفع شهادات إثبات لترتفع نسبة جاهزيتك.'
+                  : 'Select your major, add skills, or upload proof certificates to watch your score climb.')}
           </div>
         </aside>
       </div>

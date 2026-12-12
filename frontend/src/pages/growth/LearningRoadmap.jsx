@@ -28,9 +28,33 @@ import {
   getRoadmapApi,
   saveRoadmapApi
 } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './LearningRoadmap.css';
 
-const REQUIRED_WATCH_SECONDS = 30; // Minimum active study verification timer
+const REQUIRED_WATCH_SECONDS = 30;
+
+async function translateRoadmapTextAr(text) {
+  if (!text) return '';
+  const key = `pf_rm_ar_${text}`;
+  const cached = sessionStorage.getItem(key);
+  if (cached) return cached;
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((part) => part[0]).join('')
+      : text;
+    if (translated) {
+      sessionStorage.setItem(key, translated);
+      return translated;
+    }
+  } catch {
+    // Fallback to original text
+  }
+  return text;
+}
 
 const STATIC_ROADMAP_TRACKS = {
   sql: {
@@ -594,6 +618,8 @@ function buildCustomDomainTrack(domain) {
 const STORAGE_KEY = 'pathfinder_learning_roadmap_v5';
 
 function LearningRoadmap({ onNavigate }) {
+  const { isAr } = useLanguage();
+
   const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
@@ -665,8 +691,8 @@ function LearningRoadmap({ onNavigate }) {
   const [openedResources, setOpenedResources] = useState({});
   const [activeWatchKey, setActiveWatchKey] = useState(null);
   const [validationAlert, setValidationAlert] = useState('');
+  const [translatedTrackContent, setTranslatedTrackContent] = useState(null);
 
-  // Active Study Timer: increments every second while a lesson/video is open
   useEffect(() => {
     if (!activeWatchKey) return;
     const timer = setInterval(() => {
@@ -681,7 +707,6 @@ function LearningRoadmap({ onNavigate }) {
     return () => clearInterval(timer);
   }, [activeWatchKey]);
 
-  // Smart AI Gap Diagnosis from live MySQL Profile, Assessments & Interviews
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
@@ -762,6 +787,50 @@ function LearningRoadmap({ onNavigate }) {
   const completedDays = trackProgress.completedDays || [];
   const selectedDayNum = trackProgress.selectedDay || 1;
 
+  const activeDayObj =
+    currentTrack.days.find((d) => d.day === selectedDayNum) || currentTrack.days[0];
+
+  // Auto-translate active track & day content when Arabic is active
+  useEffect(() => {
+    if (!isAr || !currentTrack || !activeDayObj) {
+      setTranslatedTrackContent(null);
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all([
+      translateRoadmapTextAr(currentTrack.title),
+      translateRoadmapTextAr(currentTrack.description),
+      Promise.all(currentTrack.days.map((d) => translateRoadmapTextAr(d.title))),
+      translateRoadmapTextAr(activeDayObj.summary),
+      translateRoadmapTextAr(activeDayObj.task),
+      activeDayObj.checkpoint
+        ? translateRoadmapTextAr(activeDayObj.checkpoint.question)
+        : Promise.resolve(''),
+      activeDayObj.checkpoint
+        ? Promise.all(activeDayObj.checkpoint.options.map((o) => translateRoadmapTextAr(o)))
+        : Promise.resolve([]),
+      aiGapInsight.reason ? translateRoadmapTextAr(aiGapInsight.reason) : Promise.resolve('')
+    ]).then(([trackTitleAr, trackDescAr, dayTitlesAr, summaryAr, taskAr, cpQAr, cpOptsAr, reasonAr]) => {
+      if (!cancelled) {
+        setTranslatedTrackContent({
+          trackTitle: trackTitleAr,
+          trackDesc: trackDescAr,
+          dayTitles: dayTitlesAr,
+          summary: summaryAr,
+          task: taskAr,
+          checkpointQuestion: cpQAr,
+          checkpointOptions: cpOptsAr,
+          reason: reasonAr
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAr, currentTrack.id, selectedDayNum, aiGapInsight.reason]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
@@ -837,7 +906,9 @@ function LearningRoadmap({ onNavigate }) {
       if (secondsSpent < REQUIRED_WATCH_SECONDS) {
         handleSelectDay(dayNum);
         setValidationAlert(
-          `Step 1 Required: Open any lesson/video on the right and study for at least ${REQUIRED_WATCH_SECONDS}s (${secondsSpent}s / ${REQUIRED_WATCH_SECONDS}s completed).`
+          isAr
+            ? `الخطوة 1 مطلوبة: افتح أي درس أو مصدر تعليمي على اليسار وادرس لمدة ${REQUIRED_WATCH_SECONDS} ثانية على الأقل (${secondsSpent}ث / ${REQUIRED_WATCH_SECONDS}ث مكتملة).`
+            : `Step 1 Required: Open any lesson/video on the right and study for at least ${REQUIRED_WATCH_SECONDS}s (${secondsSpent}s / ${REQUIRED_WATCH_SECONDS}s completed).`
         );
         return;
       }
@@ -845,7 +916,9 @@ function LearningRoadmap({ onNavigate }) {
       if (noteText.length < 12) {
         handleSelectDay(dayNum);
         setValidationAlert(
-          `Step 2 Required: Write a brief summary (at least 12 characters) in "What I Understood" to verify your takeaway.`
+          isAr
+            ? 'الخطوة 2 مطلوبة: اكتب ملخصاً موجزاً (12 حرفاً على الأقل) في خانة "ما الذي فهمته" لتأكيد استيعابك.'
+            : 'Step 2 Required: Write a brief summary (at least 12 characters) in "What I Understood" to verify your takeaway.'
         );
         return;
       }
@@ -853,7 +926,9 @@ function LearningRoadmap({ onNavigate }) {
       if (!quizPassed) {
         handleSelectDay(dayNum);
         setValidationAlert(
-          `Step 3 Required: Answer the 1-Question Quick Checkpoint correctly to unlock Day ${dayNum} completion.`
+          isAr
+            ? `الخطوة 3 مطلوبة: أجب بشكل صحيح على سؤال التحقق السريع لإتمام اليوم ${dayNum}.`
+            : `Step 3 Required: Answer the 1-Question Quick Checkpoint correctly to unlock Day ${dayNum} completion.`
         );
         return;
       }
@@ -917,9 +992,6 @@ function LearningRoadmap({ onNavigate }) {
     }
   };
 
-  const activeDayObj =
-    currentTrack.days.find((d) => d.day === selectedDayNum) || currentTrack.days[0];
-
   const completionPercent = Math.round(
     (completedDays.length / currentTrack.days.length) * 100
   );
@@ -961,8 +1033,29 @@ function LearningRoadmap({ onNavigate }) {
     }
   };
 
+  const activeTrackTitle =
+    isAr && translatedTrackContent ? translatedTrackContent.trackTitle : currentTrack.title;
+  const activeTrackDesc =
+    isAr && translatedTrackContent ? translatedTrackContent.trackDesc : currentTrack.description;
+  const activeDayTitle =
+    isAr && translatedTrackContent?.dayTitles?.[activeDayObj.day - 1]
+      ? translatedTrackContent.dayTitles[activeDayObj.day - 1]
+      : activeDayObj.title;
+  const activeDaySummary =
+    isAr && translatedTrackContent ? translatedTrackContent.summary : activeDayObj.summary;
+  const activeDayTask =
+    isAr && translatedTrackContent ? translatedTrackContent.task : activeDayObj.task;
+  const activeCpQuestion =
+    isAr && translatedTrackContent?.checkpointQuestion
+      ? translatedTrackContent.checkpointQuestion
+      : activeDayObj.checkpoint?.question;
+  const activeCpOptions =
+    isAr && translatedTrackContent?.checkpointOptions?.length
+      ? translatedTrackContent.checkpointOptions
+      : activeDayObj.checkpoint?.options || [];
+
   return (
-    <div className="roadmap-page-wrapper">
+    <div className="roadmap-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="rm-bg-glow rm-glow-1" />
       <div className="rm-bg-glow rm-glow-2" />
 
@@ -971,7 +1064,11 @@ function LearningRoadmap({ onNavigate }) {
           <div className="rm-header-left">
             <div className="rm-eyebrow-pill">
               <Sparkles size={13} />
-              <span>AI STUDY PLAN · {(domain.displayTitle || domain.title).toUpperCase()}</span>
+              <span>
+                {isAr
+                  ? `خطة الدراسة الذكية · ${domain.displayTitle || domain.title}`
+                  : `AI STUDY PLAN · ${(domain.displayTitle || domain.title).toUpperCase()}`}
+              </span>
             </div>
 
             <div className="rm-title-row">
@@ -980,11 +1077,22 @@ function LearningRoadmap({ onNavigate }) {
               </div>
               <div>
                 <h1 className="rm-page-title">
-                  Learning <span>Roadmap</span>
+                  {isAr ? (
+                    <>
+                      خريطة <span>التعلم الذكية</span>
+                    </>
+                  ) : (
+                    <>
+                      Learning <span>Roadmap</span>
+                    </>
+                  )}
                 </h1>
                 <p className="rm-page-subtitle">
-                  {aiGapInsight.reason ||
-                    `Personalized 7-day study sprints tailored to ${domain.displayTitle || domain.title} with verified courses.`}
+                  {isAr
+                    ? translatedTrackContent?.reason ||
+                      `خطط دراسية مخصصة لمدة 7 أيام لتخصص ${domain.displayTitle || domain.title} مع مساقات معتمدة.`
+                    : aiGapInsight.reason ||
+                      `Personalized 7-day study sprints tailored to ${domain.displayTitle || domain.title} with verified courses.`}
                 </p>
               </div>
             </div>
@@ -993,9 +1101,15 @@ function LearningRoadmap({ onNavigate }) {
           <div className="rm-header-right">
             <div className="rm-progress-box">
               <div className="rm-progress-labels">
-                <span>PLAN COMPLETION · +{trackXpEarned} XP</span>
+                <span>
+                  {isAr
+                    ? `إنجاز الخطة · +${trackXpEarned} XP`
+                    : `PLAN COMPLETION · +${trackXpEarned} XP`}
+                </span>
                 <strong>
-                  {completedDays.length} / {currentTrack.days.length} Days ({completionPercent}%)
+                  {isAr
+                    ? `${completedDays.length} / ${currentTrack.days.length} أيام (${completionPercent}%)`
+                    : `${completedDays.length} / ${currentTrack.days.length} Days (${completionPercent}%)`}
                 </strong>
               </div>
               <div className="rm-progress-track">
@@ -1013,7 +1127,7 @@ function LearningRoadmap({ onNavigate }) {
                 onClick={() => onNavigate('assessments')}
               >
                 <Target size={15} />
-                <span>Skill Testing</span>
+                <span>{isAr ? 'اختبار المهارات' : 'Skill Testing'}</span>
               </button>
             )}
           </div>
@@ -1022,7 +1136,7 @@ function LearningRoadmap({ onNavigate }) {
         <div className="rm-track-switcher-bar">
           <div className="rm-switcher-label">
             <Layers size={15} />
-            <span>Focus Track:</span>
+            <span>{isAr ? 'المسار المركّز:' : 'Focus Track:'}</span>
           </div>
 
           <div className="rm-track-pills">
@@ -1037,7 +1151,7 @@ function LearningRoadmap({ onNavigate }) {
                 >
                   <span>
                     {track.title}
-                    {isAiRecommended ? ' ★ AI Pick' : ''}
+                    {isAiRecommended ? (isAr ? ' ★ ترشيح AI' : ' ★ AI Pick') : ''}
                   </span>
                 </button>
               );
@@ -1048,10 +1162,10 @@ function LearningRoadmap({ onNavigate }) {
             type="button"
             className="rm-reset-track-btn"
             onClick={handleResetTrack}
-            title="Reset 7-day progress"
+            title={isAr ? 'إعادة ضبط تقدم الـ 7 أيام' : 'Reset 7-day progress'}
           >
             <RotateCcw size={13} />
-            <span>Reset</span>
+            <span>{isAr ? 'إعادة ضبط' : 'Reset'}</span>
           </button>
         </div>
 
@@ -1060,9 +1174,11 @@ function LearningRoadmap({ onNavigate }) {
             <div>
               <span className="rm-plan-tag">{currentTrack.tag}</span>
               <h2 className="rm-plan-heading">
-                Your 7-Day Learning Plan – {currentTrack.title}
+                {isAr
+                  ? `خطتك الدراسية لـ 7 أيام – ${activeTrackTitle}`
+                  : `Your 7-Day Learning Plan – ${currentTrack.title}`}
               </h2>
-              <p className="rm-plan-desc">{currentTrack.description}</p>
+              <p className="rm-plan-desc">{activeTrackDesc}</p>
             </div>
 
             <div className="rm-plan-meta-pill">
@@ -1074,9 +1190,13 @@ function LearningRoadmap({ onNavigate }) {
           <div className="rm-main-grid">
             <div className="rm-days-column">
               <div className="rm-days-list">
-                {currentTrack.days.map((item) => {
+                {currentTrack.days.map((item, idx) => {
                   const isDone = completedDays.includes(item.day);
                   const isSelected = item.day === selectedDayNum;
+                  const itemTitle =
+                    isAr && translatedTrackContent?.dayTitles?.[idx]
+                      ? translatedTrackContent.dayTitles[idx]
+                      : item.title;
 
                   return (
                     <div
@@ -1104,8 +1224,10 @@ function LearningRoadmap({ onNavigate }) {
                       </button>
 
                       <div className="rm-day-text">
-                        <span className="rm-day-number">Day {item.day}</span>
-                        <strong className="rm-day-title">{item.title}</strong>
+                        <span className="rm-day-number">
+                          {isAr ? `اليوم ${item.day}` : `Day ${item.day}`}
+                        </span>
+                        <strong className="rm-day-title">{itemTitle}</strong>
                       </div>
 
                       <div className="rm-day-right">
@@ -1126,9 +1248,11 @@ function LearningRoadmap({ onNavigate }) {
                 <div className="rm-detail-top">
                   <div>
                     <span className="rm-detail-kicker">
-                      DAY {activeDayObj.day} FOCUS · {activeDayObj.duration}
+                      {isAr
+                        ? `تركيز اليوم ${activeDayObj.day} · ${activeDayObj.duration}`
+                        : `DAY ${activeDayObj.day} FOCUS · ${activeDayObj.duration}`}
                     </span>
-                    <h3>{activeDayObj.title}</h3>
+                    <h3>{activeDayTitle}</h3>
                   </div>
 
                   <button
@@ -1141,9 +1265,15 @@ function LearningRoadmap({ onNavigate }) {
                     <CheckCircle2 size={15} />
                     <span>
                       {completedDays.includes(activeDayObj.day)
-                        ? 'Completed (+15 XP)'
+                        ? isAr
+                          ? 'مكتمل (+15 XP)'
+                          : 'Completed (+15 XP)'
                         : isDayReadyToVerify
-                        ? 'Verify & Complete (+15 XP)'
+                        ? isAr
+                          ? 'تأكيد وإتمام (+15 XP)'
+                          : 'Verify & Complete (+15 XP)'
+                        : isAr
+                        ? 'أكمل الخطوات الـ 3 أدناه'
                         : 'Complete 3 Steps Below'}
                     </span>
                   </button>
@@ -1166,14 +1296,13 @@ function LearningRoadmap({ onNavigate }) {
                   </div>
                 )}
 
-                <p className="rm-detail-summary">{activeDayObj.summary}</p>
+                <p className="rm-detail-summary">{activeDaySummary}</p>
 
                 <div className="rm-daily-task-box">
-                  <strong>Today's Action Task:</strong>
-                  <span>{activeDayObj.task}</span>
+                  <strong>{isAr ? 'مهمة اليوم العملية:' : "Today's Action Task:"}</strong>
+                  <span>{activeDayTask}</span>
                 </div>
 
-                {/* 3-Step Smart Study Verification Box */}
                 <div
                   style={{
                     marginTop: '14px',
@@ -1186,7 +1315,6 @@ function LearningRoadmap({ onNavigate }) {
                     gap: '12px'
                   }}
                 >
-                  {/* Step 1: Watch Timer */}
                   <div
                     style={{
                       display: 'flex',
@@ -1199,16 +1327,19 @@ function LearningRoadmap({ onNavigate }) {
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <ShieldCheck size={15} color={isWatchVerified ? '#059669' : '#6847F5'} />
-                      1. Lesson Watch Verification:
+                      {isAr ? '1. التحقق من دراسة الدرس:' : '1. Lesson Watch Verification:'}
                     </span>
                     <span>
                       {isWatchVerified
-                        ? `✓ Verified (${watchedSecondsToday}s studied)`
+                        ? isAr
+                          ? `✓ تم التحقق (${watchedSecondsToday}ث دراسة)`
+                          : `✓ Verified (${watchedSecondsToday}s studied)`
+                        : isAr
+                        ? `${watchedSecondsToday}ث / ${REQUIRED_WATCH_SECONDS}ث (افتح مصدراً ←)`
                         : `${watchedSecondsToday}s / ${REQUIRED_WATCH_SECONDS}s (Open a resource →)`}
                     </span>
                   </div>
 
-                  {/* Step 2: Student Comprehension Reflection */}
                   <div>
                     <label
                       style={{
@@ -1223,15 +1354,29 @@ function LearningRoadmap({ onNavigate }) {
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         <FileText size={14} color={isSummaryVerified ? '#059669' : '#6847F5'} />
-                        2. What I Understood (In your own words):
+                        {isAr
+                          ? '2. ما الذي فهمته (بأسلوبك الخاص):'
+                          : '2. What I Understood (In your own words):'}
                       </span>
-                      <span>{isSummaryVerified ? '✓ Saved' : 'Min 12 chars'}</span>
+                      <span>
+                        {isSummaryVerified
+                          ? isAr
+                            ? '✓ محفوظ'
+                            : '✓ Saved'
+                          : isAr
+                          ? '12 حرفاً على الأقل'
+                          : 'Min 12 chars'}
+                      </span>
                     </label>
                     <textarea
                       rows={2}
                       value={currentDayNote}
                       onChange={(e) => handleNoteChange(e.target.value)}
-                      placeholder={`Briefly explain the main concept you learned in "${activeDayObj.title}"...`}
+                      placeholder={
+                        isAr
+                          ? `اشرح باختصار الفكرة الرئيسية التي تعلمتها في "${activeDayTitle}"...`
+                          : `Briefly explain the main concept you learned in "${activeDayObj.title}"...`
+                      }
                       style={{
                         width: '100%',
                         borderRadius: '10px',
@@ -1247,7 +1392,6 @@ function LearningRoadmap({ onNavigate }) {
                     />
                   </div>
 
-                  {/* Step 3: 1-Question Quick Checkpoint */}
                   {activeDayObj.checkpoint && (
                     <div>
                       <div
@@ -1263,21 +1407,27 @@ function LearningRoadmap({ onNavigate }) {
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           <HelpCircle size={14} color={isQuizVerified ? '#059669' : '#6847F5'} />
-                          3. Quick Comprehension Check:
+                          {isAr ? '3. سؤال التحقق السريع:' : '3. Quick Comprehension Check:'}
                         </span>
                         <span>
                           {selectedQuizAnswer === undefined
-                            ? 'Select 1'
+                            ? isAr
+                              ? 'اختر إجابة'
+                              : 'Select 1'
                             : isQuizVerified
-                            ? '✓ Correct'
+                            ? isAr
+                              ? '✓ إجابة صحيحة'
+                              : '✓ Correct'
+                            : isAr
+                            ? 'حاول مرة أخرى'
                             : 'Try again'}
                         </span>
                       </div>
                       <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: '#475569', fontWeight: 600 }}>
-                        {activeDayObj.checkpoint.question}
+                        {activeCpQuestion}
                       </p>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {activeDayObj.checkpoint.options.map((opt, oIdx) => {
+                        {activeCpOptions.map((opt, oIdx) => {
                           const isPicked = selectedQuizAnswer === oIdx;
                           const isRight = oIdx === activeDayObj.checkpoint.correctIndex;
                           let bg = '#FFFFFF';
@@ -1292,7 +1442,7 @@ function LearningRoadmap({ onNavigate }) {
                               type="button"
                               onClick={() => handleSelectQuizOption(oIdx)}
                               style={{
-                                textAlign: 'left',
+                                textAlign: isAr ? 'right' : 'left',
                                 padding: '8px 11px',
                                 borderRadius: '9px',
                                 border: `1.5px solid ${border}`,
@@ -1320,7 +1470,9 @@ function LearningRoadmap({ onNavigate }) {
                     onClick={() => onNavigate('assessments')}
                   >
                     <Award size={16} />
-                    <span>Launch Skill Assessment Now</span>
+                    <span>
+                      {isAr ? 'ابدأ اختبار المهارات الآن' : 'Launch Skill Assessment Now'}
+                    </span>
                     <ArrowRight size={15} />
                   </button>
                 )}
@@ -1330,8 +1482,8 @@ function LearningRoadmap({ onNavigate }) {
             <aside className="rm-resources-column">
               <div className="rm-resources-card">
                 <div className="rm-resources-header">
-                  <h3>Recommended Resources</h3>
-                  <span>Day {activeDayObj.day}</span>
+                  <h3>{isAr ? 'المصادر التعليمية الموصى بها' : 'Recommended Resources'}</h3>
+                  <span>{isAr ? `اليوم ${activeDayObj.day}` : `Day ${activeDayObj.day}`}</span>
                 </div>
 
                 <div className="rm-resources-list">
@@ -1351,7 +1503,8 @@ function LearningRoadmap({ onNavigate }) {
 
                         <div className="rm-res-info">
                           <strong>
-                            {res.title} {isOpened ? '✓ Studying' : ''}
+                            {res.title}{' '}
+                            {isOpened ? (isAr ? '✓ قيد الدراسة' : '✓ Studying') : ''}
                           </strong>
                           <span className="rm-res-type">{res.type}</span>
                           <small>{res.tag}</small>
@@ -1366,7 +1519,9 @@ function LearningRoadmap({ onNavigate }) {
                 <div className="rm-resources-footer-note">
                   <Brain size={15} />
                   <span>
-                    3-Step Proof of Learning: Watch lesson (30s+), write what you understood, and pass the quick checkpoint.
+                    {isAr
+                      ? 'إثبات التعلم ثلاثي الخطوات: ادرس الدرس (+30 ثانية)، اكتب ملخص فهمك، واجتز سؤال التحقق السريع.'
+                      : '3-Step Proof of Learning: Watch lesson (30s+), write what you understood, and pass the quick checkpoint.'}
                   </span>
                 </div>
 
@@ -1377,7 +1532,7 @@ function LearningRoadmap({ onNavigate }) {
                       className="rm-secondary-nav-btn"
                       onClick={() => onNavigate('skilltree')}
                     >
-                      <span>View Skill Tree Progress</span>
+                      <span>{isAr ? 'عرض تقدم شجرة المهارات' : 'View Skill Tree Progress'}</span>
                       <ArrowRight size={14} />
                     </button>
 
@@ -1386,7 +1541,7 @@ function LearningRoadmap({ onNavigate }) {
                       className="rm-secondary-nav-btn"
                       onClick={() => onNavigate('dashboard')}
                     >
-                      <span>Back to Dashboard</span>
+                      <span>{isAr ? 'العودة إلى لوحة التحكم' : 'Back to Dashboard'}</span>
                       <ArrowRight size={14} />
                     </button>
                   </div>

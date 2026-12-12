@@ -29,9 +29,10 @@ import {
   getInterviewsApi,
   getDashboardApi
 } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './SkillTree.css';
 
-function buildDomainAxes(domain, userSkillsList) {
+function buildDomainAxes(domain, userSkillsList, isAr) {
   const fieldLabel = domain.displayTitle || domain.title;
   const skillNames = userSkillsList.map((s) =>
     typeof s === 'string' ? s : s.name || s.skill_name || ''
@@ -48,58 +49,84 @@ function buildDomainAxes(domain, userSkillsList) {
     return [
       {
         id: 'programming',
-        label: domain.id === 'cybersecurity' ? 'Security Ops' : 'Programming',
+        label:
+          domain.id === 'cybersecurity'
+            ? isAr
+              ? 'العمليات الأمنية'
+              : 'Security Ops'
+            : isAr
+            ? 'البرمجة'
+            : 'Programming',
         baseScore: 62,
         target: 88,
         keywords: ['python', 'java', 'c++', 'react', 'node.js', 'typescript', 'javascript', 'embedded c', 'linux', 'bash', 'computer science', 'software engineering', 'cybersecurity'],
-        tip: `Complete ${fieldLabel} challenges in Skill Testing to strengthen your core implementation score.`
+        tip: isAr
+          ? `أكمل تحديات ${fieldLabel} في صفحة اختبار المهارات لتعزيز درجة التنفيذ البرمجي الأساسية.`
+          : `Complete ${fieldLabel} challenges in Skill Testing to strengthen your core implementation score.`
       },
       {
         id: 'database',
-        label: domain.id === 'cybersecurity' ? 'Network Defense' : 'Database & Data',
+        label:
+          domain.id === 'cybersecurity'
+            ? isAr
+              ? 'دفاع الشبكات'
+              : 'Network Defense'
+            : isAr
+            ? 'قواعد البيانات'
+            : 'Database & Data',
         baseScore: 58,
         target: 84,
         keywords: ['sql', 'database', 'pandas', 'power bi', 'data analysis', 'network security', 'wireshark', 'networking', 'cloud'],
-        tip: `Master ${domain.skills[1] || 'core data & system architectures'} to close this competency gap.`
+        tip: isAr
+          ? `أتقن ${domain.skills[1] || 'هندسة البيانات والأنظمة'} لسد هذه الفجوة المعرفية.`
+          : `Master ${domain.skills[1] || 'core data & system architectures'} to close this competency gap.`
       },
       {
         id: 'problemSolving',
-        label: 'Problem Solving',
+        label: isAr ? 'حل المشكلات' : 'Problem Solving',
         baseScore: 62,
         target: 86,
         keywords: ['algorithms', 'data structures', 'problem solving', 'machine learning', 'statistics', 'threat analysis', 'docker'],
-        tip: 'Pass Intermediate & Advanced levels in Skill Testing and Technical Interview scenarios.'
+        tip: isAr
+          ? 'اجتز المستويين المتوسط والمتقدم في اختبار المهارات وسيناريوهات المقابلة التقنية.'
+          : 'Pass Intermediate & Advanced levels in Skill Testing and Technical Interview scenarios.'
       },
       {
         id: 'communication',
-        label: 'Communication',
+        label: isAr ? 'التواصل' : 'Communication',
         baseScore: 60,
         target: 85,
         keywords: ['communication', 'agile', 'project management', 'business analysis', 'technical support'],
-        tip: 'Practice HR and Internship sessions in AI Interview (especially Voice mode) to boost clarity.'
+        tip: isAr
+          ? 'تدرّب على مقابلات HR والتدريب العملي في المقابلة الذكية (خصوصاً الوضع الصوتي) لرفع الوضوح.'
+          : 'Practice HR and Internship sessions in AI Interview (especially Voice mode) to boost clarity.'
       },
       {
         id: 'technicalKnowledge',
-        label: 'Domain Mastery',
+        label: isAr ? 'إتقان التخصص' : 'Domain Mastery',
         baseScore: 60,
         target: 85,
         keywords: domain.skills.map((s) => s.toLowerCase()),
-        tip: `Verify ${fieldLabel} credentials in your Profile and pass Technical Interview concept checks.`
+        tip: isAr
+          ? `وثّق شهادات ${fieldLabel} في ملفك الشخصي واجتز فحص المفاهيم في المقابلة التقنية.`
+          : `Verify ${fieldLabel} credentials in your Profile and pass Technical Interview concept checks.`
       },
       {
         id: 'adaptability',
-        label: 'Adaptability',
+        label: isAr ? 'التكيّف والمرونة' : 'Adaptability',
         baseScore: 56,
         target: 80,
         keywords: ['git', 'iot', 'devops', 'rest apis', 'ui/ux', 'cloud', 'linux'],
-        tip: 'Practice both Written & Voice interview tracks to prove cross-functional adaptability.'
+        tip: isAr
+          ? 'جرّب مساري المقابلة الكتابية والصوتية معاً لإثبات مرونتك المهنية.'
+          : 'Practice both Written & Voice interview tracks to prove cross-functional adaptability.'
       }
     ];
   }
 
-  const skill1 = skillNames[0] || domain.skills[0] || `${fieldLabel} Core`;
-  const skill2 = skillNames[1] || domain.skills[1] || 'Applied Methods';
-  const skill3 = skillNames[2] || domain.skills[2] || 'Critical Analysis';
+  const skill1 = skillNames[0] || domain.skills[0] || (isAr ? `أساسيات ${fieldLabel}` : `${fieldLabel} Core`);
+  const skill2 = skillNames[1] || domain.skills[1] || (isAr ? 'الأساليب التطبيقية' : 'Applied Methods');
+  const skill3 = skillNames[2] || domain.skills[2] || (isAr ? 'التحليل النقدي' : 'Critical Analysis');
 
   return [
     {
@@ -108,7 +135,9 @@ function buildDomainAxes(domain, userSkillsList) {
       baseScore: 62,
       target: 88,
       keywords: [skill1.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
-      tip: `Complete ${fieldLabel} assessments in Skill Testing to strengthen your mastery in ${skill1}.`
+      tip: isAr
+        ? `أكمل تقييمات ${fieldLabel} في اختبار المهارات لتعزيز إتقانك في ${skill1}.`
+        : `Complete ${fieldLabel} assessments in Skill Testing to strengthen your mastery in ${skill1}.`
     },
     {
       id: 'coreSkill2',
@@ -116,90 +145,100 @@ function buildDomainAxes(domain, userSkillsList) {
       baseScore: 58,
       target: 84,
       keywords: [skill2.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
-      tip: `Practice applied tasks and case scenarios in ${skill2} to close this skill gap.`
+      tip: isAr
+        ? `تدرّب على المهام التطبيقية ودراسات الحالة في ${skill2} لسد فجوة المهارة.`
+        : `Practice applied tasks and case scenarios in ${skill2} to close this skill gap.`
     },
     {
       id: 'problemSolving',
-      label: 'Critical Analysis',
+      label: isAr ? 'التحليل النقدي' : 'Critical Analysis',
       baseScore: 62,
       target: 85,
       keywords: ['analysis', 'research', 'problem solving', 'strategy', 'criticism', skill3.toLowerCase()],
-      tip: `Pass Intermediate & Advanced levels in ${fieldLabel} Skill Testing and Interview scenarios.`
+      tip: isAr
+        ? `اجتز المستويين المتوسط والمتقدم في اختبار المهارات وسيناريوهات مقابلة ${fieldLabel}.`
+        : `Pass Intermediate & Advanced levels in ${fieldLabel} Skill Testing and Interview scenarios.`
     },
     {
       id: 'communication',
-      label: 'Communication',
+      label: isAr ? 'التواصل' : 'Communication',
       baseScore: 60,
       target: 86,
       keywords: ['communication', 'writing', 'rhetoric', 'speaking', 'presentation', 'translation'],
-      tip: 'Practice Written and Voice sessions in AI Interview to boost clarity and persuasion.'
+      tip: isAr
+        ? 'تدرّب على الجلسات الكتابية والصوتية في المقابلة الذكية لرفع الوضوح والإقناع.'
+        : 'Practice Written and Voice sessions in AI Interview to boost clarity and persuasion.'
     },
     {
       id: 'technicalKnowledge',
-      label: 'Domain Knowledge',
+      label: isAr ? 'المعرفة التخصصية' : 'Domain Knowledge',
       baseScore: 60,
       target: 84,
       keywords: [fieldLabel.toLowerCase(), ...domain.skills.map((s) => s.toLowerCase())],
-      tip: `Verify ${fieldLabel} credentials in your Profile and pass domain concept checks.`
+      tip: isAr
+        ? `وثّق شهادات ${fieldLabel} في ملفك الشخصي واجتز فحوصات المفاهيم التخصصية.`
+        : `Verify ${fieldLabel} credentials in your Profile and pass domain concept checks.`
     },
     {
       id: 'adaptability',
-      label: 'Adaptability',
+      label: isAr ? 'التكيّف والمرونة' : 'Adaptability',
       baseScore: 56,
       target: 80,
       keywords: ['project', 'management', 'team', 'leadership', 'localization'],
-      tip: 'Practice multiple interview tracks and formats to prove career versatility.'
+      tip: isAr
+        ? 'تدرّب على مسارات وصيغ مقابلات متعددة لإثبات تنوّع قدراتك المهنية.'
+        : 'Practice multiple interview tracks and formats to prove career versatility.'
     }
   ];
 }
 
-function buildDomainTreeNodes(domain, axes) {
+function buildDomainTreeNodes(domain, axes, isAr) {
   const fieldLabel = domain.displayTitle || domain.title;
   return [
     {
       id: 'node-profile',
-      tier: 'STAGE 01 · FOUNDATION',
-      title: `${fieldLabel} Profile Calibration`,
+      tier: isAr ? 'المرحلة 01 · التأسيس' : 'STAGE 01 · FOUNDATION',
+      title: isAr ? `معايرة الملف الشخصي لتخصص ${fieldLabel}` : `${fieldLabel} Profile Calibration`,
       axisId: 'technicalKnowledge',
       source: 'profile',
       boost: 6
     },
     {
       id: 'node-assess-beg',
-      tier: 'STAGE 02 · DIAGNOSTIC',
-      title: `Beginner & Intermediate ${fieldLabel} Exam`,
+      tier: isAr ? 'المرحلة 02 · التشخيص' : 'STAGE 02 · DIAGNOSTIC',
+      title: isAr ? `اختبار ${fieldLabel} (مبتدئ ومتوسط)` : `Beginner & Intermediate ${fieldLabel} Exam`,
       axisId: axes[0].id,
       source: 'assessment',
       boost: 9
     },
     {
       id: 'node-db',
-      tier: 'STAGE 03 · APPLIED CORE',
-      title: `${domain.skills[1] || fieldLabel} Mastery`,
+      tier: isAr ? 'المرحلة 03 · التطبيق العملي' : 'STAGE 03 · APPLIED CORE',
+      title: isAr ? `إتقان ${domain.skills[1] || fieldLabel}` : `${domain.skills[1] || fieldLabel} Mastery`,
       axisId: axes[1].id,
       source: 'manual',
       boost: 8
     },
     {
       id: 'node-interview-tech',
-      tier: 'STAGE 04 · AI INTERVIEW',
-      title: `${fieldLabel} & HR Mock Simulation`,
+      tier: isAr ? 'المرحلة 04 · المقابلة الذكية' : 'STAGE 04 · AI INTERVIEW',
+      title: isAr ? `محاكاة مقابلة ${fieldLabel} و HR` : `${fieldLabel} & HR Mock Simulation`,
       axisId: 'communication',
       source: 'interview',
       boost: 10
     },
     {
       id: 'node-assess-adv',
-      tier: 'STAGE 05 · MASTERY',
-      title: `Advanced & Expert ${fieldLabel} Levels`,
+      tier: isAr ? 'المرحلة 05 · الاحتراف' : 'STAGE 05 · MASTERY',
+      title: isAr ? `مستويات ${fieldLabel} المتقدمة والخبيرة` : `Advanced & Expert ${fieldLabel} Levels`,
       axisId: 'problemSolving',
       source: 'assessment-adv',
       boost: 9
     },
     {
       id: 'node-adapt',
-      tier: 'STAGE 06 · CAREER READY',
-      title: `Professional ${fieldLabel} Readiness`,
+      tier: isAr ? 'المرحلة 06 · الجاهزية المهنية' : 'STAGE 06 · CAREER READY',
+      title: isAr ? `الجاهزية المهنية الكاملة في ${fieldLabel}` : `Professional ${fieldLabel} Readiness`,
       axisId: 'adaptability',
       source: 'manual',
       boost: 10
@@ -208,6 +247,8 @@ function buildDomainTreeNodes(domain, axes) {
 }
 
 function SkillTree({ onNavigate }) {
+  const { isAr } = useLanguage();
+
   const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
@@ -221,7 +262,6 @@ function SkillTree({ onNavigate }) {
   const [dbXp, setDbXp] = useState(null);
   const [syncingSkill, setSyncingSkill] = useState(false);
 
-  // Sync live MySQL metrics from Profile, Assessments, Interviews & Dashboard
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
@@ -264,17 +304,16 @@ function SkillTree({ onNavigate }) {
   );
 
   const baseAxes = useMemo(
-    () => buildDomainAxes(domain, userSkillsArray),
-    [domain, userSkillsArray]
+    () => buildDomainAxes(domain, userSkillsArray, isAr),
+    [domain, userSkillsArray, isAr]
   );
 
   const initialTreeNodes = useMemo(
-    () => buildDomainTreeNodes(domain, baseAxes),
-    [domain, baseAxes]
+    () => buildDomainTreeNodes(domain, baseAxes, isAr),
+    [domain, baseAxes, isAr]
   );
 
   const liveMetrics = useMemo(() => {
-    // 1. Assessments from MySQL (with localStorage fallback)
     let totalPassedLevels = 0;
     let highestExamScore = 0;
 
@@ -298,7 +337,6 @@ function SkillTree({ onNavigate }) {
       });
     }
 
-    // 2. Interviews from MySQL (with localStorage fallback)
     let totalInterviewAttempts = 0;
     let passedInterviewsCount = 0;
     let avgInterviewOverall = 0;
@@ -324,7 +362,6 @@ function SkillTree({ onNavigate }) {
       }
     }
 
-    // 3. Profile skills & verified credentials from MySQL
     const verifiedProofs =
       (Array.isArray(userProfile.educations)
         ? userProfile.educations.filter((e) => Boolean(e.proofName)).length
@@ -468,52 +505,90 @@ function SkillTree({ onNavigate }) {
     return [
       {
         id: 'first-assessment',
-        title: 'First Assessment Verified',
+        title: isAr ? 'توثيق أول اختبار مهارات' : 'First Assessment Verified',
         subtitle: hasAssessment
-          ? `${liveMetrics.totalPassedLevels} level(s) passed · Peak: ${liveMetrics.highestExamScore}%`
+          ? isAr
+            ? `تم اجتياز ${liveMetrics.totalPassedLevels} مستوى · أعلى درجة: ${liveMetrics.highestExamScore}%`
+            : `${liveMetrics.totalPassedLevels} level(s) passed · Peak: ${liveMetrics.highestExamScore}%`
+          : isAr
+          ? `اجتز أول مستوى في ${fieldLabel} داخل اختبار المهارات`
           : `Pass your first ${fieldLabel} level in Skill Testing`,
         xp: '+150 XP',
         icon: Award,
         tone: 'gold',
         unlocked: hasAssessment,
-        statusText: hasAssessment ? 'Synced with MySQL Assessments' : 'Complete 1 exam in Skill Testing'
+        statusText: hasAssessment
+          ? isAr
+            ? 'متزامن مع اختبارات MySQL'
+            : 'Synced with MySQL Assessments'
+          : isAr
+          ? 'أكمل اختباراً واحداً في اختبار المهارات'
+          : 'Complete 1 exam in Skill Testing'
       },
       {
         id: 'streak-4',
-        title: 'Active Career Momentum',
-        subtitle: 'Consistent profile & assessment activity',
+        title: isAr ? 'زخم مهني مستمر' : 'Active Career Momentum',
+        subtitle: isAr
+          ? 'نشاط متواصل في الملف الشخصي والتقييمات'
+          : 'Consistent profile & assessment activity',
         xp: '+120 XP',
         icon: Flame,
         tone: 'orange',
         unlocked: hasStreak,
-        statusText: hasStreak ? 'Active Streak' : 'Start practicing to ignite streak'
+        statusText: hasStreak
+          ? isAr
+            ? 'سلسلة نشاط فعّالة'
+            : 'Active Streak'
+          : isAr
+          ? 'ابدأ التدريب لتفعيل السلسلة'
+          : 'Start practicing to ignite streak'
       },
       {
         id: 'interview-done',
-        title: 'AI Interview Ready',
+        title: isAr ? 'جاهز للمقابلات الذكية' : 'AI Interview Ready',
         subtitle: hasInterview
-          ? `${liveMetrics.totalInterviewAttempts} response(s) · Avg: ${liveMetrics.avgInterviewOverall}%`
+          ? isAr
+            ? `${liveMetrics.totalInterviewAttempts} إجابة · المتوسط: ${liveMetrics.avgInterviewOverall}%`
+            : `${liveMetrics.totalInterviewAttempts} response(s) · Avg: ${liveMetrics.avgInterviewOverall}%`
+          : isAr
+          ? `أكمل إجابة في ${fieldLabel} داخل المقابلة الذكية`
           : `Complete a ${fieldLabel} answer in AI Interview`,
         xp: '+200 XP',
         icon: Target,
         tone: 'purple',
         unlocked: hasInterview,
-        statusText: hasInterview ? 'Synced with MySQL Interviews' : 'Practice 1 interview question'
+        statusText: hasInterview
+          ? isAr
+            ? 'متزامن مع مقابلات MySQL'
+            : 'Synced with MySQL Interviews'
+          : isAr
+          ? 'تدرّب على سؤال مقابلة واحد'
+          : 'Practice 1 interview question'
       },
       {
         id: 'skill-boost',
-        title: 'Competency Growth (+20%)',
+        title: isAr ? 'نمو الكفاءة (+20%)' : 'Competency Growth (+20%)',
         subtitle: hasImprovement
-          ? `Verified skill progression in ${fieldLabel}`
+          ? isAr
+            ? `تقدم موثق في مهارات ${fieldLabel}`
+            : `Verified skill progression in ${fieldLabel}`
+          : isAr
+          ? 'اجتز مستويين أو وثّق شهاداتك في الملف الشخصي'
           : 'Pass 2+ levels or verify profile credentials',
         xp: '+300 XP',
         icon: TrendingUp,
         tone: 'green',
         unlocked: hasImprovement,
-        statusText: hasImprovement ? 'Milestone Reached' : 'In Progress'
+        statusText: hasImprovement
+          ? isAr
+            ? 'تم تحقيق الإنجاز'
+            : 'Milestone Reached'
+          : isAr
+          ? 'قيد التنفيذ'
+          : 'In Progress'
       }
     ];
-  }, [liveMetrics, fieldLabel]);
+  }, [liveMetrics, fieldLabel, isAr]);
 
   const unlockedBadgesCount = badgesList.filter((b) => b.unlocked).length;
   const computedXp =
@@ -557,7 +632,6 @@ function SkillTree({ onNavigate }) {
       [axis.id]: Math.min(18, (prev[axis.id] || 0) + 5)
     }));
 
-    // Persist +5% proficiency boost to MySQL user_skills if matching skill exists
     const token = localStorage.getItem('pathfinder_token');
     if (!token || userSkillsArray.length === 0) return;
 
@@ -640,7 +714,7 @@ function SkillTree({ onNavigate }) {
     .join(' ');
 
   return (
-    <div className="skilltree-page-wrapper">
+    <div className="skilltree-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="st-bg-glow st-bg-glow-1" />
       <div className="st-bg-glow st-bg-glow-2" />
 
@@ -649,7 +723,11 @@ function SkillTree({ onNavigate }) {
           <div className="st-header-left">
             <div className="st-eyebrow-pill">
               <Sparkles size={13} />
-              <span>COMPETENCY ANALYTICS · {fieldLabel.toUpperCase()}</span>
+              <span>
+                {isAr
+                  ? `تحليلات الكفاءات · ${fieldLabel}`
+                  : `COMPETENCY ANALYTICS · ${fieldLabel.toUpperCase()}`}
+              </span>
             </div>
 
             <div className="st-title-row">
@@ -658,10 +736,20 @@ function SkillTree({ onNavigate }) {
               </div>
               <div>
                 <h1 className="st-page-title">
-                  Skill Tree & <span>Progress</span>
+                  {isAr ? (
+                    <>
+                      شجرة المهارات <span>والتقدم</span>
+                    </>
+                  ) : (
+                    <>
+                      Skill Tree & <span>Progress</span>
+                    </>
+                  )}
                 </h1>
                 <p className="st-page-subtitle">
-                  Live {fieldLabel} competency radar, MySQL gap diagnostics, and milestone progression.
+                  {isAr
+                    ? `رادار كفاءات ${fieldLabel} المباشر، تشخيص الفجوات من MySQL، وتتبع الإنجازات.`
+                    : `Live ${fieldLabel} competency radar, MySQL gap diagnostics, and milestone progression.`}
                 </p>
               </div>
             </div>
@@ -671,7 +759,7 @@ function SkillTree({ onNavigate }) {
             <div className="st-kpi-pill">
               <Sparkles size={16} />
               <div>
-                <span>AI READINESS</span>
+                <span>{isAr ? 'جاهزية الذكاء الاصطناعي' : 'AI READINESS'}</span>
                 <strong>{averageReadiness}%</strong>
               </div>
             </div>
@@ -679,7 +767,7 @@ function SkillTree({ onNavigate }) {
             <div className="st-kpi-pill">
               <Trophy size={16} />
               <div>
-                <span>BADGES EARNED</span>
+                <span>{isAr ? 'الأوسمة المكتسبة' : 'BADGES EARNED'}</span>
                 <strong>{unlockedBadgesCount} / {badgesList.length}</strong>
               </div>
             </div>
@@ -691,7 +779,7 @@ function SkillTree({ onNavigate }) {
                 onClick={() => onNavigate('assessments')}
               >
                 <Play size={14} />
-                <span>Boost Skills</span>
+                <span>{isAr ? 'طوّر مهاراتك' : 'Boost Skills'}</span>
               </button>
             )}
           </div>
@@ -701,9 +789,13 @@ function SkillTree({ onNavigate }) {
           <div className="st-sync-item">
             <Brain size={15} />
             <span>
-              <strong>Skill Testing:</strong>{' '}
+              <strong>{isAr ? 'اختبار المهارات:' : 'Skill Testing:'}</strong>{' '}
               {liveMetrics.totalPassedLevels > 0
-                ? `${liveMetrics.totalPassedLevels} Level(s) Passed (Best: ${liveMetrics.highestExamScore}%)`
+                ? isAr
+                  ? `تم اجتياز ${liveMetrics.totalPassedLevels} مستوى (الأعلى: ${liveMetrics.highestExamScore}%)`
+                  : `${liveMetrics.totalPassedLevels} Level(s) Passed (Best: ${liveMetrics.highestExamScore}%)`
+                : isAr
+                ? `جاهز لبدء مستويات ${fieldLabel}`
                 : `Ready to start ${fieldLabel} levels`}
             </span>
           </div>
@@ -711,9 +803,13 @@ function SkillTree({ onNavigate }) {
           <div className="st-sync-item">
             <Mic size={15} />
             <span>
-              <strong>AI Interview:</strong>{' '}
+              <strong>{isAr ? 'المقابلة الذكية:' : 'AI Interview:'}</strong>{' '}
               {liveMetrics.totalInterviewAttempts > 0
-                ? `${liveMetrics.totalInterviewAttempts} Answer(s) · Avg ${liveMetrics.avgInterviewOverall}%`
+                ? isAr
+                  ? `${liveMetrics.totalInterviewAttempts} إجابة · المتوسط ${liveMetrics.avgInterviewOverall}%`
+                  : `${liveMetrics.totalInterviewAttempts} Answer(s) · Avg ${liveMetrics.avgInterviewOverall}%`
+                : isAr
+                ? 'جاهز للتدريب الكتابي أو الصوتي'
                 : 'Ready to practice Written or Voice'}
             </span>
           </div>
@@ -721,7 +817,10 @@ function SkillTree({ onNavigate }) {
           <div className="st-sync-item">
             <ShieldCheck size={15} />
             <span>
-              <strong>MySQL Profile:</strong> {liveMetrics.userSkillsCount} Skills · {liveMetrics.verifiedProofs} Verified Credentials
+              <strong>{isAr ? 'ملف MySQL:' : 'MySQL Profile:'}</strong>{' '}
+              {isAr
+                ? `${liveMetrics.userSkillsCount} مهارات · ${liveMetrics.verifiedProofs} شهادات موثقة`
+                : `${liveMetrics.userSkillsCount} Skills · ${liveMetrics.verifiedProofs} Verified Credentials`}
             </span>
           </div>
         </div>
@@ -730,10 +829,14 @@ function SkillTree({ onNavigate }) {
           <section className="st-card st-radar-card">
             <div className="st-card-top-row">
               <div>
-                <span className="st-kicker">COMPETENCY RADAR</span>
-                <h2 className="st-card-title">{fieldLabel} Skills Radar</h2>
+                <span className="st-kicker">{isAr ? 'رادار الكفاءات' : 'COMPETENCY RADAR'}</span>
+                <h2 className="st-card-title">
+                  {isAr ? `رادار مهارات ${fieldLabel}` : `${fieldLabel} Skills Radar`}
+                </h2>
                 <p className="st-card-hint">
-                  Click any skill node to inspect gap diagnostics and recommended actions.
+                  {isAr
+                    ? 'انقر على أي نقطة مهارة لفحص تحليل الفجوة والإجراءات الموصى بها.'
+                    : 'Click any skill node to inspect gap diagnostics and recommended actions.'}
                 </p>
               </div>
 
@@ -744,7 +847,15 @@ function SkillTree({ onNavigate }) {
                   onClick={() => setShowTargetOverlay(!showTargetOverlay)}
                 >
                   <SlidersHorizontal size={13} />
-                  <span>{showTargetOverlay ? 'Hide Role Target' : 'Compare Role Target'}</span>
+                  <span>
+                    {showTargetOverlay
+                      ? isAr
+                        ? 'إخفاء معيار الدور'
+                        : 'Hide Role Target'
+                      : isAr
+                      ? 'مقارنة بمعيار الدور'
+                      : 'Compare Role Target'}
+                  </span>
                 </button>
 
                 {(Object.keys(simulatedBoosts).length > 0 ||
@@ -753,7 +864,7 @@ function SkillTree({ onNavigate }) {
                     type="button"
                     className="st-reset-btn"
                     onClick={handleResetSimulation}
-                    title="Reset simulated progress"
+                    title={isAr ? 'إعادة ضبط المحاكاة' : 'Reset simulated progress'}
                   >
                     <RotateCcw size={13} />
                   </button>
@@ -761,7 +872,7 @@ function SkillTree({ onNavigate }) {
               </div>
             </div>
 
-            <div className="st-radar-stage">
+            <div className="st-radar-stage" dir="ltr">
               <svg
                 viewBox={`0 0 ${size} ${size}`}
                 className="st-radar-svg"
@@ -856,13 +967,15 @@ function SkillTree({ onNavigate }) {
                 })}
               </svg>
 
-              <div className="st-radar-legend">
+              <div className="st-radar-legend" dir={isAr ? 'rtl' : 'ltr'}>
                 <span className="legend-item">
-                  <i className="dot-current"></i> Current Proficiency
+                  <i className="dot-current"></i>{' '}
+                  {isAr ? 'مستوى الإتقان الحالي' : 'Current Proficiency'}
                 </span>
                 {showTargetOverlay && (
                   <span className="legend-item">
-                    <i className="dot-target"></i> Role Benchmark
+                    <i className="dot-target"></i>{' '}
+                    {isAr ? 'المعيار المستهدف للوظيفة' : 'Role Benchmark'}
                   </span>
                 )}
               </div>
@@ -871,17 +984,30 @@ function SkillTree({ onNavigate }) {
             <div className="st-axis-inspector">
               <div className="st-inspector-top">
                 <div>
-                  <span className="st-inspector-tag">SELECTED COMPETENCY</span>
+                  <span className="st-inspector-tag">
+                    {isAr ? 'الكفاءة المحددة' : 'SELECTED COMPETENCY'}
+                  </span>
                   <h3>{selectedAxis.label}</h3>
                 </div>
                 <div className="st-inspector-scores">
-                  <span className="curr-pill">Current: {selectedAxis.score}%</span>
-                  <span className="targ-pill">Target: {selectedAxis.target}%</span>
+                  <span className="curr-pill">
+                    {isAr ? `الحالي: ${selectedAxis.score}%` : `Current: ${selectedAxis.score}%`}
+                  </span>
+                  <span className="targ-pill">
+                    {isAr ? `المستهدف: ${selectedAxis.target}%` : `Target: ${selectedAxis.target}%`}
+                  </span>
                 </div>
               </div>
 
               <p className="st-inspector-tip">
-                <Lightbulb size={14} style={{ verticalAlign: 'middle', marginRight: 5, color: '#6847F5' }} />
+                <Lightbulb
+                  size={14}
+                  style={{
+                    verticalAlign: 'middle',
+                    marginInlineEnd: 5,
+                    color: '#6847F5'
+                  }}
+                />
                 {selectedAxis.tip}
               </p>
 
@@ -893,7 +1019,15 @@ function SkillTree({ onNavigate }) {
                   disabled={syncingSkill}
                 >
                   <Zap size={14} />
-                  <span>{syncingSkill ? 'Syncing...' : '+5% Skill Boost (MySQL)'}</span>
+                  <span>
+                    {syncingSkill
+                      ? isAr
+                        ? 'جارٍ المزامنة...'
+                        : 'Syncing...'
+                      : isAr
+                      ? '+5% تعزيز المهارة (MySQL)'
+                      : '+5% Skill Boost (MySQL)'}
+                  </span>
                 </button>
 
                 {onNavigate && (
@@ -903,7 +1037,7 @@ function SkillTree({ onNavigate }) {
                       className="st-link-test-btn"
                       onClick={() => onNavigate('assessments')}
                     >
-                      <span>Skill Testing</span>
+                      <span>{isAr ? 'اختبار المهارات' : 'Skill Testing'}</span>
                       <ArrowRight size={14} />
                     </button>
 
@@ -912,7 +1046,7 @@ function SkillTree({ onNavigate }) {
                       className="st-link-test-btn"
                       onClick={() => onNavigate('interviews')}
                     >
-                      <span>AI Interview</span>
+                      <span>{isAr ? 'المقابلة الذكية' : 'AI Interview'}</span>
                       <ArrowRight size={14} />
                     </button>
                   </>
@@ -925,8 +1059,10 @@ function SkillTree({ onNavigate }) {
             <div className="st-card st-achievements-card">
               <div className="st-card-top-row">
                 <div>
-                  <span className="st-kicker">REWARDS & MILESTONES</span>
-                  <h2 className="st-card-title">Achievements</h2>
+                  <span className="st-kicker">
+                    {isAr ? 'المكافآت والإنجازات' : 'REWARDS & MILESTONES'}
+                  </span>
+                  <h2 className="st-card-title">{isAr ? 'الأوسمة' : 'Achievements'}</h2>
                 </div>
                 <span className="st-xp-total">{displayXp} XP</span>
               </div>
@@ -951,7 +1087,7 @@ function SkillTree({ onNavigate }) {
                         <span>{badge.subtitle}</span>
                       </div>
                       <span className="st-badge-xp">
-                        {badge.unlocked ? badge.xp : 'Locked'}
+                        {badge.unlocked ? badge.xp : isAr ? 'مغلق' : 'Locked'}
                       </span>
                     </div>
                   );
@@ -974,9 +1110,15 @@ function SkillTree({ onNavigate }) {
               <div className="st-card-top-row">
                 <div className="st-gap-heading">
                   <AlertTriangle size={16} />
-                  <h2 className="st-card-title">Skill Gap Analysis</h2>
+                  <h2 className="st-card-title">
+                    {isAr ? 'تحليل فجوات المهارات' : 'Skill Gap Analysis'}
+                  </h2>
                 </div>
-                <span className="st-gap-count">{prioritizedGaps.length} Focus Areas</span>
+                <span className="st-gap-count">
+                  {isAr
+                    ? `${prioritizedGaps.length} مجالات للتركيز`
+                    : `${prioritizedGaps.length} Focus Areas`}
+                </span>
               </div>
 
               <div className="st-gaps-list">
@@ -988,7 +1130,9 @@ function SkillTree({ onNavigate }) {
                   >
                     <div className="st-gap-item-top">
                       <strong>{item.label}</strong>
-                      <span className="st-gap-delta">-{item.gap}% to target</span>
+                      <span className="st-gap-delta">
+                        {isAr ? `-${item.gap}% للوصول للهدف` : `-${item.gap}% to target`}
+                      </span>
                     </div>
                     <div className="st-gap-progress-track">
                       <div
@@ -998,7 +1142,7 @@ function SkillTree({ onNavigate }) {
                       <div
                         className="st-gap-target-marker"
                         style={{ left: `${item.target}%` }}
-                        title={`Target: ${item.target}%`}
+                        title={isAr ? `الهدف: ${item.target}%` : `Target: ${item.target}%`}
                       ></div>
                     </div>
                   </div>
@@ -1013,10 +1157,16 @@ function SkillTree({ onNavigate }) {
             <div>
               <div className="st-tree-title-row">
                 <Layers size={18} />
-                <h2 className="st-card-title">Interactive Skill Progression Tree</h2>
+                <h2 className="st-card-title">
+                  {isAr
+                    ? 'شجرة التقدم التفاعلية للمهارات'
+                    : 'Interactive Skill Progression Tree'}
+                </h2>
               </div>
               <p className="st-card-hint">
-                Synced with MySQL exams and interviews — click any milestone node to toggle status.
+                {isAr
+                  ? 'متزامنة مع اختبارات ومقابلات MySQL — انقر على أي مرحلة لتبديل حالتها.'
+                  : 'Synced with MySQL exams and interviews — click any milestone node to toggle status.'}
               </p>
             </div>
 
@@ -1029,7 +1179,7 @@ function SkillTree({ onNavigate }) {
                     onClick={() => onNavigate('assessments')}
                   >
                     <Brain size={15} />
-                    <span>Skill Testing</span>
+                    <span>{isAr ? 'اختبار المهارات' : 'Skill Testing'}</span>
                   </button>
                   <button
                     type="button"
@@ -1037,14 +1187,14 @@ function SkillTree({ onNavigate }) {
                     onClick={() => onNavigate('interviews')}
                   >
                     <Compass size={15} />
-                    <span>AI Interview</span>
+                    <span>{isAr ? 'المقابلة الذكية' : 'AI Interview'}</span>
                   </button>
                   <button
                     type="button"
                     className="st-nav-outline-btn"
                     onClick={() => onNavigate('dashboard')}
                   >
-                    <span>Dashboard</span>
+                    <span>{isAr ? 'لوحة التحكم' : 'Dashboard'}</span>
                     <ArrowRight size={15} />
                   </button>
                 </>
@@ -1064,7 +1214,9 @@ function SkillTree({ onNavigate }) {
                 >
                   <div className="st-node-top">
                     <span className="st-node-tier">{node.tier}</span>
-                    <span className="st-node-xp">+{node.boost}% Radar</span>
+                    <span className="st-node-xp">
+                      {isAr ? `+${node.boost}% رادار` : `+${node.boost}% Radar`}
+                    </span>
                   </div>
 
                   <h3 className="st-node-title">{node.title}</h3>
@@ -1073,15 +1225,17 @@ function SkillTree({ onNavigate }) {
                     <span className="st-node-status-pill">
                       {isCompleted ? (
                         <>
-                          <CheckCircle2 size={13} /> Completed
+                          <CheckCircle2 size={13} /> {isAr ? 'مكتمل' : 'Completed'}
                         </>
                       ) : isInProgress ? (
                         <>
-                          <Zap size={13} /> In Progress (Click to Complete)
+                          <Zap size={13} />{' '}
+                          {isAr ? 'قيد التنفيذ (انقر للإتمام)' : 'In Progress (Click to Complete)'}
                         </>
                       ) : (
                         <>
-                          <Lock size={13} /> Locked (Click to Unlock)
+                          <Lock size={13} />{' '}
+                          {isAr ? 'مغلق (انقر للفتح)' : 'Locked (Click to Unlock)'}
                         </>
                       )}
                     </span>

@@ -37,13 +37,24 @@ import {
   updateProfileApi,
   getAssessmentsApi,
   getInterviewsApi,
-  getRoadmapApi
+  getRoadmapApi,
+  getPortfolioApi,
+  savePortfolioApi
 } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './DigitalPortfolio.css';
 
 const PORTFOLIO_STORAGE_KEY = 'pathfinder_digital_portfolio_v2';
 
 function DigitalPortfolio({ onNavigate }) {
+  const langCtx = useLanguage() || {};
+  const isAr =
+    Boolean(langCtx.isAr) ||
+    langCtx.lang === 'ar' ||
+    langCtx.language === 'ar' ||
+    document.documentElement.dir === 'rtl' ||
+    localStorage.getItem('pathfinder_lang') === 'ar';
+
   const [userProfile, setUserProfile] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
@@ -56,6 +67,32 @@ function DigitalPortfolio({ onNavigate }) {
   const [dbInterviews, setDbInterviews] = useState(null);
   const [dbRoadmapTracks, setDbRoadmapTracks] = useState(null);
 
+  const [portfolioPrefs, setPortfolioPrefs] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PORTFOLIO_STORAGE_KEY));
+      if (raw && typeof raw === 'object') {
+        return {
+          isPublic: Boolean(raw.isPublic),
+          customProjects: Array.isArray(raw.customProjects) ? raw.customProjects : [],
+          linkedinUrl: raw.linkedinUrl || '',
+          githubUrl: raw.githubUrl || '',
+          executiveSummary: raw.executiveSummary || '',
+          availability: raw.availability || 'Open to Opportunities'
+        };
+      }
+    } catch {
+      // Fallback defaults
+    }
+    return {
+      isPublic: false,
+      customProjects: [],
+      linkedinUrl: '',
+      githubUrl: '',
+      executiveSummary: '',
+      availability: 'Open to Opportunities'
+    };
+  });
+
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
@@ -64,8 +101,9 @@ function DigitalPortfolio({ onNavigate }) {
       getProfileApi(),
       getAssessmentsApi(),
       getInterviewsApi(),
-      getRoadmapApi()
-    ]).then(([profRes, assessRes, intRes, roadRes]) => {
+      getRoadmapApi(),
+      getPortfolioApi()
+    ]).then(([profRes, assessRes, intRes, roadRes, portRes]) => {
       if (profRes.status === 'fulfilled' && profRes.value?.user) {
         setUserProfile(profRes.value.user);
         localStorage.setItem('pathfinder_user', JSON.stringify(profRes.value.user));
@@ -79,8 +117,34 @@ function DigitalPortfolio({ onNavigate }) {
       if (roadRes.status === 'fulfilled' && roadRes.value?.tracks) {
         setDbRoadmapTracks(roadRes.value.tracks);
       }
+      if (portRes.status === 'fulfilled' && portRes.value?.portfolio) {
+        setPortfolioPrefs((prev) => {
+          const merged = { ...prev, ...portRes.value.portfolio };
+          localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
     });
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioPrefs));
+    } catch (error) {
+      console.error('Could not save digital portfolio settings:', error);
+    }
+
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) return;
+
+    const timeoutId = setTimeout(() => {
+      savePortfolioApi(portfolioPrefs).catch((err) =>
+        console.error('MySQL portfolio sync warning:', err)
+      );
+    }, 600);
+
+    return () => clearTimeout(timeoutId);
+  }, [portfolioPrefs]);
 
   const domain = useMemo(() => resolveUserDomain(userProfile), [userProfile]);
   const fieldLabel = domain.displayTitle || domain.title;
@@ -100,47 +164,6 @@ function DigitalPortfolio({ onNavigate }) {
     }
   }, [dbRoadmapTracks]);
 
-  const [portfolioPrefs, setPortfolioPrefs] = useState(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(PORTFOLIO_STORAGE_KEY));
-      if (raw && typeof raw === 'object') {
-        return {
-          isPublic: Boolean(raw.isPublic),
-          customProjects: Array.isArray(raw.customProjects) ? raw.customProjects : [],
-          linkedinUrl: raw.linkedinUrl || '',
-          githubUrl: raw.githubUrl || '',
-          executiveSummary: raw.executiveSummary || '',
-          availability: raw.availability || 'Open to Opportunities'
-        };
-      }
-    } catch {
-      return {
-        isPublic: false,
-        customProjects: [],
-        linkedinUrl: '',
-        githubUrl: '',
-        executiveSummary: '',
-        availability: 'Open to Opportunities'
-      };
-    }
-    return {
-      isPublic: false,
-      customProjects: [],
-      linkedinUrl: '',
-      githubUrl: '',
-      executiveSummary: '',
-      availability: 'Open to Opportunities'
-    };
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioPrefs));
-    } catch (error) {
-      console.error('Could not save digital portfolio settings:', error);
-    }
-  }, [portfolioPrefs]);
-
   const [recruiterPreview, setRecruiterPreview] = useState(false);
   const [activeTab, setActiveTab] = useState('skills');
   const [copiedNotice, setCopiedNotice] = useState('');
@@ -158,9 +181,12 @@ function DigitalPortfolio({ onNavigate }) {
 
   const [targetRoleInput, setTargetRoleInput] = useState('');
 
-  const displayName = userProfile.fullName || 'Candidate';
+  const displayName = userProfile.fullName || (isAr ? 'المرشح' : 'Candidate');
   const displayEmail = userProfile.email || '';
-  const displayGoal = userProfile.goal || userProfile.careerGoal || 'Career Development';
+  const displayGoal =
+    userProfile.goal ||
+    userProfile.careerGoal ||
+    (isAr ? 'التطوير المهني' : 'Career Development');
   const displayHeadline = userProfile.fieldOfStudy
     ? `${userProfile.fieldOfStudy} · ${displayGoal}`
     : `${fieldLabel} · ${displayGoal}`;
@@ -185,7 +211,6 @@ function DigitalPortfolio({ onNavigate }) {
 
   const portfolioUrl = `https://pathfinder-ai.app/p/${portfolioSlug || 'candidate'}`;
 
-  // 100% REAL METRICS FROM MYSQL (NO FAKE FALLBACKS)
   const assessmentAvg = Number(dbAssessments?.summary?.averageScore || 0);
   const totalPassedExams = Number(dbAssessments?.summary?.totalPassed || 0);
   const interviewAvg = Number(dbInterviews?.summary?.averageScore || 0);
@@ -202,7 +227,6 @@ function DigitalPortfolio({ onNavigate }) {
 
   const profileCompletion = Number(userProfile.completionPercentage || 0);
 
-  // Real weighted Readiness Index (0% if nothing done yet)
   const readinessIndex = useMemo(() => {
     const profilePart = profileCompletion * 0.25;
     const examPart = totalPassedExams > 0 ? assessmentAvg * 0.35 : 0;
@@ -217,15 +241,25 @@ function DigitalPortfolio({ onNavigate }) {
       return userProfile.bio;
     }
     const userSkills = Array.isArray(userProfile.skills) ? userProfile.skills : [];
+    const skillNames = userSkills
+      .slice(0, 3)
+      .map((s) => (typeof s === 'string' ? s : s.name))
+      .join(isAr ? '، ' : ', ');
+
+    if (isAr) {
+      const skillText =
+        userSkills.length > 0
+          ? `مع التركيز على مهارات ${skillNames}`
+          : `وبناء الكفاءات الأساسية في ${fieldLabel}`;
+      return `مرشح متخصص في ${fieldLabel} (${displayGoal}) ${skillText}. يتتبع تقدمه المهني الموثق عبر منصة PATHFINDER AI (أتمّ ${roadmapCompletedDays} يوم من خريطة التعلم واجتاز ${totalPassedExams} اختبار مهارات).`;
+    }
+
     const skillText =
       userSkills.length > 0
-        ? `focusing on ${userSkills
-            .slice(0, 3)
-            .map((s) => (typeof s === 'string' ? s : s.name))
-            .join(', ')}`
+        ? `focusing on ${skillNames}`
         : `building core competencies in ${fieldLabel}`;
     return `${fieldLabel} candidate (${displayGoal}) ${skillText}. Currently tracking verified progress through PATHFINDER AI (${roadmapCompletedDays} roadmap day(s) completed, ${totalPassedExams} assessment(s) passed).`;
-  }, [portfolioPrefs.executiveSummary, userProfile.bio, userProfile.skills, fieldLabel, displayGoal, roadmapCompletedDays, totalPassedExams]);
+  }, [portfolioPrefs.executiveSummary, userProfile.bio, userProfile.skills, fieldLabel, displayGoal, roadmapCompletedDays, totalPassedExams, isAr]);
 
   const handlePolishExecutiveSummary = () => {
     const userSkills = Array.isArray(userProfile.skills) ? userProfile.skills : [];
@@ -234,8 +268,22 @@ function DigitalPortfolio({ onNavigate }) {
         ? userSkills
             .slice(0, 4)
             .map((s) => (typeof s === 'string' ? s : s.name))
-            .join(', ')
+            .join(isAr ? '، ' : ', ')
         : fieldLabel;
+
+    if (isAr) {
+      const examEvidenceAr =
+        totalPassedExams > 0
+          ? `مع اجتياز ${totalPassedExams} تقييم مهارات موثق بمتوسط ${assessmentAvg}%`
+          : 'ويعمل بنشاط على بناء شهادات تقييم موثقة';
+      const polishedAr = `مرشح طموح في مجال ${fieldLabel} يستهدف فرص "${displayGoal}". متمكن في ${topSkills}، ${examEvidenceAr} وأتمّ ${roadmapCompletedDays} مرحلة تعليمية عملية.`;
+      setPortfolioPrefs((prev) => ({
+        ...prev,
+        executiveSummary: polishedAr
+      }));
+      return;
+    }
+
     const examEvidence =
       totalPassedExams > 0
         ? `with ${totalPassedExams} verified assessment(s) averaging ${assessmentAvg}%`
@@ -248,7 +296,6 @@ function DigitalPortfolio({ onNavigate }) {
     }));
   };
 
-  // REAL SKILLS: Only verify a skill if a specific exam matching THAT skill name was passed in MySQL
   const verifiedSkillsList = useMemo(() => {
     const profileSkills = Array.isArray(userProfile.skills) ? userProfile.skills : [];
     const specs =
@@ -286,22 +333,29 @@ function DigitalPortfolio({ onNavigate }) {
       const isVerified = matchedExamScore !== null;
       const declaredPct = level === 'Advanced' ? 85 : level === 'Intermediate' ? 60 : 35;
 
+      const levelLabelAr =
+        level === 'Advanced' ? 'متقدم' : level === 'Intermediate' ? 'متوسط' : 'مبتدئ';
+
       return {
         id: `skill-${idx}`,
         name,
         level,
+        levelLabel: isAr ? levelLabelAr : level,
         verified: isVerified,
         score: isVerified ? matchedExamScore : declaredPct,
         evidence: isVerified
-          ? `MySQL Exam Verified · Score: ${matchedExamScore}%`
+          ? isAr
+            ? `موثّق باختبار MySQL · الدرجة: ${matchedExamScore}%`
+            : `MySQL Exam Verified · Score: ${matchedExamScore}%`
+          : isAr
+          ? `مُصرّح به ذاتياً (${levelLabelAr}) · لم يُختبر بعد`
           : `Self-Reported (${level}) · Not tested yet`
       };
     });
-  }, [userProfile, dbAssessments, domain.id]);
+  }, [userProfile, dbAssessments, domain.id, isAr]);
 
   const verifiedSkillsCount = verifiedSkillsList.filter((s) => s.verified).length;
 
-  // REAL PROJECTS ONLY (Custom added + Profile projects + Completed Day 6 Roadmap projects)
   const projectsList = useMemo(() => {
     const derivedProjects = [];
     const tracks = roadmapState.tracks || {};
@@ -313,10 +367,14 @@ function DigitalPortfolio({ onNavigate }) {
     ) {
       derivedProjects.push({
         id: 'proj-domain-capstone',
-        title: `${fieldLabel} Applied Portfolio Deliverable`,
+        title: isAr
+          ? `مشروع تطبيقي في ${fieldLabel}`
+          : `${fieldLabel} Applied Portfolio Deliverable`,
         tech: domain.skills.slice(0, 3).join(' · '),
-        description: `Completed Day 6 practical case brief and methodology deliverable in ${fieldLabel}.`,
-        impactMetric: 'Roadmap Day 6 Verified',
+        description: isAr
+          ? `إتمام دراسة الحالة العملية ومخرجات اليوم السادس في مسار ${fieldLabel}.`
+          : `Completed Day 6 practical case brief and methodology deliverable in ${fieldLabel}.`,
+        impactMetric: isAr ? 'موثّق · اليوم 6 من الخطة' : 'Roadmap Day 6 Verified',
         verified: true,
         isCustom: false
       });
@@ -325,10 +383,14 @@ function DigitalPortfolio({ onNavigate }) {
     if (Array.isArray(tracks.sql?.completedDays) && tracks.sql.completedDays.includes(6)) {
       derivedProjects.push({
         id: 'proj-sql-capstone',
-        title: 'Relational E-Commerce & KPI Analytics Database',
+        title: isAr
+          ? 'قاعدة بيانات علائقية وتحليل مؤشرات الأداء SQL'
+          : 'Relational E-Commerce & KPI Analytics Database',
         tech: 'SQL · Schema Design · KPI Queries',
-        description: 'Completed Day 6 SQL mini project with JOIN, GROUP BY, and revenue reporting queries.',
-        impactMetric: 'SQL Day 6 Verified',
+        description: isAr
+          ? 'إتمام المشروع المصغر لليوم السادس في SQL باستخدام استعلامات JOIN و GROUP BY.'
+          : 'Completed Day 6 SQL mini project with JOIN, GROUP BY, and revenue reporting queries.',
+        impactMetric: isAr ? 'موثّق · اليوم 6 SQL' : 'SQL Day 6 Verified',
         verified: true,
         isCustom: false
       });
@@ -337,10 +399,14 @@ function DigitalPortfolio({ onNavigate }) {
     if (Array.isArray(tracks.python?.completedDays) && tracks.python.completedDays.includes(6)) {
       derivedProjects.push({
         id: 'proj-py-capstone',
-        title: 'Automated Student Grade & Outlier Analyzer',
+        title: isAr
+          ? 'محلل درجات الطلاب والقيم المتطرفة بلغة Python'
+          : 'Automated Student Grade & Outlier Analyzer',
         tech: 'Python · OOP · Unit Testing',
-        description: 'Completed Day 6 Python mini project computing statistical distributions.',
-        impactMetric: 'Python Day 6 Verified',
+        description: isAr
+          ? 'إتمام المشروع المصغر لليوم السادس بلغة Python لحساب التوزيعات الإحصائية.'
+          : 'Completed Day 6 Python mini project computing statistical distributions.',
+        impactMetric: isAr ? 'موثّق · اليوم 6 Python' : 'Python Day 6 Verified',
         verified: true,
         isCustom: false
       });
@@ -349,10 +415,14 @@ function DigitalPortfolio({ onNavigate }) {
     if (Array.isArray(tracks.career?.completedDays) && tracks.career.completedDays.includes(6)) {
       derivedProjects.push({
         id: 'proj-career-capstone',
-        title: 'Career Case Pitch & Portfolio Narrative',
+        title: isAr
+          ? 'عرض دراسة الحالة والسرد المهني (STAR)'
+          : 'Career Case Pitch & Portfolio Narrative',
         tech: 'STAR Storytelling · Case Analysis',
-        description: 'Completed Day 6 Career Communication & STAR Prep mini project.',
-        impactMetric: 'Career Day 6 Verified',
+        description: isAr
+          ? 'إتمام المشروع المصغر لليوم السادس في التواصل المهني وتحضير المقابلات.'
+          : 'Completed Day 6 Career Communication & STAR Prep mini project.',
+        impactMetric: isAr ? 'موثّق · اليوم 6 المهني' : 'Career Day 6 Verified',
         verified: true,
         isCustom: false
       });
@@ -363,9 +433,17 @@ function DigitalPortfolio({ onNavigate }) {
       .map((c, idx) => ({
         id: `profile-proj-${idx}`,
         title: c.title,
-        tech: `${fieldLabel} · ${c.issuer || 'Candidate Project'}`,
-        description: `Project added in profile (${c.year || '2026'}).`,
-        impactMetric: c.proofName ? `Proof: ${c.proofName}` : 'Profile Entry',
+        tech: `${fieldLabel} · ${c.issuer || (isAr ? 'مشروع المرشح' : 'Candidate Project')}`,
+        description: isAr
+          ? `مشروع مضاف في الملف الشخصي (${c.year || '2026'}).`
+          : `Project added in profile (${c.year || '2026'}).`,
+        impactMetric: c.proofName
+          ? isAr
+            ? `إثبات: ${c.proofName}`
+            : `Proof: ${c.proofName}`
+          : isAr
+          ? 'مدخل في الملف الشخصي'
+          : 'Profile Entry',
         verified: Boolean(c.proofName),
         repoUrl: '',
         isCustom: false
@@ -376,9 +454,8 @@ function DigitalPortfolio({ onNavigate }) {
       ...userProjectCreds,
       ...derivedProjects
     ];
-  }, [roadmapState, portfolioPrefs.customProjects, userProfile.credentials, domain, fieldLabel]);
+  }, [roadmapState, portfolioPrefs.customProjects, userProfile.credentials, domain, fieldLabel, isAr]);
 
-  // REAL CERTIFICATES, DEGREES & PASSED EXAMS ONLY
   const certificatesList = useMemo(() => {
     const userCreds = Array.isArray(userProfile.credentials) ? userProfile.credentials : [];
     const userEdus = Array.isArray(userProfile.educations) ? userProfile.educations : [];
@@ -395,10 +472,16 @@ function DigitalPortfolio({ onNavigate }) {
         items.push({
           id: `cred-${idx}`,
           title: cred.title,
-          issuer: cred.issuer || 'Issued Organization',
+          issuer: cred.issuer || (isAr ? 'جهة مانحة' : 'Issued Organization'),
           date: cred.year || '2026',
           verified: Boolean(cred.proofName),
-          proofLabel: cred.proofName ? `Document Verified (${cred.proofName})` : 'Unverified Entry (No proof attached)'
+          proofLabel: cred.proofName
+            ? isAr
+              ? `وثيقة موثقة (${cred.proofName})`
+              : `Document Verified (${cred.proofName})`
+            : isAr
+            ? 'مدخل غير موثق (بدون مرفق إثبات)'
+            : 'Unverified Entry (No proof attached)'
         });
       });
 
@@ -407,10 +490,16 @@ function DigitalPortfolio({ onNavigate }) {
         items.push({
           id: `edu-${idx}`,
           title: edu.degree || fieldLabel,
-          issuer: edu.institution || 'Academic Institution',
+          issuer: edu.institution || (isAr ? 'مؤسسة أكاديمية' : 'Academic Institution'),
           date: edu.year || edu.graduationYear || '2026',
           verified: Boolean(edu.proofName),
-          proofLabel: edu.proofName ? `Transcript Verified (${edu.proofName})` : 'Academic Record (Unverified)'
+          proofLabel: edu.proofName
+            ? isAr
+              ? `كشف درجات موثق (${edu.proofName})`
+              : `Transcript Verified (${edu.proofName})`
+            : isAr
+            ? 'سجل أكاديمي (غير موثق)'
+            : 'Academic Record (Unverified)'
         });
       }
     });
@@ -428,19 +517,24 @@ function DigitalPortfolio({ onNavigate }) {
         );
         items.push({
           id: `exam-badge-${specKey}`,
-          title: `PATHFINDER Verified Assessment: ${label}`,
-          issuer: 'PATHFINDER AI Diagnostic Engine (MySQL)',
-          date: `Best Score: ${peakScore}%`,
+          title: isAr
+            ? `تقييم PATHFINDER الموثق: ${label}`
+            : `PATHFINDER Verified Assessment: ${label}`,
+          issuer: isAr
+            ? 'محرك التقييم التشخيصي PATHFINDER AI (MySQL)'
+            : 'PATHFINDER AI Diagnostic Engine (MySQL)',
+          date: isAr ? `أعلى درجة: ${peakScore}%` : `Best Score: ${peakScore}%`,
           verified: true,
-          proofLabel: `${val.passedLevels.length} Level(s) Passed`
+          proofLabel: isAr
+            ? `تم اجتياز ${val.passedLevels.length} مستوى`
+            : `${val.passedLevels.length} Level(s) Passed`
         });
       }
     });
 
     return items;
-  }, [userProfile, domain.id, fieldLabel, dbAssessments]);
+  }, [userProfile, domain.id, fieldLabel, dbAssessments, isAr]);
 
-  // REAL ATS MATCH CALCULATION (NO INFLATED MINIMUMS)
   const activeTargetRole = targetRoleInput.trim() || domain.roles?.[0]?.title || `${fieldLabel} Role`;
 
   const atsAnalysis = useMemo(() => {
@@ -464,8 +558,20 @@ function DigitalPortfolio({ onNavigate }) {
         ? verifiedSkillsList
             .slice(0, 4)
             .map((s) => s.name)
-            .join(', ')
+            .join(isAr ? '، ' : ', ')
         : fieldLabel;
+
+    if (isAr) {
+      const evidenceSentenceAr =
+        totalPassedExams > 0 || projectsList.length > 0
+          ? `يتضمن ملفي المهني ${totalPassedExams} تقييم مهارات موثق${
+              assessmentAvg > 0 ? ` (بمتوسط ${assessmentAvg}%)` : ''
+            } و${projectsList.length} مشروع عملي موثق.`
+          : `أعمل حالياً على بناء ملفي المهني الموثق في ${fieldLabel} وقد أتممت ${roadmapCompletedDays} يوم من التدريب المنظم.`;
+
+      const pitchAr = `السيد/ة مدير التوظيف المحترم/ة،\n\nأتقدم بطلبي هذا للتعبير عن اهتمامي بالانضمام إلى فريقكم في وظيفة ${activeTargetRole}. بفضل خلفيتي الأكاديمية في ${fieldLabel} وخبرتي العملية في ${skillNames}، أتطلع للمساهمة بفعالية في مشاريعكم.\n\n${evidenceSentenceAr}\n\nيمكنكم الاطلاع على ملفي المهني الرقمي المباشر عبر الرابط: ${portfolioUrl}\n\nمع خالص التقدير،\n${displayName}`;
+      return { matchPercent, matchingSkills, pitch: pitchAr };
+    }
 
     const evidenceSentence =
       totalPassedExams > 0 || projectsList.length > 0
@@ -488,7 +594,8 @@ function DigitalPortfolio({ onNavigate }) {
     fieldLabel,
     roadmapCompletedDays,
     portfolioUrl,
-    displayName
+    displayName,
+    isAr
   ]);
 
   const handleToggleVisibility = () => {
@@ -502,7 +609,7 @@ function DigitalPortfolio({ onNavigate }) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(portfolioUrl).catch(() => {});
     }
-    setCopiedNotice('Link Copied!');
+    setCopiedNotice(isAr ? 'تم نسخ الرابط!' : 'Link Copied!');
     setTimeout(() => setCopiedNotice(''), 2500);
   };
 
@@ -535,8 +642,9 @@ function DigitalPortfolio({ onNavigate }) {
       tech: newProject.tech.trim() || fieldLabel,
       description:
         newProject.description.trim() ||
-        'Project added by candidate.',
-      impactMetric: newProject.impactMetric.trim() || 'Candidate Project',
+        (isAr ? 'مشروع مضاف من قبل المرشح.' : 'Project added by candidate.'),
+      impactMetric:
+        newProject.impactMetric.trim() || (isAr ? 'مشروع المرشح' : 'Candidate Project'),
       repoUrl: newProject.repoUrl.trim()
     };
 
@@ -562,12 +670,15 @@ function DigitalPortfolio({ onNavigate }) {
     setShowLinksModal(false);
     try {
       const token = localStorage.getItem('pathfinder_token');
-      if (token && portfolioPrefs.executiveSummary) {
-        const updatedUser = { ...userProfile, bio: portfolioPrefs.executiveSummary };
-        const res = await updateProfileApi(updatedUser);
-        if (res?.user) {
-          setUserProfile(res.user);
-          localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
+      if (token) {
+        await savePortfolioApi(portfolioPrefs);
+        if (portfolioPrefs.executiveSummary) {
+          const updatedUser = { ...userProfile, bio: portfolioPrefs.executiveSummary };
+          const res = await updateProfileApi(updatedUser);
+          if (res?.user) {
+            setUserProfile(res.user);
+            localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
+          }
         }
       }
     } catch {
@@ -589,7 +700,7 @@ function DigitalPortfolio({ onNavigate }) {
     '';
 
   return (
-    <div className="portfolio-page-wrapper">
+    <div className="portfolio-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="dp-bg-glow dp-glow-1" />
       <div className="dp-bg-glow dp-glow-2" />
 
@@ -598,7 +709,11 @@ function DigitalPortfolio({ onNavigate }) {
           <div className="dp-header-left">
             <div className="dp-eyebrow-pill">
               <Sparkles size={13} />
-              <span>LIVE DATA PORTFOLIO · {fieldLabel.toUpperCase()}</span>
+              <span>
+                {isAr
+                  ? `ملف مهني ببيانات حية · ${fieldLabel}`
+                  : `LIVE DATA PORTFOLIO · ${fieldLabel.toUpperCase()}`}
+              </span>
             </div>
 
             <div className="dp-title-row">
@@ -607,41 +722,92 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
               <div>
                 <h1 className="dp-page-title">
-                  Digital <span>Portfolio</span>
+                  {isAr ? (
+                    <>
+                      الملف المهني <span>الرقمي</span>
+                    </>
+                  ) : (
+                    <>
+                      Digital <span>Portfolio</span>
+                    </>
+                  )}
                 </h1>
                 <p className="dp-page-subtitle">
-                  100% real-time sync with MySQL · Reflects your actual completed exams, interviews, roadmap days, and uploaded proofs.
+                  {isAr
+                    ? 'مزامنة حية 100% مع MySQL · يعكس اختباراتك المكتملة ومقابلاتك وأيام خطة التعلم ووثائقك المرفوعة.'
+                    : '100% real-time sync with MySQL · Reflects your actual completed exams, interviews, roadmap days, and uploaded proofs.'}
                 </p>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-end' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              alignItems: isAr ? 'flex-start' : 'flex-end'
+            }}
+          >
             <div className="dp-visibility-pill-box">
-              {recruiterPreview ? <Eye size={15} color="#0284c7" /> : <Edit3 size={15} color="#6847F5" />}
+              {recruiterPreview ? (
+                <Eye size={15} color="#0284c7" />
+              ) : (
+                <Edit3 size={15} color="#6847F5" />
+              )}
               <span>
-                View Mode: <strong>{recruiterPreview ? 'Recruiter CV Preview' : 'Candidate Edit Mode'}</strong>
+                {isAr ? 'وضع العرض:' : 'View Mode:'}{' '}
+                <strong>
+                  {recruiterPreview
+                    ? isAr
+                      ? 'معاينة السيرة الذاتية لمسؤول التوظيف'
+                      : 'Recruiter CV Preview'
+                    : isAr
+                    ? 'وضع تعديل المرشح'
+                    : 'Candidate Edit Mode'}
+                </strong>
               </span>
               <button
                 type="button"
                 className="dp-mini-switch-btn"
                 onClick={() => setRecruiterPreview(!recruiterPreview)}
               >
-                {recruiterPreview ? 'Back to Edit Mode' : 'Preview as Recruiter'}
+                {recruiterPreview
+                  ? isAr
+                    ? 'العودة لوضع التعديل'
+                    : 'Back to Edit Mode'
+                  : isAr
+                  ? 'معاينة كمسؤول توظيف'
+                  : 'Preview as Recruiter'}
               </button>
             </div>
 
             <div className="dp-visibility-pill-box">
               <span className={`dp-status-dot ${portfolioPrefs.isPublic ? 'public' : 'private'}`} />
               <span>
-                Link Access: <strong>{portfolioPrefs.isPublic ? 'Public' : 'Private'}</strong>
+                {isAr ? 'صلاحية الرابط:' : 'Link Access:'}{' '}
+                <strong>
+                  {portfolioPrefs.isPublic
+                    ? isAr
+                      ? 'عام'
+                      : 'Public'
+                    : isAr
+                    ? 'خاص'
+                    : 'Private'}
+                </strong>
               </span>
               <button
                 type="button"
                 className="dp-mini-switch-btn"
                 onClick={handleToggleVisibility}
               >
-                {portfolioPrefs.isPublic ? 'Make Private' : 'Make Public'}
+                {portfolioPrefs.isPublic
+                  ? isAr
+                    ? 'جعله خاصاً'
+                    : 'Make Private'
+                  : isAr
+                  ? 'جعله عاماً'
+                  : 'Make Public'}
               </button>
             </div>
           </div>
@@ -652,7 +818,14 @@ function DigitalPortfolio({ onNavigate }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Eye size={18} color="#38bdf8" />
               <span style={{ fontSize: '0.9rem' }}>
-                <strong>Recruiter Public View Active:</strong> Edit buttons are hidden. Employers see only your real, verified progress.
+                <strong>
+                  {isAr
+                    ? 'معاينة مسؤول التوظيف مفعّلة:'
+                    : 'Recruiter Public View Active:'}
+                </strong>{' '}
+                {isAr
+                  ? 'تم إخفاء أزرار التعديل. يرى أصحاب العمل تقدمك الحقيقي والموثق فقط.'
+                  : 'Edit buttons are hidden. Employers see only your real, verified progress.'}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -662,14 +835,14 @@ function DigitalPortfolio({ onNavigate }) {
                 onClick={handleDownloadPdf}
                 style={{ background: '#6847F5', color: '#fff', border: 'none' }}
               >
-                Print / Save PDF CV
+                {isAr ? 'طباعة / حفظ كـ PDF' : 'Print / Save PDF CV'}
               </button>
               <button
                 type="button"
                 className="dp-mini-switch-btn"
                 onClick={() => setRecruiterPreview(false)}
               >
-                Exit Preview
+                {isAr ? 'إنهاء المعاينة' : 'Exit Preview'}
               </button>
             </div>
           </div>
@@ -689,7 +862,10 @@ function DigitalPortfolio({ onNavigate }) {
                   <h2 className="dp-candidate-name">{displayName}</h2>
                   {verifiedSkillsCount > 0 || certificatesList.some((c) => c.verified) ? (
                     <span className="dp-verified-profile-chip">
-                      <ShieldCheck size={14} /> Verified Records ({verifiedSkillsCount + certificatesList.filter((c) => c.verified).length})
+                      <ShieldCheck size={14} />{' '}
+                      {isAr
+                        ? `سجلات موثقة (${verifiedSkillsCount + certificatesList.filter((c) => c.verified).length})`
+                        : `Verified Records (${verifiedSkillsCount + certificatesList.filter((c) => c.verified).length})`}
                     </span>
                   ) : (
                     <span
@@ -706,7 +882,10 @@ function DigitalPortfolio({ onNavigate }) {
                         fontWeight: 700
                       }}
                     >
-                      <Clock size={13} /> Verification Pending (0 Skill Exams Passed)
+                      <Clock size={13} />{' '}
+                      {isAr
+                        ? 'بانتظار التوثيق (0 اختبارات مهارات مجتازة)'
+                        : 'Verification Pending (0 Skill Exams Passed)'}
                     </span>
                   )}
                   <span
@@ -720,11 +899,23 @@ function DigitalPortfolio({ onNavigate }) {
                       fontWeight: 600
                     }}
                   >
-                    ● {portfolioPrefs.availability}
+                    ●{' '}
+                    {isAr && portfolioPrefs.availability === 'Open to Opportunities'
+                      ? 'متاح لفرص العمل والتدريب'
+                      : portfolioPrefs.availability}
                   </span>
                 </div>
                 <p className="dp-candidate-role">{displayHeadline}</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6, fontSize: '0.82rem', color: '#475569' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    marginTop: 6,
+                    fontSize: '0.82rem',
+                    color: '#475569'
+                  }}
+                >
                   {uniName && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <GraduationCap size={14} /> {uniName}
@@ -740,7 +931,13 @@ function DigitalPortfolio({ onNavigate }) {
                       href={portfolioPrefs.linkedinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#6847F5', fontWeight: 600 }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        color: '#0A66C2',
+                        fontWeight: 600
+                      }}
                     >
                       <Globe size={14} /> LinkedIn
                     </a>
@@ -750,7 +947,13 @@ function DigitalPortfolio({ onNavigate }) {
                       href={portfolioPrefs.githubUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#101F55', fontWeight: 600 }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        color: '#101F55',
+                        fontWeight: 600
+                      }}
                     >
                       <Code2 size={14} /> GitHub / Work
                     </a>
@@ -767,8 +970,8 @@ function DigitalPortfolio({ onNavigate }) {
                   onClick={() => setShowLinksModal(true)}
                   style={{ padding: '10px 14px', fontWeight: 600 }}
                 >
-                  <Edit3 size={14} style={{ marginRight: 5, verticalAlign: 'middle' }} />
-                  Edit CV Bio & Links
+                  <Edit3 size={14} style={{ marginInlineEnd: 5, verticalAlign: 'middle' }} />
+                  {isAr ? 'تعديل النبذة والروابط' : 'Edit CV Bio & Links'}
                 </button>
               )}
               <button
@@ -777,12 +980,13 @@ function DigitalPortfolio({ onNavigate }) {
                 onClick={handleSharePortfolio}
               >
                 <Share2 size={17} />
-                <span>{copiedNotice || 'Share Portfolio Link'}</span>
+                <span>
+                  {copiedNotice || (isAr ? 'مشاركة رابط الملف المهني' : 'Share Portfolio Link')}
+                </span>
               </button>
             </div>
           </div>
 
-          {/* Executive Summary Box */}
           <div
             style={{
               background: '#F8F7FF',
@@ -791,9 +995,24 @@ function DigitalPortfolio({ onNavigate }) {
               padding: '14px 18px'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={{ fontSize: '0.76rem', fontWeight: 700, letterSpacing: '0.05em', color: '#6847F5', textTransform: 'uppercase' }}>
-                Career Summary
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 6
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.05em',
+                  color: '#6847F5',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {isAr ? 'الملخص المهني' : 'Career Summary'}
               </span>
               {!recruiterPreview && (
                 <button
@@ -803,7 +1022,11 @@ function DigitalPortfolio({ onNavigate }) {
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
                 >
                   <Wand2 size={13} />
-                  <span>Generate Summary from Real Data</span>
+                  <span>
+                    {isAr
+                      ? 'توليد ملخص من بياناتك الحقيقية'
+                      : 'Generate Summary from Real Data'}
+                  </span>
                 </button>
               )}
             </div>
@@ -812,7 +1035,6 @@ function DigitalPortfolio({ onNavigate }) {
             </p>
           </div>
 
-          {/* 4 100% REAL MYSQL METRIC CARDS */}
           <div
             style={{
               display: 'grid',
@@ -820,51 +1042,147 @@ function DigitalPortfolio({ onNavigate }) {
               gap: 12
             }}
           >
-            <div style={{ background: '#F2F0FF', border: '1px solid #DDD6FE', borderRadius: 12, padding: '12px 14px' }}>
-              <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#6847F5', textTransform: 'uppercase' }}>
-                Calculated Readiness
+            <div
+              style={{
+                background: '#F2F0FF',
+                border: '1px solid #DDD6FE',
+                borderRadius: 12,
+                padding: '12px 14px'
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  color: '#6847F5',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {isAr ? 'الجاهزية المحسوبة' : 'Calculated Readiness'}
               </div>
               <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#101F55', marginTop: 2 }}>
                 {readinessIndex}%
               </div>
               <div style={{ fontSize: '0.75rem', color: '#475569' }}>
-                Profile {profileCompletion}% · {roadmapCompletedDays}/7 Roadmap Days
+                {isAr
+                  ? `الملف ${profileCompletion}% · ${roadmapCompletedDays}/7 أيام الخطة`
+                  : `Profile ${profileCompletion}% · ${roadmapCompletedDays}/7 Roadmap Days`}
               </div>
             </div>
 
-            <div style={{ background: totalPassedExams > 0 ? '#F0FDF4' : '#F8FAFC', border: `1px solid ${totalPassedExams > 0 ? '#86EFAC' : '#E2E8F0'}`, borderRadius: 12, padding: '12px 14px' }}>
-              <div style={{ fontSize: '0.73rem', fontWeight: 700, color: totalPassedExams > 0 ? '#15803D' : '#64748B', textTransform: 'uppercase' }}>
-                Skill Testing Avg
+            <div
+              style={{
+                background: totalPassedExams > 0 ? '#F0FDF4' : '#F8FAFC',
+                border: `1px solid ${totalPassedExams > 0 ? '#86EFAC' : '#E2E8F0'}`,
+                borderRadius: 12,
+                padding: '12px 14px'
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  color: totalPassedExams > 0 ? '#15803D' : '#64748B',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {isAr ? 'متوسط اختبار المهارات' : 'Skill Testing Avg'}
               </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: totalPassedExams > 0 ? '#14532D' : '#334155', marginTop: 2 }}>
+              <div
+                style={{
+                  fontSize: '1.45rem',
+                  fontWeight: 800,
+                  color: totalPassedExams > 0 ? '#14532D' : '#334155',
+                  marginTop: 2
+                }}
+              >
                 {totalPassedExams > 0 ? `${assessmentAvg}%` : '0%'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: totalPassedExams > 0 ? '#16A34A' : '#64748B' }}>
-                {totalPassedExams > 0 ? `${totalPassedExams} Exam(s) Passed` : '0 Exams Completed Yet'}
+              <div
+                style={{
+                  fontSize: '0.75rem',
+                  color: totalPassedExams > 0 ? '#16A34A' : '#64748B'
+                }}
+              >
+                {totalPassedExams > 0
+                  ? isAr
+                    ? `تم اجتياز ${totalPassedExams} اختبار`
+                    : `${totalPassedExams} Exam(s) Passed`
+                  : isAr
+                  ? 'لم يُكمل أي اختبار بعد'
+                  : '0 Exams Completed Yet'}
               </div>
             </div>
 
-            <div style={{ background: interviewCount > 0 ? '#F5F3FF' : '#F8FAFC', border: `1px solid ${interviewCount > 0 ? '#DDD6FE' : '#E2E8F0'}`, borderRadius: 12, padding: '12px 14px' }}>
-              <div style={{ fontSize: '0.73rem', fontWeight: 700, color: interviewCount > 0 ? '#6D28D9' : '#64748B', textTransform: 'uppercase' }}>
-                AI Interview Avg
+            <div
+              style={{
+                background: interviewCount > 0 ? '#F5F3FF' : '#F8FAFC',
+                border: `1px solid ${interviewCount > 0 ? '#DDD6FE' : '#E2E8F0'}`,
+                borderRadius: 12,
+                padding: '12px 14px'
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  color: interviewCount > 0 ? '#6D28D9' : '#64748B',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {isAr ? 'متوسط المقابلة الذكية' : 'AI Interview Avg'}
               </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: interviewCount > 0 ? '#4C1D95' : '#334155', marginTop: 2 }}>
+              <div
+                style={{
+                  fontSize: '1.45rem',
+                  fontWeight: 800,
+                  color: interviewCount > 0 ? '#4C1D95' : '#334155',
+                  marginTop: 2
+                }}
+              >
                 {interviewCount > 0 ? `${interviewAvg}%` : '0%'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: interviewCount > 0 ? '#7C3AED' : '#64748B' }}>
-                {interviewCount > 0 ? `${interviewCount} Question(s) Answered` : '0 Interviews Taken Yet'}
+              <div
+                style={{
+                  fontSize: '0.75rem',
+                  color: interviewCount > 0 ? '#7C3AED' : '#64748B'
+                }}
+              >
+                {interviewCount > 0
+                  ? isAr
+                    ? `تمت الإجابة على ${interviewCount} سؤال`
+                    : `${interviewCount} Question(s) Answered`
+                  : isAr
+                  ? 'لم تُجرَ أي مقابلة بعد'
+                  : '0 Interviews Taken Yet'}
               </div>
             </div>
 
-            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 12, padding: '12px 14px' }}>
-              <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
-                Portfolio Evidence
+            <div
+              style={{
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: 12,
+                padding: '12px 14px'
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  color: '#475569',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {isAr ? 'أدلة الملف المهني' : 'Portfolio Evidence'}
               </div>
               <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#101F55', marginTop: 2 }}>
                 {projectsList.length + certificatesList.length}
               </div>
               <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                {projectsList.length} Project(s) · {certificatesList.length} Record(s)
+                {isAr
+                  ? `${projectsList.length} مشاريع · ${certificatesList.length} سجلات موثقة`
+                  : `${projectsList.length} Project(s) · ${certificatesList.length} Record(s)`}
               </div>
             </div>
           </div>
@@ -876,7 +1194,9 @@ function DigitalPortfolio({ onNavigate }) {
                 className={`dp-tab-btn ${activeTab === 'skills' ? 'active' : ''}`}
                 onClick={() => setActiveTab('skills')}
               >
-                Skills ({verifiedSkillsList.length})
+                {isAr
+                  ? `المهارات (${verifiedSkillsList.length})`
+                  : `Skills (${verifiedSkillsList.length})`}
               </button>
 
               <button
@@ -884,7 +1204,9 @@ function DigitalPortfolio({ onNavigate }) {
                 className={`dp-tab-btn ${activeTab === 'projects' ? 'active' : ''}`}
                 onClick={() => setActiveTab('projects')}
               >
-                Projects ({projectsList.length})
+                {isAr
+                  ? `المشاريع (${projectsList.length})`
+                  : `Projects (${projectsList.length})`}
               </button>
 
               <button
@@ -892,7 +1214,9 @@ function DigitalPortfolio({ onNavigate }) {
                 className={`dp-tab-btn ${activeTab === 'certificates' ? 'active' : ''}`}
                 onClick={() => setActiveTab('certificates')}
               >
-                Credentials & Education ({certificatesList.length})
+                {isAr
+                  ? `الشهادات والتعليم (${certificatesList.length})`
+                  : `Credentials & Education (${certificatesList.length})`}
               </button>
 
               <button
@@ -900,8 +1224,8 @@ function DigitalPortfolio({ onNavigate }) {
                 className={`dp-tab-btn ${activeTab === 'pitch' ? 'active' : ''}`}
                 onClick={() => setActiveTab('pitch')}
               >
-                <Target size={14} style={{ marginRight: 5, verticalAlign: 'middle' }} />
-                AI Job Pitch & ATS Match
+                <Target size={14} style={{ marginInlineEnd: 5, verticalAlign: 'middle' }} />
+                {isAr ? 'خطاب التقديم الذكي وتوافق ATS' : 'AI Job Pitch & ATS Match'}
               </button>
 
               <button
@@ -910,31 +1234,36 @@ function DigitalPortfolio({ onNavigate }) {
                 onClick={() => setShowAddProjectModal(true)}
               >
                 <Plus size={14} />
-                <span>Add Project</span>
+                <span>{isAr ? 'إضافة مشروع' : 'Add Project'}</span>
               </button>
             </div>
           )}
 
           <div className="dp-content-split">
             <div className="dp-items-panel">
-              {/* SKILLS SECTION */}
               {(recruiterPreview || activeTab === 'skills') && (
                 <div className="dp-items-stack" style={{ marginBottom: recruiterPreview ? 24 : 0 }}>
                   {recruiterPreview && (
-                    <h3 className="dp-cv-section-heading">Skills & Verification Status</h3>
+                    <h3 className="dp-cv-section-heading">
+                      {isAr ? 'المهارات وحالة التوثيق' : 'Skills & Verification Status'}
+                    </h3>
                   )}
 
                   {verifiedSkillsList.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '24px 16px', color: '#64748b' }}>
                       <AlertCircle size={26} style={{ marginBottom: 8, color: '#6847F5' }} />
-                      <p style={{ margin: '0 0 10px 0', fontWeight: 600 }}>No skills added to your profile yet.</p>
+                      <p style={{ margin: '0 0 10px 0', fontWeight: 600 }}>
+                        {isAr
+                          ? 'لم تتم إضافة أي مهارات إلى ملفك الشخصي بعد.'
+                          : 'No skills added to your profile yet.'}
+                      </p>
                       {onNavigate && !recruiterPreview && (
                         <button
                           type="button"
                           className="dp-mini-switch-btn"
                           onClick={() => onNavigate('profile')}
                         >
-                          Add Skills in Profile →
+                          {isAr ? 'أضف مهاراتك في الملف الشخصي ←' : 'Add Skills in Profile →'}
                         </button>
                       )}
                     </div>
@@ -948,14 +1277,41 @@ function DigitalPortfolio({ onNavigate }) {
                               <IconComp size={22} />
                             </div>
                             <div style={{ flex: 1 }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center'
+                                }}
+                              >
                                 <h3 className="dp-item-title">{skill.name}</h3>
-                                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: skill.verified ? '#15803D' : '#64748B' }}>
-                                  {skill.verified ? `${skill.score}% Exam Score` : `${skill.level} Level`}
+                                <span
+                                  style={{
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    color: skill.verified ? '#15803D' : '#64748B'
+                                  }}
+                                >
+                                  {skill.verified
+                                    ? isAr
+                                      ? `درجة الاختبار ${skill.score}%`
+                                      : `${skill.score}% Exam Score`
+                                    : isAr
+                                    ? `مستوى ${skill.levelLabel}`
+                                    : `${skill.level} Level`}
                                 </span>
                               </div>
                               <p className="dp-item-sub">{skill.evidence}</p>
-                              <div style={{ width: '100%', height: 6, background: '#E2E8F0', borderRadius: 99, marginTop: 6, overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  width: '100%',
+                                  height: 6,
+                                  background: '#E2E8F0',
+                                  borderRadius: 99,
+                                  marginTop: 6,
+                                  overflow: 'hidden'
+                                }}
+                              >
                                 <div
                                   style={{
                                     width: `${skill.score}%`,
@@ -969,17 +1325,21 @@ function DigitalPortfolio({ onNavigate }) {
                           </div>
 
                           {skill.verified ? (
-                            <span className="dp-verified-pill" style={{ marginLeft: 12 }}>
+                            <span className="dp-verified-pill" style={{ marginInlineStart: 12 }}>
                               <CheckCircle2 size={14} />
-                              <span>Verified</span>
+                              <span>{isAr ? 'موثّق' : 'Verified'}</span>
                             </span>
                           ) : (
                             <button
                               type="button"
                               onClick={() => onNavigate && onNavigate('assessments')}
-                              title="Take Skill Test to verify this skill"
+                              title={
+                                isAr
+                                  ? 'خُض اختبار المهارات لتوثيق هذه المهارة'
+                                  : 'Take Skill Test to verify this skill'
+                              }
                               style={{
-                                marginLeft: 12,
+                                marginInlineStart: 12,
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 5,
@@ -995,7 +1355,9 @@ function DigitalPortfolio({ onNavigate }) {
                               }}
                             >
                               <Clock size={13} />
-                              <span>Unverified · Test Now</span>
+                              <span>
+                                {isAr ? 'غير موثّق · اختبر الآن' : 'Unverified · Test Now'}
+                              </span>
                             </button>
                           )}
                         </div>
@@ -1005,18 +1367,21 @@ function DigitalPortfolio({ onNavigate }) {
                 </div>
               )}
 
-              {/* PROJECTS SECTION */}
               {(recruiterPreview || activeTab === 'projects') && (
                 <div className="dp-items-stack" style={{ marginBottom: recruiterPreview ? 24 : 0 }}>
                   {recruiterPreview && (
-                    <h3 className="dp-cv-section-heading">Projects & Practical Deliverables</h3>
+                    <h3 className="dp-cv-section-heading">
+                      {isAr ? 'المشاريع والمخرجات العملية' : 'Projects & Practical Deliverables'}
+                    </h3>
                   )}
 
                   {projectsList.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '24px 16px', color: '#64748b' }}>
                       <FolderGit2 size={26} style={{ marginBottom: 8, color: '#6847F5' }} />
                       <p style={{ margin: '0 0 10px 0', fontWeight: 600 }}>
-                        No projects recorded yet. Complete Day 6 in your Learning Roadmap or add a real project.
+                        {isAr
+                          ? 'لا توجد مشاريع مسجلة بعد. أكمل اليوم السادس في خريطة التعلم أو أضف مشروعاً حقيقياً.'
+                          : 'No projects recorded yet. Complete Day 6 in your Learning Roadmap or add a real project.'}
                       </p>
                       {!recruiterPreview && (
                         <button
@@ -1024,7 +1389,7 @@ function DigitalPortfolio({ onNavigate }) {
                           className="dp-mini-switch-btn"
                           onClick={() => setShowAddProjectModal(true)}
                         >
-                          + Add Your First Project
+                          {isAr ? '+ أضف مشروعك الأول' : '+ Add Your First Project'}
                         </button>
                       )}
                     </div>
@@ -1036,7 +1401,14 @@ function DigitalPortfolio({ onNavigate }) {
                             <FolderGit2 size={22} />
                           </div>
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                flexWrap: 'wrap'
+                              }}
+                            >
                               <h3 className="dp-item-title">{proj.title}</h3>
                               {proj.impactMetric && (
                                 <span
@@ -1062,7 +1434,7 @@ function DigitalPortfolio({ onNavigate }) {
                           {proj.verified ? (
                             <span className="dp-verified-pill">
                               <CheckCircle2 size={14} />
-                              <span>Verified</span>
+                              <span>{isAr ? 'موثّق' : 'Verified'}</span>
                             </span>
                           ) : (
                             <span
@@ -1079,7 +1451,7 @@ function DigitalPortfolio({ onNavigate }) {
                                 fontWeight: 700
                               }}
                             >
-                              Self-Added
+                              {isAr ? 'مضاف ذاتياً' : 'Self-Added'}
                             </span>
                           )}
                           {proj.repoUrl && (
@@ -1089,7 +1461,7 @@ function DigitalPortfolio({ onNavigate }) {
                               rel="noopener noreferrer"
                               className="dp-repo-link"
                             >
-                              <span>Live / Code</span>
+                              <span>{isAr ? 'معاينة / الكود' : 'Live / Code'}</span>
                               <ExternalLink size={12} />
                             </a>
                           )}
@@ -1110,7 +1482,7 @@ function DigitalPortfolio({ onNavigate }) {
                                 gap: 4
                               }}
                             >
-                              <Trash2 size={12} /> Remove
+                              <Trash2 size={12} /> {isAr ? 'حذف' : 'Remove'}
                             </button>
                           )}
                         </div>
@@ -1120,18 +1492,21 @@ function DigitalPortfolio({ onNavigate }) {
                 </div>
               )}
 
-              {/* CERTIFICATES & EDUCATION SECTION */}
               {(recruiterPreview || activeTab === 'certificates') && (
                 <div className="dp-items-stack">
                   {recruiterPreview && (
-                    <h3 className="dp-cv-section-heading">Education & Verified Credentials</h3>
+                    <h3 className="dp-cv-section-heading">
+                      {isAr ? 'التعليم والشهادات الموثقة' : 'Education & Verified Credentials'}
+                    </h3>
                   )}
 
                   {certificatesList.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '24px 16px', color: '#64748b' }}>
                       <Award size={26} style={{ marginBottom: 8, color: '#6847F5' }} />
                       <p style={{ margin: '0 0 10px 0', fontWeight: 600 }}>
-                        No certificates, degrees, or passed exam badges recorded yet.
+                        {isAr
+                          ? 'لم تُسجّل أي شهادات أو درجات علمية أو اختبارات مجتازة بعد.'
+                          : 'No certificates, degrees, or passed exam badges recorded yet.'}
                       </p>
                       {onNavigate && !recruiterPreview && (
                         <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
@@ -1140,14 +1515,14 @@ function DigitalPortfolio({ onNavigate }) {
                             className="dp-mini-switch-btn"
                             onClick={() => onNavigate('assessments')}
                           >
-                            Take Skill Test →
+                            {isAr ? 'خُض اختبار المهارات ←' : 'Take Skill Test →'}
                           </button>
                           <button
                             type="button"
                             className="dp-mini-switch-btn"
                             onClick={() => onNavigate('profile')}
                           >
-                            Upload Proof in Profile →
+                            {isAr ? 'ارفع الإثبات في الملف الشخصي ←' : 'Upload Proof in Profile →'}
                           </button>
                         </div>
                       )}
@@ -1170,7 +1545,7 @@ function DigitalPortfolio({ onNavigate }) {
                         {cert.verified ? (
                           <span className="dp-verified-pill">
                             <FileText size={14} />
-                            <span>Verified</span>
+                            <span>{isAr ? 'موثّق' : 'Verified'}</span>
                           </span>
                         ) : (
                           <span
@@ -1184,7 +1559,7 @@ function DigitalPortfolio({ onNavigate }) {
                               fontWeight: 700
                             }}
                           >
-                            No Proof Attached
+                            {isAr ? 'بدون مرفق إثبات' : 'No Proof Attached'}
                           </span>
                         )}
                       </div>
@@ -1193,7 +1568,6 @@ function DigitalPortfolio({ onNavigate }) {
                 </div>
               )}
 
-              {/* AI JOB PITCH & ATS MATCH TAB */}
               {!recruiterPreview && activeTab === 'pitch' && (
                 <div
                   style={{
@@ -1206,12 +1580,16 @@ function DigitalPortfolio({ onNavigate }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                     <BarChart3 size={20} color="#6847F5" />
                     <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#101F55' }}>
-                      Real-Data ATS Match & Cover Pitch
+                      {isAr
+                        ? 'توافق ATS وخطاب التقديم المبني على بياناتك الحقيقية'
+                        : 'Real-Data ATS Match & Cover Pitch'}
                     </h3>
                   </div>
 
                   <p style={{ fontSize: '0.86rem', color: '#475569', marginBottom: 14 }}>
-                    Calculated strictly from your current MySQL profile skills, passed exams ({totalPassedExams}), and projects ({projectsList.length}).
+                    {isAr
+                      ? `محسوب بدقة من مهارات ملفك في MySQL والاختبارات المجتازة (${totalPassedExams}) والمشاريع المنجزة (${projectsList.length}).`
+                      : `Calculated strictly from your current MySQL profile skills, passed exams (${totalPassedExams}), and projects (${projectsList.length}).`}
                   </p>
 
                   <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
@@ -1219,7 +1597,11 @@ function DigitalPortfolio({ onNavigate }) {
                       type="text"
                       value={targetRoleInput}
                       onChange={(e) => setTargetRoleInput(e.target.value)}
-                      placeholder={`Target Job Title (default: ${domain.roles?.[0]?.title || fieldLabel})`}
+                      placeholder={
+                        isAr
+                          ? `المسمى الوظيفي المستهدف (الافتراضي: ${domain.roles?.[0]?.title || fieldLabel})`
+                          : `Target Job Title (default: ${domain.roles?.[0]?.title || fieldLabel})`
+                      }
                       style={{
                         flex: 1,
                         minWidth: 220,
@@ -1244,13 +1626,24 @@ function DigitalPortfolio({ onNavigate }) {
                       }}
                     >
                       <CheckCircle2 size={16} />
-                      <span>Actual Role Fit: {atsAnalysis.matchPercent}%</span>
+                      <span>
+                        {isAr
+                          ? `الملاءمة الفعلية للدور: ${atsAnalysis.matchPercent}%`
+                          : `Actual Role Fit: ${atsAnalysis.matchPercent}%`}
+                      </span>
                     </div>
                   </div>
 
-                  <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div
+                    style={{
+                      marginBottom: 10,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
                     <strong style={{ fontSize: '0.84rem', color: '#101F55' }}>
-                      Tailored Cover Pitch:
+                      {isAr ? 'خطاب التقديم المخصص:' : 'Tailored Cover Pitch:'}
                     </strong>
                     <button
                       type="button"
@@ -1270,7 +1663,15 @@ function DigitalPortfolio({ onNavigate }) {
                       }}
                     >
                       {pitchCopied ? <Check size={14} /> : <Copy size={14} />}
-                      <span>{pitchCopied ? 'Copied!' : 'Copy Cover Pitch'}</span>
+                      <span>
+                        {pitchCopied
+                          ? isAr
+                            ? 'تم النسخ!'
+                            : 'Copied!'
+                          : isAr
+                          ? 'نسخ خطاب التقديم'
+                          : 'Copy Cover Pitch'}
+                      </span>
                     </button>
                   </div>
 
@@ -1307,10 +1708,153 @@ function DigitalPortfolio({ onNavigate }) {
                   <Download size={20} />
                 </div>
                 <div className="dp-action-text">
-                  <strong>Export Official PDF CV</strong>
-                  <span>Print real verified portfolio</span>
+                  <strong>{isAr ? 'تصدير سيرة ذاتية رسمية PDF' : 'Export Official PDF CV'}</strong>
+                  <span>
+                    {isAr ? 'طباعة الملف المهني الموثق' : 'Print real verified portfolio'}
+                  </span>
                 </div>
               </button>
+
+              {/* Official LinkedIn Integration Box */}
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #EFF6FF 0%, #F8FAFC 100%)',
+                  border: '1.5px solid #BFDBFE',
+                  borderRadius: 14,
+                  padding: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div
+                    style={{
+                      background: '#0A66C2',
+                      color: '#fff',
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 800,
+                      fontSize: '0.95rem',
+                      flexShrink: 0
+                    }}
+                  >
+                    in
+                  </div>
+                  <div>
+                    <strong style={{ fontSize: '0.88rem', color: '#1E3A8A', display: 'block' }}>
+                      {isAr ? 'تكامل LinkedIn المهني' : 'LinkedIn Career Sync'}
+                    </strong>
+                    <span style={{ fontSize: '0.75rem', color: '#475569' }}>
+                      {isAr
+                        ? 'أضف شهاداتك الموثقة أو شارك ملفك للشركات'
+                        : 'Add verified credentials or share with recruiters'}
+                    </span>
+                  </div>
+                </div>
+
+                <a
+                  href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(
+                    `${fieldLabel} Verified Readiness (${readinessIndex}%)`
+                  )}&organizationName=${encodeURIComponent('PATHFINDER AI')}&issueYear=${new Date().getFullYear()}&issueMonth=${
+                    new Date().getMonth() + 1
+                  }&certUrl=${encodeURIComponent(portfolioUrl)}&certId=${encodeURIComponent(
+                    `PF-${portfolioSlug.toUpperCase() || 'VERIFIED'}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: '#0A66C2',
+                    color: '#fff',
+                    textDecoration: 'none',
+                    borderRadius: 10,
+                    padding: '9px 12px',
+                    fontSize: '0.81rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6
+                  }}
+                >
+                  <Award size={15} />
+                  <span>
+                    {isAr ? 'أضف كشهادة موثقة إلى LinkedIn' : 'Add Certification to LinkedIn'}
+                  </span>
+                </a>
+
+                <a
+                  href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
+                    portfolioUrl
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (!portfolioPrefs.isPublic) {
+                      setPortfolioPrefs((prev) => ({ ...prev, isPublic: true }));
+                    }
+                  }}
+                  style={{
+                    background: '#FFFFFF',
+                    color: '#0A66C2',
+                    border: '1px solid #93C5FD',
+                    textDecoration: 'none',
+                    borderRadius: 10,
+                    padding: '8px 12px',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6
+                  }}
+                >
+                  <Share2 size={14} />
+                  <span>
+                    {isAr ? 'شارك إنجازاتك للشركات على LinkedIn' : 'Share Portfolio on LinkedIn'}
+                  </span>
+                </a>
+
+                {!portfolioPrefs.linkedinUrl && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingTop: 4,
+                      borderTop: '1px dashed #CBD5E1',
+                      fontSize: '0.75rem'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setShowLinksModal(true)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#0A66C2',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    >
+                      {isAr ? '+ ربط رابط حسابك' : '+ Link Your Profile URL'}
+                    </button>
+                    <a
+                      href="https://www.linkedin.com/signup"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: '#475569', fontWeight: 600 }}
+                    >
+                      {isAr ? 'إنشاء حساب جديد ↗' : 'Create Account ↗'}
+                    </a>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -1321,8 +1865,24 @@ function DigitalPortfolio({ onNavigate }) {
                   <Eye size={20} />
                 </div>
                 <div className="dp-action-text">
-                  <strong>{recruiterPreview ? 'Switch to Edit Mode' : 'Recruiter Public View'}</strong>
-                  <span>{recruiterPreview ? 'Restore editing controls' : 'Preview clean employer CV'}</span>
+                  <strong>
+                    {recruiterPreview
+                      ? isAr
+                        ? 'العودة لوضع التعديل'
+                        : 'Switch to Edit Mode'
+                      : isAr
+                      ? 'معاينة مسؤولي التوظيف'
+                      : 'Recruiter Public View'}
+                  </strong>
+                  <span>
+                    {recruiterPreview
+                      ? isAr
+                        ? 'إظهار أدوات التعديل'
+                        : 'Restore editing controls'
+                      : isAr
+                      ? 'معاينة نظيفة لأصحاب العمل'
+                      : 'Preview clean employer CV'}
+                  </span>
                 </div>
               </button>
 
@@ -1336,10 +1896,14 @@ function DigitalPortfolio({ onNavigate }) {
                     <Link2 size={20} />
                   </div>
                   <div className="dp-action-text">
-                    <strong>Portfolio Link</strong>
+                    <strong>{isAr ? 'رابط الملف المهني' : 'Portfolio Link'}</strong>
                     <span>
                       {portfolioPrefs.isPublic
-                        ? 'Public — Shareable link active'
+                        ? isAr
+                          ? 'عام — رابط المشاركة مفعّل'
+                          : 'Public — Shareable link active'
+                        : isAr
+                        ? 'خاص — انقر لتفعيل المشاركة'
                         : 'Private — Click to enable sharing'}
                     </span>
                   </div>
@@ -1349,11 +1913,11 @@ function DigitalPortfolio({ onNavigate }) {
                   <span className="dp-privacy-tag">
                     {portfolioPrefs.isPublic ? (
                       <>
-                        <Globe size={12} /> Public
+                        <Globe size={12} /> {isAr ? 'عام' : 'Public'}
                       </>
                     ) : (
                       <>
-                        <Lock size={12} /> Private
+                        <Lock size={12} /> {isAr ? 'خاص' : 'Private'}
                       </>
                     )}
                   </span>
@@ -1364,7 +1928,9 @@ function DigitalPortfolio({ onNavigate }) {
                     onClick={handleCopyLink}
                   >
                     {copiedNotice ? <Check size={13} /> : <Copy size={13} />}
-                    <span>{copiedNotice ? 'Copied' : 'Copy URL'}</span>
+                    <span>
+                      {copiedNotice ? (isAr ? 'تم النسخ' : 'Copied') : isAr ? 'نسخ الرابط' : 'Copy URL'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1375,8 +1941,12 @@ function DigitalPortfolio({ onNavigate }) {
                   className="dp-back-jobs-btn"
                   onClick={() => onNavigate('jobs')}
                 >
-                  <Briefcase size={15} style={{ marginRight: 6, verticalAlign: 'middle' }} />
-                  <span>Apply in Smart Job Matching →</span>
+                  <Briefcase size={15} style={{ marginInlineEnd: 6, verticalAlign: 'middle' }} />
+                  <span>
+                    {isAr
+                      ? 'قدّم عبر مطابقة الوظائف الذكية ←'
+                      : 'Apply in Smart Job Matching →'}
+                  </span>
                 </button>
               )}
             </aside>
@@ -1391,7 +1961,7 @@ function DigitalPortfolio({ onNavigate }) {
         >
           <div className="dp-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="dp-modal-top">
-              <h3>Add Project to Portfolio</h3>
+              <h3>{isAr ? 'إضافة مشروع إلى الملف المهني' : 'Add Project to Portfolio'}</h3>
               <button
                 type="button"
                 className="dp-modal-close"
@@ -1403,11 +1973,15 @@ function DigitalPortfolio({ onNavigate }) {
 
             <form onSubmit={handleAddProjectSubmit} className="dp-project-form">
               <div className="dp-form-group">
-                <label>Project Title *</label>
+                <label>{isAr ? 'عنوان المشروع *' : 'Project Title *'}</label>
                 <input
                   type="text"
                   required
-                  placeholder={`e.g., ${fieldLabel} Capstone System`}
+                  placeholder={
+                    isAr
+                      ? `مثال: مشروع تخرج في ${fieldLabel}`
+                      : `e.g., ${fieldLabel} Capstone System`
+                  }
                   value={newProject.title}
                   onChange={(e) =>
                     setNewProject({ ...newProject, title: e.target.value })
@@ -1416,10 +1990,16 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>Tools / Technologies Used</label>
+                <label>
+                  {isAr ? 'الأدوات والتقنيات المستخدمة' : 'Tools / Technologies Used'}
+                </label>
                 <input
                   type="text"
-                  placeholder={`e.g., ${domain.skills.slice(0, 3).join(', ')}`}
+                  placeholder={
+                    isAr
+                      ? `مثال: ${domain.skills.slice(0, 3).join('، ')}`
+                      : `e.g., ${domain.skills.slice(0, 3).join(', ')}`
+                  }
                   value={newProject.tech}
                   onChange={(e) =>
                     setNewProject({ ...newProject, tech: e.target.value })
@@ -1428,10 +2008,12 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>Outcome / Metric (Optional)</label>
+                <label>
+                  {isAr ? 'النتيجة أو المقياس (اختياري)' : 'Outcome / Metric (Optional)'}
+                </label>
                 <input
                   type="text"
-                  placeholder="e.g., Completed for CSCI490"
+                  placeholder={isAr ? 'مثال: مشروع مقرر التخرج' : 'e.g., Completed for CSCI490'}
                   value={newProject.impactMetric}
                   onChange={(e) =>
                     setNewProject({ ...newProject, impactMetric: e.target.value })
@@ -1440,10 +2022,10 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>Description</label>
+                <label>{isAr ? 'وصف المشروع' : 'Description'}</label>
                 <textarea
                   rows={3}
-                  placeholder="Describe what you built..."
+                  placeholder={isAr ? 'اشرح ما قمت ببنائه وتنفيذه...' : 'Describe what you built...'}
                   value={newProject.description}
                   onChange={(e) =>
                     setNewProject({ ...newProject, description: e.target.value })
@@ -1452,9 +2034,14 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>GitHub / Live Demo URL (Adds Verified Link Badge)</label>
+                <label>
+                  {isAr
+                    ? 'رابط GitHub أو المعاينة الحية (يمنح شارة رابط موثق)'
+                    : 'GitHub / Live Demo URL (Adds Verified Link Badge)'}
+                </label>
                 <input
                   type="url"
+                  dir="ltr"
                   placeholder="https://github.com/..."
                   value={newProject.repoUrl}
                   onChange={(e) =>
@@ -1469,10 +2056,10 @@ function DigitalPortfolio({ onNavigate }) {
                   className="dp-cancel-btn"
                   onClick={() => setShowAddProjectModal(false)}
                 >
-                  Cancel
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button type="submit" className="dp-save-project-btn">
-                  Save Project
+                  {isAr ? 'حفظ المشروع' : 'Save Project'}
                 </button>
               </div>
             </form>
@@ -1487,7 +2074,11 @@ function DigitalPortfolio({ onNavigate }) {
         >
           <div className="dp-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="dp-modal-top">
-              <h3>Edit CV Summary & Professional Links</h3>
+              <h3>
+                {isAr
+                  ? 'تعديل الملخص المهني والروابط'
+                  : 'Edit CV Summary & Professional Links'}
+              </h3>
               <button
                 type="button"
                 className="dp-modal-close"
@@ -1499,7 +2090,7 @@ function DigitalPortfolio({ onNavigate }) {
 
             <form onSubmit={handleSaveLinksSubmit} className="dp-project-form">
               <div className="dp-form-group">
-                <label>Availability Status</label>
+                <label>{isAr ? 'حالة التوفر للعمل' : 'Availability Status'}</label>
                 <input
                   type="text"
                   value={portfolioPrefs.availability}
@@ -1510,9 +2101,10 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>LinkedIn Profile URL</label>
+                <label>{isAr ? 'رابط ملف LinkedIn' : 'LinkedIn Profile URL'}</label>
                 <input
                   type="url"
+                  dir="ltr"
                   value={portfolioPrefs.linkedinUrl}
                   onChange={(e) =>
                     setPortfolioPrefs({ ...portfolioPrefs, linkedinUrl: e.target.value })
@@ -1522,9 +2114,10 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>GitHub / Website URL</label>
+                <label>{isAr ? 'رابط GitHub أو الموقع الشخصي' : 'GitHub / Website URL'}</label>
                 <input
                   type="url"
+                  dir="ltr"
                   value={portfolioPrefs.githubUrl}
                   onChange={(e) =>
                     setPortfolioPrefs({ ...portfolioPrefs, githubUrl: e.target.value })
@@ -1534,7 +2127,7 @@ function DigitalPortfolio({ onNavigate }) {
               </div>
 
               <div className="dp-form-group">
-                <label>Career Summary</label>
+                <label>{isAr ? 'الملخص المهني' : 'Career Summary'}</label>
                 <textarea
                   rows={4}
                   value={portfolioPrefs.executiveSummary || defaultSummary}
@@ -1550,10 +2143,10 @@ function DigitalPortfolio({ onNavigate }) {
                   className="dp-cancel-btn"
                   onClick={() => setShowLinksModal(false)}
                 >
-                  Cancel
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button type="submit" className="dp-save-project-btn">
-                  Save CV Details
+                  {isAr ? 'حفظ تفاصيل السيرة الذاتية' : 'Save CV Details'}
                 </button>
               </div>
             </form>

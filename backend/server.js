@@ -10,6 +10,7 @@ import interviewRoutes from './routes/interviewRoutes.js';
 import roadmapRoutes from './routes/roadmapRoutes.js';
 import notificationRoutes, { ensureNotificationTables } from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import careerSyncRoutes, { ensureCareerSyncTables } from './routes/careerSyncRoutes.js';
 
 dotenv.config();
 
@@ -27,6 +28,7 @@ app.use('/api/interviews', interviewRoutes);
 app.use('/api/roadmap', roadmapRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api', careerSyncRoutes);
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -45,8 +47,8 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-ensureNotificationTables()
-  .then(() => console.log('Notifications & Catalog tables verified in MySQL'))
+Promise.all([ensureNotificationTables(), ensureCareerSyncTables()])
+  .then(() => console.log('All MySQL tables (Notifications, Catalog, Jobs, Portfolio) verified'))
   .catch((err) => console.error('Table init warning:', err.message));
 
 app.listen(PORT, () => {

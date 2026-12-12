@@ -3,15 +3,38 @@ import {
   Bot, Brain, Users, GraduationCap, Send, Mic, ArrowRight,
   ArrowLeft, CheckCircle, Lightbulb, MessageSquare, RotateCcw,
   Star, Volume2, Play, Square, Headphones, Sparkles, AudioLines,
-  Trophy, FileText, AlertCircle, Pause, Target, Zap, TrendingUp
+  Trophy, FileText, AlertCircle, Pause, Target, Zap, TrendingUp,
+  Video, VideoOff, Briefcase, X
 } from 'lucide-react';
 import { resolveUserDomain } from '../../utils/domainEngine';
 import { getInterviewsApi, submitInterviewApi } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './InterviewSimulator.css';
 
-// ==========================================
-// DEFAULT INTERVIEW QUESTIONS (SOFTWARE)
-// ==========================================
+const ACTIVE_JOB_INTERVIEW_KEY = 'pathfinder_active_job_interview';
+
+async function translateInterviewTextAr(text) {
+  if (!text) return '';
+  const key = `pf_iv_ar_${text}`;
+  const cached = sessionStorage.getItem(key);
+  if (cached) return cached;
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((part) => part[0]).join('')
+      : text;
+    if (translated) {
+      sessionStorage.setItem(key, translated);
+      return translated;
+    }
+  } catch {
+    // Fallback to original text if offline
+  }
+  return text;
+}
 
 const defaultInterviewQuestions = {
   technical: [
@@ -67,21 +90,6 @@ const defaultInterviewQuestions = {
       question: 'Where do you see yourself in five years?',
       hint: 'Discuss realistic career goals and professional development.',
       keywords: ['future', 'career', 'goals', 'growth', 'development']
-    },
-    {
-      question: 'What is one weakness you are currently working to improve?',
-      hint: 'Be honest and explain the steps you take to improve.',
-      keywords: ['weakness', 'improve', 'learning', 'development', 'progress']
-    },
-    {
-      question: 'Describe a time when you worked successfully in a team.',
-      hint: 'Explain your role, communication, and contribution.',
-      keywords: ['team', 'collaboration', 'communication', 'role', 'result']
-    },
-    {
-      question: 'How do you prioritize multiple tasks with tight deadlines?',
-      hint: 'Mention planning, urgency, organization, and time management.',
-      keywords: ['prioritize', 'tasks', 'deadline', 'planning', 'time']
     }
   ],
 
@@ -107,19 +115,9 @@ const defaultInterviewQuestions = {
       keywords: ['project', 'university', 'team', 'result', 'analysis']
     },
     {
-      question: 'How do you approach learning a completely new concept or tool in your field?',
-      hint: 'Discuss research, practice, documentation, and experimentation.',
-      keywords: ['learn', 'practice', 'research', 'documentation', 'apply']
-    },
-    {
       question: 'How would you handle a task you do not know how to complete at first?',
       hint: 'Explain how you research, ask questions, and solve problems.',
       keywords: ['task', 'research', 'questions', 'help', 'solution']
-    },
-    {
-      question: 'Why should we select you for this internship?',
-      hint: 'Highlight your motivation, willingness to learn, and strengths.',
-      keywords: ['motivation', 'skills', 'learning', 'contribute', 'team']
     }
   ]
 };
@@ -156,39 +154,65 @@ const defaultTechnicalRubrics = [
   ]
 ];
 
-function buildDynamicInterviewPack(domain) {
+function buildDynamicInterviewPack(domain, activeJob) {
   const fieldLabel = domain.displayTitle || domain.title;
   const customTech = domain.interview?.technical;
 
-  const technicalQuestions = Array.isArray(customTech) && customTech.length > 0
-    ? customTech
-    : defaultInterviewQuestions.technical;
+  let technicalQuestions = Array.isArray(customTech) && customTech.length > 0
+    ? [...customTech]
+    : [...defaultInterviewQuestions.technical];
 
-  const technicalRubrics = Array.isArray(customTech) && customTech.length > 0
+  let technicalRubrics = Array.isArray(customTech) && customTech.length > 0
     ? customTech.map(item => item.rubric || item.keywords.map(k => [k]))
-    : defaultTechnicalRubrics;
+    : [...defaultTechnicalRubrics];
+
+  // If user came from JobMatching with a specific real job/internship, prepend role-tailored questions!
+  if (activeJob && activeJob.title) {
+    const jobSkills = Array.isArray(activeJob.requiredSkills) && activeJob.requiredSkills.length > 0
+      ? activeJob.requiredSkills.slice(0, 4)
+      : domain.skills.slice(0, 3);
+
+    const jobSpecificTechQ = {
+      question: `For the ${activeJob.title} role at ${activeJob.company}, how would you apply ${jobSkills.slice(0, 3).join(', ')} in a real production task?`,
+      hint: `Mention practical workflows, tools, and best practices involving ${jobSkills.slice(0, 3).join(', ')}.`,
+      keywords: [...jobSkills.map(s => s.toLowerCase()), 'project', 'implement', 'test', 'solution']
+    };
+
+    technicalQuestions = [jobSpecificTechQ, ...technicalQuestions.slice(0, 4)];
+    technicalRubrics = [
+      jobSkills.slice(0, 3).map(s => [s.toLowerCase()]),
+      ...technicalRubrics.slice(0, 4)
+    ];
+  }
 
   const tailoredHr = [
-    {
-      question: `Tell me about yourself and why you chose ${fieldLabel} as your specialization.`,
-      hint: `Focus on your academic background in ${fieldLabel}, strengths, and future ambitions.`,
-      keywords: ['background', 'experience', 'skills', 'goals', 'career', ...fieldLabel.toLowerCase().split(/\s+/)]
-    },
+    activeJob && activeJob.title
+      ? {
+          question: `Why do you want to join ${activeJob.company} as a ${activeJob.title}, and what value will you bring?`,
+          hint: `Connect your ${fieldLabel} strengths and projects directly to ${activeJob.company}'s mission.`,
+          keywords: ['skills', 'experience', 'value', 'team', 'contribute', activeJob.company.toLowerCase().split(/\s+/)[0]]
+        }
+      : {
+          question: `Tell me about yourself and why you chose ${fieldLabel} as your specialization.`,
+          hint: `Focus on your academic background in ${fieldLabel}, strengths, and future ambitions.`,
+          keywords: ['background', 'experience', 'skills', 'goals', 'career', ...fieldLabel.toLowerCase().split(/\s+/)]
+        },
     ...defaultInterviewQuestions.hr.slice(1)
   ];
 
   const tailoredInternship = [
-    {
-      question: `Why are you interested in an internship in ${fieldLabel}?`,
-      hint: `Connect your ${fieldLabel} coursework and interests with real-world industry practice.`,
-      keywords: ['internship', 'interest', 'learning', 'career', 'opportunity', ...fieldLabel.toLowerCase().split(/\s+/)]
-    },
-    {
-      question: `What core skills from ${fieldLabel} can you bring to our team?`,
-      hint: `Mention your strongest ${fieldLabel} skills (${domain.skills.slice(0, 3).join(', ')}) and teamwork.`,
-      keywords: ['skills', 'team', 'contribute', ...domain.skills.map(s => s.toLowerCase())]
-    },
-    ...defaultInterviewQuestions.internship.slice(2)
+    activeJob && activeJob.title
+      ? {
+          question: `What excites you most about the ${activeJob.title} opportunity at ${activeJob.company}?`,
+          hint: `Highlight your eagerness to learn and apply ${fieldLabel} skills in ${activeJob.company}.`,
+          keywords: ['internship', 'interest', 'learning', 'skills', 'contribute', 'team']
+        }
+      : {
+          question: `Why are you interested in an internship in ${fieldLabel}?`,
+          hint: `Connect your ${fieldLabel} coursework and interests with real-world industry practice.`,
+          keywords: ['internship', 'interest', 'learning', 'career', 'opportunity', ...fieldLabel.toLowerCase().split(/\s+/)]
+        },
+    ...defaultInterviewQuestions.internship.slice(1)
   ];
 
   return {
@@ -200,10 +224,6 @@ function buildDynamicInterviewPack(domain) {
     technicalRubrics
   };
 }
-
-// ==========================================
-// STORAGE
-// ==========================================
 
 const STORAGE_KEY = 'pathfinder_interview_sessions_v4';
 
@@ -242,18 +262,14 @@ const saveSessions = data => {
   }
 };
 
-// ==========================================
-// EVALUATION
-// ==========================================
-
-const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRubrics) => {
+const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRubrics, isAr) => {
   const cleanAnswer = answer.trim();
   const lower = cleanAnswer.toLowerCase();
   const words = cleanAnswer.split(/\s+/);
   const wordTotal = words.length;
 
   const sentences = cleanAnswer
-    .split(/[.!?]+/)
+    .split(/[.!?؟]+/)
     .filter(sentence => sentence.trim().length > 0);
 
   const keywords = question.keywords || [];
@@ -272,10 +288,10 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
   );
 
   const hasExample =
-    /for example|for instance|such as|e\.g\.|in my project|when i|once i/i.test(lower);
+    /for example|for instance|such as|e\.g\.|in my project|when i|once i|على سبيل المثال|مثلاً|في مشروعي/i.test(lower);
 
   const hasStructure =
-    /first|second|finally|because|therefore|for example|such as|however|also|then/i.test(lower);
+    /first|second|finally|because|therefore|for example|such as|however|also|then|أولاً|ثانياً|أخيراً|لأن|لذلك|بالإضافة/i.test(lower);
 
   const clarity = Math.min(
     100,
@@ -323,31 +339,45 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
 
     if (conceptCoverage >= 75 && wordTotal >= 12) {
       status = 'correct';
-      statusLabel = 'Correct Answer';
+      statusLabel = isAr ? 'إجابة صحيحة وممتازة' : 'Correct Answer';
     } else if (conceptCoverage >= 40) {
       status = 'partial';
-      statusLabel = 'Partially Correct';
+      statusLabel = isAr ? 'صحيحة جزئياً' : 'Partially Correct';
     } else {
       status = 'incorrect';
-      statusLabel = 'Incorrect / Incomplete';
+      statusLabel = isAr ? 'غير مكتملة / بحاجة لتعديل' : 'Incorrect / Incomplete';
     }
 
     if (conceptCoverage < 75) {
       suggestions.push(
-        `Covered ${matchedConcepts} of ${totalConcepts} key concepts. Expand on the missing terms highlighted above.`
+        isAr
+          ? `غطّيت ${matchedConcepts} من أصل ${totalConcepts} مفاهيم أساسية. توسّع في شرح المصطلحات الناقصة أعلاه.`
+          : `Covered ${matchedConcepts} of ${totalConcepts} key concepts. Expand on the missing terms highlighted above.`
       );
     }
 
     if (wordTotal < 20) {
-      suggestions.push('Add slightly deeper reasoning so the interviewer sees how you think.');
+      suggestions.push(
+        isAr
+          ? 'أضف تفسيراً أعمق قليلاً ليتمكن المُقيّم من رؤية طريقة تفكيرك الهندسية.'
+          : 'Add slightly deeper reasoning so the interviewer sees how you think.'
+      );
     }
 
     if (!hasExample) {
-      suggestions.push('Include a brief real-world or code example to strengthen your answer.');
+      suggestions.push(
+        isAr
+          ? 'أضف مثالاً عملياً أو برمجياً قصيراً لتعزيز قوة إجابتك.'
+          : 'Include a brief real-world or code example to strengthen your answer.'
+      );
     }
 
     if (suggestions.length === 0) {
-      suggestions.push('Strong technical precision and clear structure. Ready for the next question.');
+      suggestions.push(
+        isAr
+          ? 'دقة تقنية عالية وبنية إجابة واضحة. أنت جاهز للسؤال التالي!'
+          : 'Strong technical precision and clear structure. Ready for the next question.'
+      );
     }
   } else {
     overall = Math.round(
@@ -359,29 +389,45 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
 
     if (relevance >= 50 && overall >= 70) {
       status = 'strong';
-      statusLabel = 'Strong Answer';
+      statusLabel = isAr ? 'إجابة قوية ومقنعة' : 'Strong Answer';
     } else if (relevance >= 25 || overall >= 45) {
       status = 'developing';
-      statusLabel = 'Needs Improvement';
+      statusLabel = isAr ? 'تحتاج إلى تحسين' : 'Needs Improvement';
     } else {
       status = 'off-topic';
-      statusLabel = 'Not Relevant Enough';
+      statusLabel = isAr ? 'بعيدة عن جوهر السؤال' : 'Not Relevant Enough';
     }
 
     if (relevance < 50) {
-      suggestions.push('Align your answer more directly with the core question.');
+      suggestions.push(
+        isAr
+          ? 'اربط إجابتك بشكل مباشر أكثر بجوهر السؤال المطروح.'
+          : 'Align your answer more directly with the core question.'
+      );
     }
 
     if (wordTotal < 25) {
-      suggestions.push('Expand your explanation using the STAR method (Situation, Task, Action, Result).');
+      suggestions.push(
+        isAr
+          ? 'وسّع شرحك باستخدام أسلوب STAR (الموقف، المهمة، الإجراء، النتيجة).'
+          : 'Expand your explanation using the STAR method (Situation, Task, Action, Result).'
+      );
     }
 
     if (!hasExample) {
-      suggestions.push('Add a concrete example from university projects or teamwork.');
+      suggestions.push(
+        isAr
+          ? 'أضف مثالاً ملموساً من مشاريعك الجامعية أو العمل الجماعي.'
+          : 'Add a concrete example from university projects or teamwork.'
+      );
     }
 
     if (suggestions.length === 0) {
-      suggestions.push('Confident, structured, and well-tailored response.');
+      suggestions.push(
+        isAr
+          ? 'إجابة واثقة ومنظمة ومصممة باحترافية.'
+          : 'Confident, structured, and well-tailored response.'
+      );
     }
   }
 
@@ -406,11 +452,15 @@ const evaluateLocalAnswer = (answer, mode, questionIndex, question, technicalRub
   };
 };
 
-// ==========================================
-// COMPONENT
-// ==========================================
-
 function InterviewSimulator({ onNavigate }) {
+  const langCtx = useLanguage() || {};
+  const isAr =
+    Boolean(langCtx.isAr) ||
+    langCtx.lang === 'ar' ||
+    langCtx.language === 'ar' ||
+    document.documentElement.dir === 'rtl' ||
+    localStorage.getItem('pathfinder_lang') === 'ar';
+
   const userData = (() => {
     try {
       return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
@@ -419,29 +469,43 @@ function InterviewSimulator({ onNavigate }) {
     }
   })();
 
+  const [activeJobContext, setActiveJobContext] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(ACTIVE_JOB_INTERVIEW_KEY)) || null;
+    } catch {
+      return null;
+    }
+  });
+
   const domain = resolveUserDomain(userData);
   const fieldLabel = domain.displayTitle || domain.title;
-  const { questions: interviewQuestions, technicalRubrics } = buildDynamicInterviewPack(domain);
+  const { questions: interviewQuestions, technicalRubrics } = buildDynamicInterviewPack(domain, activeJobContext);
 
   const modes = [
     {
       id: 'technical',
-      title: `${fieldLabel} Track`,
-      description: 'Core domain & problem-solving questions',
+      title: isAr ? `مسار ${fieldLabel}` : `${fieldLabel} Track`,
+      description: isAr
+        ? 'أسئلة التخصص الأساسية وحل المشكلات'
+        : 'Core domain & problem-solving questions',
       icon: Brain,
       color: 'technical'
     },
     {
       id: 'hr',
-      title: 'HR & Behavioral',
-      description: 'Soft skills, leadership & situational fit',
+      title: isAr ? 'الموارد البشرية والسلوكية (HR)' : 'HR & Behavioral',
+      description: isAr
+        ? 'المهارات الشخصية والقيادة والمواقف العملية'
+        : 'Soft skills, leadership & situational fit',
       icon: Users,
       color: 'hr'
     },
     {
       id: 'internship',
-      title: 'Internship Readiness',
-      description: 'Entry-level & university project defense',
+      title: isAr ? 'جاهزية التدريب العملي' : 'Internship Readiness',
+      description: isAr
+        ? 'أسئلة المبتدئين ومناقشة مشاريع الجامعة'
+        : 'Entry-level & university project defense',
       icon: GraduationCap,
       color: 'internship'
     }
@@ -454,27 +518,29 @@ function InterviewSimulator({ onNavigate }) {
     ? initialKey.replace(`${domain.id}_`, '').split('_')
     : [];
 
-  const [mode, setMode] = useState(
-    ['technical', 'hr', 'internship'].includes(initialParts[0])
+  const [mode, setMode] = useState(() => {
+    if (activeJobContext?.type === 'Internship') return 'internship';
+    if (activeJobContext?.title) return 'technical';
+    return ['technical', 'hr', 'internship'].includes(initialParts[0])
       ? initialParts[0]
-      : 'technical'
-  );
+      : 'technical';
+  });
 
-  // Default to 'written' immediately so user sees workspace right away with zero clutter
-  const [interviewType, setInterviewType] = useState(
-    ['written', 'voice'].includes(initialParts[1])
+  const [interviewType, setInterviewType] = useState(() => {
+    if (activeJobContext?.title) return 'video';
+    return ['written', 'voice', 'video'].includes(initialParts[1])
       ? initialParts[1]
-      : 'written'
-  );
+      : 'written';
+  });
 
   const activeSessionKey = getSessionKey(domain.id, mode, interviewType);
   const firstSession = initialData.sessions[activeSessionKey] || emptySession();
 
-  const [questionIndex, setQuestionIndex] = useState(firstSession.questionIndex || 0);
-  const [answer, setAnswer] = useState(firstSession.answer || '');
-  const [feedback, setFeedback] = useState(firstSession.feedback || null);
-  const [completed, setCompleted] = useState(!!firstSession.completed);
-  const [sessionScores, setSessionScores] = useState(firstSession.sessionScores || []);
+  const [questionIndex, setQuestionIndex] = useState(activeJobContext ? 0 : (firstSession.questionIndex || 0));
+  const [answer, setAnswer] = useState(activeJobContext ? '' : (firstSession.answer || ''));
+  const [feedback, setFeedback] = useState(activeJobContext ? null : (firstSession.feedback || null));
+  const [completed, setCompleted] = useState(activeJobContext ? false : !!firstSession.completed);
+  const [sessionScores, setSessionScores] = useState(activeJobContext ? [] : (firstSession.sessionScores || []));
   const [attemptsByQuestion, setAttemptsByQuestion] = useState(firstSession.attemptsByQuestion || {});
   const [feedbackHistoryByQuestion, setFeedbackHistoryByQuestion] = useState(firstSession.feedbackHistoryByQuestion || {});
 
@@ -486,6 +552,13 @@ function InterviewSimulator({ onNavigate }) {
   const [audioUrl, setAudioUrl] = useState(null);
   const [voiceError, setVoiceError] = useState('');
   const [voiceSupported, setVoiceSupported] = useState(true);
+  const [translatedQuestionPack, setTranslatedQuestionPack] = useState(null);
+
+  // Camera state for Video + Voice Interview
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const videoPreviewRef = useRef(null);
+  const videoStreamRef = useRef(null);
 
   const mediaRecorderRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -493,7 +566,56 @@ function InterviewSimulator({ onNavigate }) {
   const audioChunksRef = useRef([]);
   const answerRef = useRef(firstSession.answer || '');
 
-  // Load real interview progress & stats from MySQL
+  const startCameraPreview = async () => {
+    setCameraError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        isAr
+          ? 'متصفحك لا يدعم تشغيل الكاميرا.'
+          : 'Your browser does not support camera access.'
+      );
+      return;
+    }
+    try {
+      const vStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      videoStreamRef.current = vStream;
+      if (videoPreviewRef.current) {
+        videoPreviewRef.current.srcObject = vStream;
+      }
+      setCameraActive(true);
+    } catch (err) {
+      setCameraError(
+        isAr
+          ? 'تعذر فتح الكاميرا. تأكدي من السماح بصلاحية الكاميرا في المتصفح.'
+          : 'Could not open camera. Please allow camera permission in your browser.'
+      );
+      setCameraActive(false);
+    }
+  };
+
+  const stopCameraPreview = () => {
+    if (videoStreamRef.current) {
+      videoStreamRef.current.getTracks().forEach((t) => t.stop());
+      videoStreamRef.current = null;
+    }
+    if (videoPreviewRef.current) {
+      videoPreviewRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => {
+    if (interviewType === 'video') {
+      startCameraPreview();
+    } else {
+      stopCameraPreview();
+    }
+    return () => {
+      stopCameraPreview();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interviewType]);
+
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
@@ -506,20 +628,22 @@ function InterviewSimulator({ onNavigate }) {
           setDbSummary(res.summary);
         }
 
-        const key = getSessionKey(domain.id, mode, interviewType);
-        const dbSession = res.sessions?.[key];
-        if (dbSession) {
-          const passedList = dbSession.passedQuestions || [];
-          const totalQ = interviewQuestions[mode].length;
-          if (passedList.length >= totalQ) {
-            setCompleted(true);
-            setSessionScores(dbSession.sessionScores || []);
-            setAttemptsByQuestion(dbSession.attemptsByQuestion || {});
-          } else if (passedList.length > 0 && sessionScores.length === 0) {
-            const nextUnpassed = interviewQuestions[mode].findIndex((_, idx) => !passedList.includes(idx));
-            setQuestionIndex(nextUnpassed >= 0 ? nextUnpassed : 0);
-            setSessionScores(dbSession.sessionScores || []);
-            setAttemptsByQuestion(dbSession.attemptsByQuestion || {});
+        if (!activeJobContext) {
+          const key = getSessionKey(domain.id, mode, interviewType);
+          const dbSession = res.sessions?.[key];
+          if (dbSession) {
+            const passedList = dbSession.passedQuestions || [];
+            const totalQ = interviewQuestions[mode].length;
+            if (passedList.length >= totalQ) {
+              setCompleted(true);
+              setSessionScores(dbSession.sessionScores || []);
+              setAttemptsByQuestion(dbSession.attemptsByQuestion || {});
+            } else if (passedList.length > 0 && sessionScores.length === 0) {
+              const nextUnpassed = interviewQuestions[mode].findIndex((_, idx) => !passedList.includes(idx));
+              setQuestionIndex(nextUnpassed >= 0 ? nextUnpassed : 0);
+              setSessionScores(dbSession.sessionScores || []);
+              setAttemptsByQuestion(dbSession.attemptsByQuestion || {});
+            }
           }
         }
       })
@@ -528,12 +652,34 @@ function InterviewSimulator({ onNavigate }) {
     return () => {
       isMounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [domain.id]);
 
   const currentQuestions = interviewQuestions[mode];
   const currentQuestion = currentQuestions[
     Math.min(questionIndex, currentQuestions.length - 1)
   ];
+
+  useEffect(() => {
+    if (!isAr || !currentQuestion) {
+      setTranslatedQuestionPack(null);
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all([
+      translateInterviewTextAr(currentQuestion.question),
+      translateInterviewTextAr(currentQuestion.hint)
+    ]).then(([qAr, hAr]) => {
+      if (!cancelled) {
+        setTranslatedQuestionPack({ question: qAr, hint: hAr });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAr, currentQuestion?.question, currentQuestion?.hint]);
 
   const totalQuestions = currentQuestions.length;
 
@@ -607,7 +753,7 @@ function InterviewSimulator({ onNavigate }) {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch (error) {}
+        } catch {}
       }
 
       if (
@@ -631,14 +777,22 @@ function InterviewSimulator({ onNavigate }) {
 
   const speakQuestion = () => {
     if (!('speechSynthesis' in window)) {
-      setVoiceError('Your browser does not support voice playback.');
+      setVoiceError(
+        isAr
+          ? 'متصفحك لا يدعم تشغيل الصوت التلقائي.'
+          : 'Your browser does not support voice playback.'
+      );
       return;
     }
 
     window.speechSynthesis.cancel();
 
-    const utterance = new SpeechSynthesisUtterance(currentQuestion.question);
-    utterance.lang = 'en-US';
+    const textToSpeak =
+      isAr && translatedQuestionPack?.question
+        ? translatedQuestionPack.question
+        : currentQuestion.question;
+    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+    utterance.lang = isAr ? 'ar-SA' : 'en-US';
     utterance.rate = 0.92;
     utterance.pitch = 1;
 
@@ -669,7 +823,9 @@ function InterviewSimulator({ onNavigate }) {
       typeof MediaRecorder === 'undefined'
     ) {
       setVoiceError(
-        'Audio recording is not supported by this browser. Please use Chrome.'
+        isAr
+          ? 'تسجيل الصوت غير مدعوم في هذا المتصفح. يرجى استخدام متصفح Chrome.'
+          : 'Audio recording is not supported by this browser. Please use Chrome.'
       );
       return;
     }
@@ -710,7 +866,7 @@ function InterviewSimulator({ onNavigate }) {
 
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
-        recognition.lang = 'en-US';
+        recognition.lang = isAr ? 'ar-SA' : 'en-US';
         recognition.continuous = true;
         recognition.interimResults = true;
 
@@ -727,8 +883,9 @@ function InterviewSimulator({ onNavigate }) {
         recognition.onerror = event => {
           if (event.error !== 'no-speech') {
             setVoiceError(
-              'Speech recognition issue: ' + event.error +
-              '. You can still edit your transcript below.'
+              isAr
+                ? `مشكلة في التعرف على الصوت (${event.error}). يمكنك تعديل النص يدوياً أدناه.`
+                : 'Speech recognition issue: ' + event.error + '. You can still edit your transcript below.'
             );
           }
         };
@@ -737,14 +894,18 @@ function InterviewSimulator({ onNavigate }) {
 
         try {
           recognition.start();
-        } catch (error) {
+        } catch {
           setVoiceError(
-            'Speech recognition could not start. Type your answer manually below.'
+            isAr
+              ? 'تعذر بدء التعرف على الصوت. اكتب إجابتك يدوياً أدناه.'
+              : 'Speech recognition could not start. Type your answer manually below.'
           );
         }
       } else {
         setVoiceError(
-          'Auto-transcription unavailable in this browser. Record and type your answer below.'
+          isAr
+            ? 'التفريغ الصوتي التلقائي غير متوفر في هذا المتصفح. سجّل صوتك واكتب الإجابة أدناه.'
+            : 'Auto-transcription unavailable in this browser. Record and type your answer below.'
         );
       }
 
@@ -752,7 +913,11 @@ function InterviewSimulator({ onNavigate }) {
     } catch (error) {
       setVoiceError(
         error.name === 'NotAllowedError'
-          ? 'Microphone permission denied. Please allow microphone access.'
+          ? isAr
+            ? 'تم رفض إذن الميكروفون. يرجى السماح بالوصول إلى الميكروفون.'
+            : 'Microphone permission denied. Please allow microphone access.'
+          : isAr
+          ? 'تعذر الوصول إلى الميكروفون. تحقق من جهاز الصوت.'
           : 'Unable to access microphone. Check your audio device.'
       );
       setIsRecording(false);
@@ -763,7 +928,7 @@ function InterviewSimulator({ onNavigate }) {
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch (error) {}
+      } catch {}
       recognitionRef.current = null;
     }
 
@@ -782,15 +947,23 @@ function InterviewSimulator({ onNavigate }) {
 
     if (!cleanAnswer) {
       setVoiceError(
-        interviewType === 'voice'
-          ? 'No answer detected. Record again or type your transcript.'
+        interviewType !== 'written'
+          ? isAr
+            ? 'لم يتم رصد أي إجابة. أعد التسجيل أو اكتب نص إجابتك.'
+            : 'No answer detected. Record again or type your transcript.'
+          : isAr
+          ? 'يرجى كتابة إجابتك قبل الإرسال.'
           : 'Please write your answer before submitting.'
       );
       return;
     }
 
     if (cleanAnswer.split(/\s+/).length < 5) {
-      setVoiceError('Please provide a slightly more detailed answer.');
+      setVoiceError(
+        isAr
+          ? 'يرجى تقديم إجابة أكثر تفصيلاً قليلاً.'
+          : 'Please provide a slightly more detailed answer.'
+      );
       return;
     }
 
@@ -801,7 +974,8 @@ function InterviewSimulator({ onNavigate }) {
       mode,
       questionIndex,
       currentQuestion,
-      technicalRubrics
+      technicalRubrics,
+      isAr
     );
 
     const passedThisQuestion =
@@ -842,7 +1016,6 @@ function InterviewSimulator({ onNavigate }) {
       sessionScores: updatedScores
     });
 
-    // Save locally for immediate fallback
     try {
       const latestUser = JSON.parse(
         localStorage.getItem('pathfinder_user') || '{}'
@@ -864,6 +1037,7 @@ function InterviewSimulator({ onNavigate }) {
             {
               ...result,
               specialization: fieldLabel,
+              targetJob: activeJobContext?.title || null,
               resultId,
               attemptNumber: nextAttemptNumber
             }
@@ -874,14 +1048,13 @@ function InterviewSimulator({ onNavigate }) {
       console.error('Could not save local interview cache:', error);
     }
 
-    // Sync with MySQL & award XP
     const token = localStorage.getItem('pathfinder_token');
     if (token) {
       setSavingAnswer(true);
       try {
         const serverRes = await submitInterviewApi({
           specialization: domain.id,
-          interviewType,
+          interviewType: interviewType === 'video' ? 'voice' : interviewType,
           mode,
           questionIndex,
           questionText: currentQuestion.question,
@@ -1027,6 +1200,11 @@ function InterviewSimulator({ onNavigate }) {
     persistSession(fresh);
   };
 
+  const clearJobContext = () => {
+    localStorage.removeItem(ACTIVE_JOB_INTERVIEW_KEY);
+    setActiveJobContext(null);
+  };
+
   const averageScore = sessionScores.filter(
     score => typeof score === 'number' && score > 0
   ).length
@@ -1038,30 +1216,61 @@ function InterviewSimulator({ onNavigate }) {
       )
     : 0;
 
-  return (
-    <div className="interview-page">
+  const activePromptText =
+    isAr && translatedQuestionPack ? translatedQuestionPack.question : currentQuestion.question;
+  const activeHintText =
+    isAr && translatedQuestionPack ? translatedQuestionPack.hint : currentQuestion.hint;
 
-      {/* HERO HEADER WITH LIVE MYSQL KPIs */}
+  const isAudioOrVideoMode = interviewType === 'voice' || interviewType === 'video';
+
+  return (
+    <div className="interview-page" dir={isAr ? 'rtl' : 'ltr'}>
       <header className="interview-hero">
         <div className="hero-content">
           <div className="interview-eyebrow">
             <Sparkles size={15} />
-            AI INTERVIEW STUDIO · {fieldLabel.toUpperCase()}
+            {isAr
+              ? `استوديو المقابلات الذكي · ${fieldLabel}`
+              : `AI INTERVIEW STUDIO · ${fieldLabel.toUpperCase()}`}
           </div>
 
           <h1>
-            Master Your Next
-            <span> Interview.</span>
+            {isAr ? (
+              <>
+                أتقن مقابلتك
+                <span> القادمة.</span>
+              </>
+            ) : (
+              <>
+                Master Your Next
+                <span> Interview.</span>
+              </>
+            )}
           </h1>
 
           <p>
-            Simulate real technical, HR, and internship interviews via text or live voice with instant rubric scoring.
+            {isAr
+              ? 'حاكِ مقابلات تقنية وشخصية وتدريبية حقيقية بالكتابة أو الصوت أو الصوت والصورة مع تقييم فوري.'
+              : 'Simulate real technical, HR, and internship interviews via text, voice, or live video + audio with instant scoring.'}
           </p>
 
           <div className="hero-features">
-            <span><CheckCircle size={15} /> {dbSummary.totalPassed} Passed (MySQL)</span>
-            <span><TrendingUp size={15} /> Avg Score: {dbSummary.averageScore || averageScore}%</span>
-            <span><Zap size={15} /> +15 / +20 XP per Answer</span>
+            <span>
+              <CheckCircle size={15} />{' '}
+              {isAr
+                ? `${dbSummary.totalPassed} أسئلة مجتازة (MySQL)`
+                : `${dbSummary.totalPassed} Passed (MySQL)`}
+            </span>
+            <span>
+              <TrendingUp size={15} />{' '}
+              {isAr
+                ? `متوسط الدرجات: ${dbSummary.averageScore || averageScore}%`
+                : `Avg Score: ${dbSummary.averageScore || averageScore}%`}
+            </span>
+            <span>
+              <Zap size={15} />{' '}
+              {isAr ? '+15 / +25 XP لكل إجابة' : '+15 / +25 XP per Answer'}
+            </span>
           </div>
         </div>
 
@@ -1073,8 +1282,8 @@ function InterviewSimulator({ onNavigate }) {
           <div className="hero-ai-card">
             <div className="hero-ai-icon"><Bot size={48} /></div>
             <div className="hero-ai-sparkle"><Sparkles size={19} /></div>
-            <h3>AI Interviewer</h3>
-            <p>Voice & Text Ready</p>
+            <h3>{isAr ? 'المُحاور الذكي (AI)' : 'AI Interviewer'}</h3>
+            <p>{isAr ? 'جاهز بالصوت والصورة والنص' : 'Video, Voice & Text Ready'}</p>
 
             <div className="hero-wave">
               {[15, 25, 38, 22, 45, 30, 18, 35, 24, 14].map((height, index) => (
@@ -1085,9 +1294,73 @@ function InterviewSimulator({ onNavigate }) {
         </div>
       </header>
 
-      {/* COMPACT FORMAT SWITCHER (NO REDUNDANT HEADINGS) */}
+      {/* Active Tailored Job Banner from JobMatching */}
+      {activeJobContext && (
+        <div
+          style={{
+            maxWidth: 1180,
+            margin: '18px auto 0',
+            background: 'linear-gradient(135deg, #F5F3FF 0%, #EEF2FF 100%)',
+            border: '1.5px solid #C4B5FD',
+            borderRadius: 16,
+            padding: '14px 20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              style={{
+                background: '#6847F5',
+                color: '#fff',
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <Briefcase size={20} />
+            </div>
+            <div>
+              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#6847F5', textTransform: 'uppercase' }}>
+                {isAr ? 'مقابلة مخصصة لطلب التقديم' : 'TAILORED APPLICATION INTERVIEW'}
+              </span>
+              <h3 style={{ margin: 0, fontSize: '1rem', color: '#101F55' }}>
+                {activeJobContext.displayTitle || activeJobContext.title} — {activeJobContext.company}
+              </h3>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={clearJobContext}
+            style={{
+              background: '#fff',
+              border: '1px solid #CBD5E1',
+              borderRadius: 10,
+              padding: '7px 12px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              color: '#475569',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5
+            }}
+          >
+            <X size={14} />
+            <span>{isAr ? 'إلغاء تخصيص الوظيفة' : 'Switch to General Practice'}</span>
+          </button>
+        </div>
+      )}
+
       <section className="interview-type-section">
-        <div className="interview-type-grid">
+        <div className="interview-type-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
           <button
             className={`interview-type-card ${interviewType === 'written' ? 'active' : ''}`}
             onClick={() => changeInterviewType('written')}
@@ -1098,15 +1371,27 @@ function InterviewSimulator({ onNavigate }) {
             </div>
 
             <div className="type-card-content">
-              <span className="type-label">TEXT SIMULATION · +15 XP</span>
-              <h3>Written Interview</h3>
+              <span className="type-label">
+                {isAr ? 'محاكاة نصية · +15 XP' : 'TEXT SIMULATION · +15 XP'}
+              </span>
+              <h3>{isAr ? 'مقابلة كتابية' : 'Written Interview'}</h3>
               <p>
-                Structure clear, detailed answers with instant rubric breakdown and keyword gap analysis.
+                {isAr
+                  ? 'اكتب إجابات منظمة ومفصلة مع تحليل فوري للمفاهيم والكلمات المفتاحية.'
+                  : 'Structure clear, detailed answers with instant rubric breakdown and keyword gap analysis.'}
               </p>
             </div>
 
             <div className="type-card-footer">
-              <span>{interviewType === 'written' ? 'Active Format' : 'Switch to Written'}</span>
+              <span>
+                {interviewType === 'written'
+                  ? isAr
+                    ? 'الوضع النشط حالياً'
+                    : 'Active Format'
+                  : isAr
+                  ? 'التبديل إلى المقابلة الكتابية'
+                  : 'Switch to Written'}
+              </span>
               <ArrowRight size={17} />
             </div>
           </button>
@@ -1121,22 +1406,70 @@ function InterviewSimulator({ onNavigate }) {
             </div>
 
             <div className="type-card-content">
-              <span className="type-label">VOICE SIMULATION · +20 XP</span>
-              <h3>Voice Interview</h3>
+              <span className="type-label">
+                {isAr ? 'محاكاة صوتية · +20 XP' : 'VOICE SIMULATION · +20 XP'}
+              </span>
+              <h3>{isAr ? 'مقابلة صوتية' : 'Voice Interview'}</h3>
               <p>
-                Listen to AI voice prompts, speak into your mic, and get live speech-to-text evaluation.
+                {isAr
+                  ? 'استمع لسؤال المُحاور الذكي، تحدث عبر الميكروفون، واحصل على تقييم فوري.'
+                  : 'Listen to AI voice prompts, speak into your mic, and get live speech-to-text evaluation.'}
               </p>
             </div>
 
             <div className="type-card-footer">
-              <span>{interviewType === 'voice' ? 'Active Format' : 'Switch to Voice'}</span>
+              <span>
+                {interviewType === 'voice'
+                  ? isAr
+                    ? 'الوضع النشط حالياً'
+                    : 'Active Format'
+                  : isAr
+                  ? 'التبديل إلى المقابلة الصوتية'
+                  : 'Switch to Voice'}
+              </span>
+              <ArrowRight size={17} />
+            </div>
+          </button>
+
+          <button
+            className={`interview-type-card ${interviewType === 'video' ? 'active' : ''}`}
+            onClick={() => changeInterviewType('video')}
+          >
+            <div className="type-card-top">
+              <div className="type-icon voice-icon" style={{ background: '#EEF2FF', color: '#4F46E5' }}>
+                <Video size={26} />
+              </div>
+              {interviewType === 'video' && <CheckCircle className="type-check" size={22} />}
+            </div>
+
+            <div className="type-card-content">
+              <span className="type-label">
+                {isAr ? 'كاميرا وصوت مباشر · +25 XP' : 'LIVE VIDEO + VOICE · +25 XP'}
+              </span>
+              <h3>{isAr ? 'مقابلة بالصوت والصورة' : 'Video & Voice Interview'}</h3>
+              <p>
+                {isAr
+                  ? 'مقابلة حقيقية بالكاميرا المباشرة والميكروفون وصوت المُحاور الذكي.'
+                  : 'Full realistic camera + mic simulation with live AI voice interviewer and speech-to-text.'}
+              </p>
+            </div>
+
+            <div className="type-card-footer">
+              <span>
+                {interviewType === 'video'
+                  ? isAr
+                    ? 'الوضع النشط حالياً'
+                    : 'Active Format'
+                  : isAr
+                  ? 'التبديل إلى الصوت والصورة'
+                  : 'Switch to Video + Voice'}
+              </span>
               <ArrowRight size={17} />
             </div>
           </button>
         </div>
       </section>
 
-      {/* INTERVIEW TRACK SELECTOR */}
       <section className="interview-modes">
         <div className="mode-grid">
           {modes.map(item => {
@@ -1164,22 +1497,32 @@ function InterviewSimulator({ onNavigate }) {
         </div>
       </section>
 
-      {/* MAIN WORKSPACE */}
       <main className="interview-workspace">
-
         <div className="interview-session-top">
           <div className="session-info">
             <div className="session-icon">
-              {interviewType === 'voice'
+              {interviewType === 'video'
+                ? <Video size={22} />
+                : interviewType === 'voice'
                 ? <Headphones size={22} />
                 : <MessageSquare size={22} />
               }
             </div>
 
             <div>
-              <span>ACTIVE SESSION</span>
+              <span>{isAr ? 'الجلسة النشطة' : 'ACTIVE SESSION'}</span>
               <h3>
-                {interviewType === 'voice' ? 'Voice Interview' : 'Written Interview'}
+                {interviewType === 'video'
+                  ? isAr
+                    ? 'مقابلة بالصوت والصورة'
+                    : 'Video & Voice Interview'
+                  : interviewType === 'voice'
+                  ? isAr
+                    ? 'مقابلة صوتية'
+                    : 'Voice Interview'
+                  : isAr
+                  ? 'مقابلة كتابية'
+                  : 'Written Interview'}
                 {' · '}
                 {modes.find(item => item.id === mode)?.title}
               </h3>
@@ -1190,7 +1533,7 @@ function InterviewSimulator({ onNavigate }) {
             <span>
               {completed ? totalQuestions : answeredQuestions}
               {' / '}
-              {totalQuestions} completed
+              {totalQuestions} {isAr ? 'مكتمل' : 'completed'}
             </span>
 
             <strong>{Math.round(completed ? 100 : progress)}%</strong>
@@ -1201,16 +1544,23 @@ function InterviewSimulator({ onNavigate }) {
           </div>
         </div>
 
-        {/* QUESTION PANEL */}
         <section className="interview-question-card">
           <div className="ai-interviewer-heading">
             <div className="bot-icon"><Bot size={26} /></div>
 
             <div className="ai-heading-text">
-              <h2>AI Interviewer</h2>
+              <h2>{isAr ? 'المُحاور الذكي (AI)' : 'AI Interviewer'}</h2>
               <span>
-                {interviewType === 'voice'
-                  ? 'Live speech & audio mode'
+                {interviewType === 'video'
+                  ? isAr
+                    ? 'وضع الكاميرا المباشرة والصوت التفاعلي'
+                    : 'Live camera & interactive speech mode'
+                  : interviewType === 'voice'
+                  ? isAr
+                    ? 'وضع الصوت والتعرف على الكلام'
+                    : 'Live speech & audio mode'
+                  : isAr
+                  ? 'وضع الإجابة النصية المنظمة'
                   : 'Structured text mode'
                 }
               </span>
@@ -1218,56 +1568,182 @@ function InterviewSimulator({ onNavigate }) {
 
             <span className="live-status">
               <span></span>
-              {isRecording ? 'Recording' : 'Ready'}
+              {isRecording
+                ? isAr
+                  ? 'جارٍ التسجيل'
+                  : 'Recording'
+                : isAr
+                ? 'جاهز'
+                : 'Ready'}
             </span>
           </div>
+
+          {/* Live Camera Studio Box when Video + Voice mode is active */}
+          {interviewType === 'video' && !completed && (
+            <div
+              style={{
+                background: '#0F172A',
+                borderRadius: 16,
+                padding: 14,
+                marginBottom: 18,
+                border: '1.5px solid #334155',
+                color: '#F8FAFC'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 10,
+                  flexWrap: 'wrap',
+                  gap: 8
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background: cameraActive ? '#EF4444' : '#64748B',
+                      display: 'inline-block'
+                    }}
+                  />
+                  <strong style={{ fontSize: '0.84rem' }}>
+                    {cameraActive
+                      ? isAr
+                        ? 'كاميرا المقابلة المباشرة نشطة (LIVE)'
+                        : 'LIVE INTERVIEW CAMERA ACTIVE'
+                      : isAr
+                      ? 'الكاميرا متوقفة'
+                      : 'CAMERA OFF'}
+                  </strong>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={cameraActive ? stopCameraPreview : startCameraPreview}
+                  style={{
+                    background: cameraActive ? '#1E293B' : '#6847F5',
+                    color: '#fff',
+                    border: '1px solid #475569',
+                    borderRadius: 8,
+                    padding: '5px 12px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5
+                  }}
+                >
+                  {cameraActive ? <VideoOff size={14} /> : <Video size={14} />}
+                  <span>
+                    {cameraActive
+                      ? isAr
+                        ? 'إيقاف الكاميرا'
+                        : 'Turn Off Camera'
+                      : isAr
+                      ? 'تشغيل الكاميرا'
+                      : 'Turn On Camera'}
+                  </span>
+                </button>
+              </div>
+
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: 230,
+                  background: '#020617',
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <video
+                  ref={videoPreviewRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    transform: 'scaleX(-1)',
+                    display: cameraActive ? 'block' : 'none'
+                  }}
+                />
+                {!cameraActive && (
+                  <div style={{ textAlign: 'center', color: '#94A3B8', padding: 16 }}>
+                    <Video size={32} style={{ marginBottom: 6, opacity: 0.7 }} />
+                    <p style={{ margin: 0, fontSize: '0.84rem' }}>
+                      {cameraError ||
+                        (isAr
+                          ? 'اضغط على "تشغيل الكاميرا" لبدء المقابلة المرئية المباشرة.'
+                          : 'Click "Turn On Camera" to start your live video interview.')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {completed ? (
             <div className="interview-completed">
               <div className="completed-icon"><Trophy size={44} /></div>
 
-              <span className="section-kicker">SESSION COMPLETED</span>
-              <h2>Track Completed!</h2>
+              <span className="section-kicker">
+                {isAr ? 'اكتملت الجلسة' : 'SESSION COMPLETED'}
+              </span>
+              <h2>{isAr ? 'تم إتمام المسار بنجاح!' : 'Track Completed!'}</h2>
 
               <p>
-                You finished all {totalQuestions} questions in your {fieldLabel} session and synced your scores with MySQL.
+                {isAr
+                  ? `لقد أنهيت جميع الأسئلة الـ ${totalQuestions} في مسار ${fieldLabel} وتمت مزامنة درجاتك مع MySQL.`
+                  : `You finished all ${totalQuestions} questions in your ${fieldLabel} session and synced your scores with MySQL.`}
               </p>
 
               <div className="completion-stats">
                 <div>
                   <Target size={22} />
                   <strong>{totalQuestions}</strong>
-                  <span>Questions</span>
+                  <span>{isAr ? 'أسئلة' : 'Questions'}</span>
                 </div>
 
                 <div>
                   <Star size={22} />
                   <strong>{averageScore}%</strong>
-                  <span>Avg Score</span>
+                  <span>{isAr ? 'متوسط الدرجة' : 'Avg Score'}</span>
                 </div>
 
                 <div>
                   <Zap size={22} />
                   <strong>100%</strong>
-                  <span>Synced</span>
+                  <span>{isAr ? 'متزامن' : 'Synced'}</span>
                 </div>
               </div>
 
               <button className="primary-interview-btn" onClick={restartInterview}>
                 <RotateCcw size={18} />
-                Practice Again
+                {isAr ? 'التدرب مرة أخرى' : 'Practice Again'}
               </button>
             </div>
           ) : (
             <>
               <div className="question-meta">
                 <span className="question-counter">
-                  QUESTION {questionIndex + 1} / {totalQuestions}
+                  {isAr
+                    ? `السؤال ${questionIndex + 1} / ${totalQuestions}`
+                    : `QUESTION ${questionIndex + 1} / ${totalQuestions}`}
                 </span>
 
                 <span className="question-level">
                   <Sparkles size={14} />
-                  {fieldLabel}
+                  {activeJobContext ? activeJobContext.company : fieldLabel}
                 </span>
               </div>
 
@@ -1277,18 +1753,22 @@ function InterviewSimulator({ onNavigate }) {
                 </div>
 
                 <div className="question-content">
-                  <span>PROMPT</span>
-                  <h2>{currentQuestion.question}</h2>
+                  <span>{isAr ? 'السؤال' : 'PROMPT'}</span>
+                  <h2>{activePromptText}</h2>
                 </div>
               </div>
 
-              {interviewType === 'voice' && (
+              {isAudioOrVideoMode && (
                 <div className="question-audio-panel">
                   <div className="audio-panel-icon"><Volume2 size={21} /></div>
 
                   <div className="audio-panel-text">
-                    <strong>Listen to Question</strong>
-                    <span>Hear the AI interviewer ask this question aloud.</span>
+                    <strong>{isAr ? 'استمع إلى السؤال' : 'Listen to Question'}</strong>
+                    <span>
+                      {isAr
+                        ? 'اسمع المُحاور الذكي يقرأ هذا السؤال بصوت واضح.'
+                        : 'Hear the AI interviewer ask this question aloud.'}
+                    </span>
                   </div>
 
                   <button
@@ -1296,25 +1776,38 @@ function InterviewSimulator({ onNavigate }) {
                     onClick={isSpeaking ? stopSpeaking : speakQuestion}
                   >
                     {isSpeaking ? <Pause size={17} /> : <Play size={17} />}
-                    {isSpeaking ? 'Stop' : 'Listen'}
+                    {isSpeaking
+                      ? isAr
+                        ? 'إيقاف'
+                        : 'Stop'
+                      : isAr
+                      ? 'استماع'
+                      : 'Listen'}
                   </button>
                 </div>
               )}
 
               <div className="answer-section">
-
                 {interviewType === 'written' ? (
                   <>
                     <div className="answer-heading">
-                      <label htmlFor="interview-answer">Your Response</label>
-                      <span>{wordCount} words</span>
+                      <label htmlFor="interview-answer">
+                        {isAr ? 'إجابتك' : 'Your Response'}
+                      </label>
+                      <span>
+                        {wordCount} {isAr ? 'كلمة' : 'words'}
+                      </span>
                     </div>
 
                     <textarea
                       id="interview-answer"
                       value={answer}
                       onChange={event => setAnswer(event.target.value)}
-                      placeholder="Write a clear, structured response with practical examples..."
+                      placeholder={
+                        isAr
+                          ? 'اكتب إجابة واضحة ومنظمة مدعومة بأمثلة عملية...'
+                          : 'Write a clear, structured response with practical examples...'
+                      }
                       disabled={!!feedback}
                     />
                   </>
@@ -1322,13 +1815,21 @@ function InterviewSimulator({ onNavigate }) {
                   <div className="voice-answer-panel">
                     <div className="voice-answer-heading">
                       <div>
-                        <span className="section-kicker">VOICE CAPTURE</span>
-                        <h3>Speak Your Answer</h3>
+                        <span className="section-kicker">
+                          {isAr ? 'التقاط الصوت' : 'VOICE CAPTURE'}
+                        </span>
+                        <h3>{isAr ? 'تحدث بإجابتك' : 'Speak Your Answer'}</h3>
                       </div>
 
                       <div className={`recording-indicator ${isRecording ? 'recording' : ''}`}>
                         <span></span>
-                        {isRecording ? 'Recording...' : 'Mic Ready'}
+                        {isRecording
+                          ? isAr
+                            ? 'جارٍ التسجيل...'
+                            : 'Recording...'
+                          : isAr
+                          ? 'الميكروفون جاهز'
+                          : 'Mic Ready'}
                       </div>
                     </div>
 
@@ -1354,9 +1855,12 @@ function InterviewSimulator({ onNavigate }) {
 
                       <p>
                         {isRecording
-                          ? 'Listening and transcribing...'
-                          : 'Click Start Recording to speak your answer.'
-                        }
+                          ? isAr
+                            ? 'جارٍ الاستماع وتحويل الكلام إلى نص...'
+                            : 'Listening and transcribing...'
+                          : isAr
+                          ? 'اضغط على "بدء التسجيل" للتحدث بإجابتك.'
+                          : 'Click Start Recording to speak your answer.'}
                       </p>
                     </div>
 
@@ -1368,12 +1872,12 @@ function InterviewSimulator({ onNavigate }) {
                           disabled={!!feedback}
                         >
                           <Mic size={19} />
-                          Start Recording
+                          {isAr ? 'بدء التسجيل' : 'Start Recording'}
                         </button>
                       ) : (
                         <button className="stop-record-btn" onClick={stopRecording}>
                           <Square size={17} />
-                          Stop Recording
+                          {isAr ? 'إيقاف التسجيل' : 'Stop Recording'}
                         </button>
                       )}
                     </div>
@@ -1382,7 +1886,9 @@ function InterviewSimulator({ onNavigate }) {
                       <div className="recorded-audio">
                         <div>
                           <CheckCircle size={18} />
-                          <span>Audio recording captured</span>
+                          <span>
+                            {isAr ? 'تم تسجيل الصوت بنجاح' : 'Audio recording captured'}
+                          </span>
                         </div>
 
                         <audio controls src={audioUrl} />
@@ -1391,15 +1897,23 @@ function InterviewSimulator({ onNavigate }) {
 
                     <div className="transcript-section">
                       <div className="answer-heading">
-                        <label htmlFor="voice-transcript">Live Transcript</label>
-                        <span>{wordCount} words</span>
+                        <label htmlFor="voice-transcript">
+                          {isAr ? 'النص المُفرّغ المباشر' : 'Live Transcript'}
+                        </label>
+                        <span>
+                          {wordCount} {isAr ? 'كلمة' : 'words'}
+                        </span>
                       </div>
 
                       <textarea
                         id="voice-transcript"
                         value={answer}
                         onChange={event => setAnswer(event.target.value)}
-                        placeholder="Your spoken answer appears here automatically (you can also edit it before submitting)..."
+                        placeholder={
+                          isAr
+                            ? 'ستظهر إجابتك المنطوقة هنا تلقائياً (ويمكنك تعديلها قبل الإرسال)...'
+                            : 'Your spoken answer appears here automatically (you can also edit it before submitting)...'
+                        }
                         disabled={!!feedback}
                       />
                     </div>
@@ -1407,7 +1921,9 @@ function InterviewSimulator({ onNavigate }) {
                     {!voiceSupported && (
                       <div className="voice-warning">
                         <AlertCircle size={17} />
-                        Auto-transcription unavailable in this browser. Type your transcript above.
+                        {isAr
+                          ? 'التفريغ الصوتي التلقائي غير مدعوم في هذا المتصفح. اكتب النص أعلاه.'
+                          : 'Auto-transcription unavailable in this browser. Type your transcript above.'}
                       </div>
                     )}
                   </div>
@@ -1415,7 +1931,9 @@ function InterviewSimulator({ onNavigate }) {
 
                 <div className="answer-hint">
                   <Lightbulb size={18} />
-                  <span><strong>Coach Tip:</strong> {currentQuestion.hint}</span>
+                  <span>
+                    <strong>{isAr ? 'نصيحة المدرب:' : 'Coach Tip:'}</strong> {activeHintText}
+                  </span>
                 </div>
 
                 {voiceError && (
@@ -1432,7 +1950,13 @@ function InterviewSimulator({ onNavigate }) {
                     disabled={isRecording || savingAnswer}
                   >
                     <Send size={18} />
-                    {savingAnswer ? 'Evaluating & Syncing...' : 'Evaluate My Answer'}
+                    {savingAnswer
+                      ? isAr
+                        ? 'جارٍ التقييم والمزامنة...'
+                        : 'Evaluating & Syncing...'
+                      : isAr
+                      ? 'تقييم إجابتي'
+                      : 'Evaluate My Answer'}
                   </button>
                 ) : canProceed ? (
                   <button
@@ -1440,9 +1964,12 @@ function InterviewSimulator({ onNavigate }) {
                     onClick={nextQuestion}
                   >
                     {questionIndex === totalQuestions - 1
-                      ? 'Complete Interview'
-                      : 'Next Question'
-                    }
+                      ? isAr
+                        ? 'إنهاء المقابلة'
+                        : 'Complete Interview'
+                      : isAr
+                      ? 'السؤال التالي'
+                      : 'Next Question'}
                     <ArrowRight size={18} />
                   </button>
                 ) : (
@@ -1451,16 +1978,14 @@ function InterviewSimulator({ onNavigate }) {
                     onClick={retryAnswer}
                   >
                     <RotateCcw size={18} />
-                    Retry Answer
+                    {isAr ? 'إعادة المحاولة' : 'Retry Answer'}
                   </button>
                 )}
-
               </div>
             </>
           )}
         </section>
 
-        {/* FEEDBACK PANEL */}
         <aside className="interview-feedback-card">
           <div className="feedback-title">
             <div className="feedback-title-icon">
@@ -1468,8 +1993,8 @@ function InterviewSimulator({ onNavigate }) {
             </div>
 
             <div>
-              <h2>AI Evaluation</h2>
-              <span>Rubric & concept analysis</span>
+              <h2>{isAr ? 'التقييم الذكي (AI)' : 'AI Evaluation'}</h2>
+              <span>{isAr ? 'تحليل المعايير والمفاهيم' : 'Rubric & concept analysis'}</span>
             </div>
           </div>
 
@@ -1479,23 +2004,36 @@ function InterviewSimulator({ onNavigate }) {
                 <Star size={34} />
               </div>
 
-              <h3>Ready to Evaluate</h3>
+              <h3>{isAr ? 'جاهز للتقييم' : 'Ready to Evaluate'}</h3>
 
               <p>
-                Submit your response to receive a 4-dimension score breakdown and keyword gap insights.
+                {isAr
+                  ? 'أرسل إجابتك للحصول على تحليل رباعي الأبعاد وفحص الكلمات المفتاحية.'
+                  : 'Submit your response to receive a 4-dimension score breakdown and keyword gap insights.'}
               </p>
 
               <div className="evaluation-criteria">
-                <h4>Grading Rubric</h4>
-                <span><CheckCircle size={15} /> Relevance & Key Concepts</span>
-                <span><CheckCircle size={15} /> Clarity & Conciseness</span>
-                <span><CheckCircle size={15} /> Logical Structure</span>
-                <span><CheckCircle size={15} /> Supporting Examples</span>
+                <h4>{isAr ? 'معايير التقييم' : 'Grading Rubric'}</h4>
+                <span>
+                  <CheckCircle size={15} />{' '}
+                  {isAr ? 'الصلة والمفاهيم الأساسية' : 'Relevance & Key Concepts'}
+                </span>
+                <span>
+                  <CheckCircle size={15} />{' '}
+                  {isAr ? 'الوضوح والإيجاز' : 'Clarity & Conciseness'}
+                </span>
+                <span>
+                  <CheckCircle size={15} />{' '}
+                  {isAr ? 'البنية المنطقية' : 'Logical Structure'}
+                </span>
+                <span>
+                  <CheckCircle size={15} />{' '}
+                  {isAr ? 'الأمثلة الداعمة' : 'Supporting Examples'}
+                </span>
               </div>
             </div>
           ) : (
             <div className="feedback-results">
-
               <div className="overall-score">
                 <div
                   className="score-circle"
@@ -1515,7 +2053,10 @@ function InterviewSimulator({ onNavigate }) {
 
                 {feedback.xpEarned > 0 && (
                   <div className="iv-xp-badge">
-                    <Zap size={14} /> +{feedback.xpEarned} XP Synced to Dashboard!
+                    <Zap size={14} />{' '}
+                    {isAr
+                      ? `تمت مزامنة +${feedback.xpEarned} XP مع لوحة التحكم!`
+                      : `+${feedback.xpEarned} XP Synced to Dashboard!`}
                   </div>
                 )}
 
@@ -1527,21 +2068,24 @@ function InterviewSimulator({ onNavigate }) {
 
                   <span>
                     {canProceed
-                      ? `Passed on attempt ${currentAttempt}! Proceed to the next question.`
-                      : `Attempt ${currentAttempt}: Refine your answer to unlock the next question.`
-                    }
+                      ? isAr
+                        ? `تم الاجتياز في المحاولة ${currentAttempt}! انتقل للسؤال التالي.`
+                        : `Passed on attempt ${currentAttempt}! Proceed to the next question.`
+                      : isAr
+                      ? `المحاولة ${currentAttempt}: حسّن إجابتك لفتح السؤال التالي.`
+                      : `Attempt ${currentAttempt}: Refine your answer to unlock the next question.`}
                   </span>
                 </div>
               </div>
 
               <div className="score-breakdown">
-                <h4>Score Breakdown</h4>
+                <h4>{isAr ? 'تفصيل الدرجات' : 'Score Breakdown'}</h4>
 
                 {[
-                  ['Relevance', feedback.relevance],
-                  ['Clarity', feedback.clarity],
-                  ['Structure', feedback.structure],
-                  ['Details', feedback.detail]
+                  [isAr ? 'الصلة بالموضوع' : 'Relevance', feedback.relevance],
+                  [isAr ? 'الوضوح' : 'Clarity', feedback.clarity],
+                  [isAr ? 'البنية والتنظيم' : 'Structure', feedback.structure],
+                  [isAr ? 'التفاصيل والأمثلة' : 'Details', feedback.detail]
                 ].map(([label, score]) => (
                   <div className="score-item" key={label}>
                     <div className="score-item-heading">
@@ -1556,11 +2100,13 @@ function InterviewSimulator({ onNavigate }) {
                 ))}
               </div>
 
-              {/* AI KEYWORD & CONCEPT RADAR */}
               {(feedback.matchedKeywords?.length > 0 || feedback.missingKeywords?.length > 0) && (
                 <div className="improvement-tips">
-                  <h4><Target size={17} /> Concept Radar</h4>
-                  <div className="iv-concept-pills">
+                  <h4>
+                    <Target size={17} />{' '}
+                    {isAr ? 'رادار المفاهيم' : 'Concept Radar'}
+                  </h4>
+                  <div className="iv-concept-pills" dir="ltr">
                     {feedback.matchedKeywords?.map((kw, i) => (
                       <span key={`m-${i}`} className="iv-pill matched">✓ {kw}</span>
                     ))}
@@ -1574,7 +2120,7 @@ function InterviewSimulator({ onNavigate }) {
               <div className="improvement-tips">
                 <h4>
                   <Lightbulb size={17} />
-                  Coach Feedback
+                  {isAr ? 'ملاحظات المدرب الذكي' : 'Coach Feedback'}
                 </h4>
 
                 {feedback.suggestions.map((tip, index) => (
@@ -1584,20 +2130,26 @@ function InterviewSimulator({ onNavigate }) {
                   </div>
                 ))}
               </div>
-
             </div>
           )}
         </aside>
       </main>
 
-      {/* CLEAN NAVIGATION BAR */}
       {onNavigate && (
         <div className="interview-footer">
           <div className="footer-message">
             <div className="footer-icon"><Trophy size={20} /></div>
             <div>
-              <strong>Progress synced with MySQL ({dbSummary.totalPassed} questions passed)</strong>
-              <p>View your updated XP and readiness metrics on the Dashboard.</p>
+              <strong>
+                {isAr
+                  ? `التقدم متزامن مع MySQL (${dbSummary.totalPassed} أسئلة مجتازة)`
+                  : `Progress synced with MySQL (${dbSummary.totalPassed} questions passed)`}
+              </strong>
+              <p>
+                {isAr
+                  ? 'اعرض نقاط XP ومؤشرات جاهزيتك المحدّثة في لوحة التحكم.'
+                  : 'View your updated XP and readiness metrics on the Dashboard.'}
+              </p>
             </div>
           </div>
 
@@ -1606,11 +2158,10 @@ function InterviewSimulator({ onNavigate }) {
             onClick={() => onNavigate('dashboard')}
           >
             <ArrowLeft size={16} />
-            Dashboard
+            {isAr ? 'لوحة التحكم' : 'Dashboard'}
           </button>
         </div>
       )}
-
     </div>
   );
 }

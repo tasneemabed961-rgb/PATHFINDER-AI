@@ -1,4 +1,3 @@
-// ★ Import React hooks, Lucide icons, API services, logo, and page styles.
 import React, { useState, useEffect, useRef } from 'react';
 import {
   User,
@@ -23,38 +22,48 @@ import {
   Building2,
   Search,
   X,
-  Cpu
+  Cpu,
+  Globe
 } from 'lucide-react';
 import logoImg from '../../assets/logo.jpg';
 import './AuthPage.css';
 import { registerUserApi, loginUserApi } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 
 const STATUS_OPTIONS = [
   {
     value: 'University Student',
-    label: 'University Student',
-    desc: 'Building skills alongside academic courses',
+    labelEn: 'University Student',
+    labelAr: 'طالب جامعي',
+    descEn: 'Building skills alongside academic courses',
+    descAr: 'بناء المهارات بالتوازي مع الدراسة الجامعية',
     icon: GraduationCap,
     suggestedGoal: 'Find an Internship'
   },
   {
     value: 'Fresh Graduate',
-    label: 'Fresh Graduate',
-    desc: 'Ready to land a first full-time role',
+    labelEn: 'Fresh Graduate',
+    labelAr: 'خريج جديد',
+    descEn: 'Ready to land a first full-time role',
+    descAr: 'مستعد للحصول على أول وظيفة بدوام كامل',
     icon: Award,
     suggestedGoal: 'Find a Job'
   },
   {
     value: 'Employed / Professional',
-    label: 'Employed / Professional',
-    desc: 'Upskilling or pivoting into a new domain',
+    labelEn: 'Employed / Professional',
+    labelAr: 'موظف / محترف',
+    descEn: 'Upskilling or pivoting into a new domain',
+    descAr: 'تطوير المهارات أو الانتقال إلى مجال جديد',
     icon: Building2,
     suggestedGoal: 'Change My Career'
   },
   {
     value: 'Job Seeker',
-    label: 'Job Seeker',
-    desc: 'Actively preparing for technical & HR interviews',
+    labelEn: 'Job Seeker',
+    labelAr: 'باحث عن عمل',
+    descEn: 'Actively preparing for technical & HR interviews',
+    descAr: 'الاستعداد المكثف للمقابلات التقنية والشخصية',
     icon: Search,
     suggestedGoal: 'Find a Job'
   }
@@ -63,52 +72,78 @@ const STATUS_OPTIONS = [
 const GOALS_LIST = [
   {
     id: 'Find an Internship',
-    label: 'Find an Internship',
-    tag: 'Student Fast-Track',
+    labelEn: 'Find an Internship',
+    labelAr: 'الحصول على تدريب عملي (Internship)',
+    tagEn: 'Student Fast-Track',
+    tagAr: 'مسار الطلاب السريع',
     icon: GraduationCap,
-    aiModule: 'Starter Coding Labs + HR Mock Interview',
-    timeline: '7-Day Internship Sprint',
-    focusTags: ['CV Readiness', 'Core Logic', 'STAR Basics']
+    aiModuleEn: 'Starter Coding Labs + HR Mock Interview',
+    aiModuleAr: 'مختبرات برمجة تأسيسية + محاكاة مقابلة HR',
+    timelineEn: '7-Day Internship Sprint',
+    timelineAr: 'خطة 7 أيام للتدريب',
+    focusTagsEn: ['CV Readiness', 'Core Logic', 'STAR Basics'],
+    focusTagsAr: ['جاهزية السيرة', 'المنطق البرمجي', 'أساسيات STAR']
   },
   {
     id: 'Find a Job',
-    label: 'Find a Job',
-    tag: 'Hiring Ready',
+    labelEn: 'Find a Job',
+    labelAr: 'الحصول على وظيفة',
+    tagEn: 'Hiring Ready',
+    tagAr: 'جاهز للتوظيف',
     icon: Briefcase,
-    aiModule: 'Role Gap Radar + Technical Interview Simulator',
-    timeline: '10-Day Offer Prep',
-    focusTags: ['Role Matching', 'Technical Depth', 'Verified Proof']
+    aiModuleEn: 'Role Gap Radar + Technical Interview Simulator',
+    aiModuleAr: 'رادار فجوات الوظيفة + محاكي المقابلات التقنية',
+    timelineEn: '10-Day Offer Prep',
+    timelineAr: 'خطة 10 أيام للتوظيف',
+    focusTagsEn: ['Role Matching', 'Technical Depth', 'Verified Proof'],
+    focusTagsAr: ['مطابقة الوظائف', 'العمق التقني', 'إثبات عملي']
   },
   {
     id: 'Improve My Skills',
-    label: 'Improve My Skills',
-    tag: 'Skill Mastery',
+    labelEn: 'Improve My Skills',
+    labelAr: 'تطوير مهاراتي التقنية',
+    tagEn: 'Skill Mastery',
+    tagAr: 'إتقان المهارات',
     icon: TrendingUp,
-    aiModule: 'Adaptive Python, SQL & Networking Challenges',
-    timeline: '7-Day Skill Boost',
-    focusTags: ['Hands-On Labs', 'Code Quality', 'Skill Tree']
+    aiModuleEn: 'Adaptive Python, SQL & Networking Challenges',
+    aiModuleAr: 'تحديات تفاعلية في Python و SQL والشبكات',
+    timelineEn: '7-Day Skill Boost',
+    timelineAr: 'خطة 7 أيام لتعزيز المهارات',
+    focusTagsEn: ['Hands-On Labs', 'Code Quality', 'Skill Tree'],
+    focusTagsAr: ['مختبرات تطبيقية', 'جودة الكود', 'شجرة المهارات']
   },
   {
     id: 'Change My Career',
-    label: 'Change My Career',
-    tag: 'Smart Pivot',
+    labelEn: 'Change My Career',
+    labelAr: 'تغيير مساري المهني',
+    tagEn: 'Smart Pivot',
+    tagAr: 'تحوّل مهني ذكي',
     icon: RefreshCw,
-    aiModule: 'Transferable Skill Mapping + Bridge Roadmap',
-    timeline: '14-Day Transition Plan',
-    focusTags: ['Bridge Skills', 'Portfolio Build', 'Career Pivot']
+    aiModuleEn: 'Transferable Skill Mapping + Bridge Roadmap',
+    aiModuleAr: 'تحليل المهارات المكتسبة + خارطة الانتقال المهني',
+    timelineEn: '14-Day Transition Plan',
+    timelineAr: 'خطة 14 يوماً للانتقال',
+    focusTagsEn: ['Bridge Skills', 'Portfolio Build', 'Career Pivot'],
+    focusTagsAr: ['مهارات الجسر', 'بناء ملف الإنجاز', 'تحول مهني']
   },
   {
     id: 'Explore Career Paths',
-    label: 'Explore Career Paths',
-    tag: 'AI Discovery',
+    labelEn: 'Explore Career Paths',
+    labelAr: 'استكشاف المسارات المهنية',
+    tagEn: 'AI Discovery',
+    tagAr: 'استكشاف ذكي',
     icon: Compass,
-    aiModule: 'Multi-Role Compatibility Diagnostic',
-    timeline: '5-Day Discovery Track',
-    focusTags: ['Strength Scan', 'Market Fit', 'Role Explorer']
+    aiModuleEn: 'Multi-Role Compatibility Diagnostic',
+    aiModuleAr: 'تشخيص التوافق مع المسارات الوظيفية المتعددة',
+    timelineEn: '5-Day Discovery Track',
+    timelineAr: 'مسار استكشاف 5 أيام',
+    focusTagsEn: ['Strength Scan', 'Market Fit', 'Role Explorer'],
+    focusTagsAr: ['فحص نقاط القوة', 'ملاءمة السوق', 'مستكشف الأدوار']
   }
 ];
 
 function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
+  const { isAr, toggleLang } = useLanguage();
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
   const [showPassword, setShowPassword] = useState(false);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
@@ -169,40 +204,73 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
 
   const validateEmailStrict = (value) => {
     const trimmed = value.trim();
-    if (!trimmed) return { valid: false, msg: 'Email address is required.' };
+    if (!trimmed) {
+      return {
+        valid: false,
+        msg: isAr ? 'البريد الإلكتروني مطلوب.' : 'Email address is required.'
+      };
+    }
     if (!trimmed.includes('@')) {
-      return { valid: false, msg: "Missing '@' symbol (e.g. student@university.edu)." };
+      return {
+        valid: false,
+        msg: isAr
+          ? "يجب أن يحتوي البريد على رمز '@' (مثال: student@university.edu)."
+          : "Missing '@' symbol (e.g. student@university.edu)."
+      };
     }
     const parts = trimmed.split('@');
     if (parts.length !== 2 || !parts[0]) {
-      return { valid: false, msg: "Enter your username before '@'." };
+      return {
+        valid: false,
+        msg: isAr ? "أدخل اسم المستخدم قبل رمز '@'." : "Enter your username before '@'."
+      };
     }
     if (!parts[1] || !parts[1].includes('.')) {
-      return { valid: false, msg: "Add a valid domain after '@' (e.g. gmail.com)." };
+      return {
+        valid: false,
+        msg: isAr
+          ? "أدخل نطاقاً صحيحاً بعد '@' (مثال: gmail.com)."
+          : "Add a valid domain after '@' (e.g. gmail.com)."
+      };
     }
     const domainParts = parts[1].split('.');
     if (domainParts.some((p) => p.length === 0) || domainParts[domainParts.length - 1].length < 2) {
-      return { valid: false, msg: 'Complete the domain extension (e.g. .com, .edu).' };
+      return {
+        valid: false,
+        msg: isAr
+          ? 'أكمل امتداد النطاق (مثال: .com أو .edu).'
+          : 'Complete the domain extension (e.g. .com, .edu).'
+      };
     }
     return { valid: true, msg: '' };
   };
 
   const getPasswordAnalysis = (pwd) => {
-    if (!pwd) return { valid: false, level: 0, label: '', msg: 'Password is required (min 6 characters).' };
+    if (!pwd) {
+      return {
+        valid: false,
+        level: 0,
+        label: '',
+        msg: isAr ? 'كلمة المرور مطلوبة (6 أحرف على الأقل).' : 'Password is required (min 6 characters).'
+      };
+    }
     if (pwd.length < 6) {
+      const rem = 6 - pwd.length;
       return {
         valid: false,
         level: 1,
-        label: 'Too Short',
-        msg: `Add ${6 - pwd.length} more character${6 - pwd.length > 1 ? 's' : ''} (minimum 6).`
+        label: isAr ? 'قصيرة جداً' : 'Too Short',
+        msg: isAr
+          ? `أضف ${rem} أحرف إضافية (الحد الأدنى 6).`
+          : `Add ${rem} more character${rem > 1 ? 's' : ''} (minimum 6).`
       };
     }
     const hasNumber = /\d/.test(pwd);
     const hasUpperOrSymbol = /[A-Z!@#$%^&*]/.test(pwd);
     if (pwd.length >= 8 && hasNumber && hasUpperOrSymbol) {
-      return { valid: true, level: 3, label: 'Strong', msg: '' };
+      return { valid: true, level: 3, label: isAr ? 'قوية' : 'Strong', msg: '' };
     }
-    return { valid: true, level: 2, label: 'Good', msg: '' };
+    return { valid: true, level: 2, label: isAr ? 'جيدة' : 'Good', msg: '' };
   };
 
   const nameValid = fullName.trim().length >= 2;
@@ -210,7 +278,8 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
   const passwordCheck = getPasswordAnalysis(password);
   const statusValid = Boolean(currentStatus);
 
-  const isAcademicEmail = emailCheck.valid && (email.toLowerCase().includes('.edu') || email.toLowerCase().includes('.ac.'));
+  const isAcademicEmail =
+    emailCheck.valid && (email.toLowerCase().includes('.edu') || email.toLowerCase().includes('.ac.'));
   const accountStepCompleted = isLogin
     ? emailCheck.valid && passwordCheck.valid
     : nameValid && emailCheck.valid && passwordCheck.valid && statusValid;
@@ -231,35 +300,55 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
     if (!isLogin && !nameValid) {
       setShakeForm(true);
       setTimeout(() => setShakeForm(false), 450);
-      triggerToast('error', 'Missing Full Name', 'Please enter your full name (at least 2 characters).');
+      triggerToast(
+        'error',
+        isAr ? 'الاسم الكامل مفقود' : 'Missing Full Name',
+        isAr ? 'يرجى إدخال اسمك الكامل (حرفان على الأقل).' : 'Please enter your full name (at least 2 characters).'
+      );
       return;
     }
 
     if (!emailCheck.valid) {
       setShakeForm(true);
       setTimeout(() => setShakeForm(false), 450);
-      triggerToast('error', 'Invalid Email Format', emailCheck.msg);
+      triggerToast(
+        'error',
+        isAr ? 'صيغة البريد غير صحيحة' : 'Invalid Email Format',
+        emailCheck.msg
+      );
       return;
     }
 
     if (!passwordCheck.valid) {
       setShakeForm(true);
       setTimeout(() => setShakeForm(false), 450);
-      triggerToast('error', 'Weak Password', passwordCheck.msg);
+      triggerToast(
+        'error',
+        isAr ? 'كلمة المرور ضعيفة' : 'Weak Password',
+        passwordCheck.msg
+      );
       return;
     }
 
     if (!isLogin && !statusValid) {
       setShakeForm(true);
       setTimeout(() => setShakeForm(false), 450);
-      triggerToast('error', 'Current Status Needed', 'Select your current academic or career status.');
+      triggerToast(
+        'error',
+        isAr ? 'يرجى اختيار حالتك الحالية' : 'Current Status Needed',
+        isAr ? 'اختر وضعك الأكاديمي أو المهني الحالي.' : 'Select your current academic or career status.'
+      );
       return;
     }
 
     if (!isLogin && !goalStepCompleted) {
       setShakeForm(true);
       setTimeout(() => setShakeForm(false), 450);
-      triggerToast('error', 'Choose Your Main Goal', 'Select one of the 5 career paths on the right panel.');
+      triggerToast(
+        'error',
+        isAr ? 'اختر هدفك الرئيسي' : 'Choose Your Main Goal',
+        isAr ? 'اختر أحد المسارات الخمسة في اللوحة الجانبية.' : 'Select one of the 5 career paths on the right panel.'
+      );
       return;
     }
 
@@ -291,19 +380,21 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             skills: seedSkills
           });
 
-      // Store verified JWT token & user profile
       localStorage.setItem('pathfinder_token', response.token);
       localStorage.setItem('pathfinder_user', JSON.stringify(response.user));
 
       triggerToast(
         'success',
-        isLogin ? 'Welcome Back!' : 'Workspace Calibrated!',
         isLogin
-          ? 'Signing you into your Dashboard...'
-          : `Account saved to MySQL! Complete your profile to calibrate your AI score...`
+          ? (isAr ? 'أهلاً بعودتك!' : 'Welcome Back!')
+          : (isAr ? 'تم إنشاء الحساب بنجاح!' : 'Workspace Calibrated!'),
+        isLogin
+          ? (isAr ? 'جارٍ نقلك إلى لوحة التحكم...' : 'Signing you into your Dashboard...')
+          : (isAr
+              ? 'تم حفظ حسابك في قاعدة البيانات! أكمل ملفك الشخصي الآن...'
+              : 'Account saved to MySQL! Complete your profile to calibrate your AI score...')
       );
 
-      // Login goes straight to Dashboard ('dashboard'); Sign Up goes to Profile setup ('profile')
       const nextDestination = isLogin ? 'dashboard' : 'profile';
       if (onComplete) {
         setTimeout(() => onComplete(nextDestination), 850);
@@ -313,14 +404,16 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
       setTimeout(() => setShakeForm(false), 450);
       triggerToast(
         'error',
-        isLogin ? 'Login Failed' : 'Registration Failed',
-        err.message || 'Invalid credentials or server error.'
+        isLogin
+          ? (isAr ? 'فشل تسجيل الدخول' : 'Login Failed')
+          : (isAr ? 'فشل إنشاء الحساب' : 'Registration Failed'),
+        err.message || (isAr ? 'بيانات الدخول غير صحيحة أو حدث خطأ في الخادم.' : 'Invalid credentials or server error.')
       );
     }
   };
 
   return (
-    <div className="auth-page-wrapper">
+    <div className="auth-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       {toast && (
         <div className={`auth-toast ${toast.type}`} role="alert">
           <div className="auth-toast-icon">
@@ -342,17 +435,32 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
       )}
 
       <div className="auth-container-card">
-        {/* Clean unauthenticated top bar: only Back to Welcome + Sign Up / Log In toggle */}
         <header className="auth-top-bar">
-          <div className="auth-brand" onClick={onBackToWelcome} title="Back to Welcome Page">
+          <div
+            className="auth-brand"
+            onClick={onBackToWelcome}
+            title={isAr ? 'العودة للصفحة الرئيسية' : 'Back to Welcome Page'}
+          >
             <img src={logoImg} alt="PATHFINDER AI" className="auth-logo" />
             <div>
               <h2 className="auth-brand-title">PATHFINDER AI</h2>
-              <span className="auth-brand-sub">Your Skills. Your Future.</span>
+              <span className="auth-brand-sub">
+                {isAr ? 'مهاراتك. مستقبلك.' : 'Your Skills. Your Future.'}
+              </span>
             </div>
           </div>
 
           <div className="auth-nav-pills">
+            <button
+              type="button"
+              className="auth-nav-btn"
+              onClick={toggleLang}
+              title={isAr ? 'Switch to English' : 'التبديل إلى العربية'}
+            >
+              <Globe size={14} />
+              <span>{isAr ? 'EN' : 'AR'}</span>
+            </button>
+
             {onBackToWelcome && (
               <button
                 type="button"
@@ -360,7 +468,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 onClick={onBackToWelcome}
               >
                 <ArrowLeft size={14} />
-                <span>Welcome</span>
+                <span>{isAr ? 'الرئيسية' : 'Welcome'}</span>
               </button>
             )}
 
@@ -372,7 +480,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 setToast(null);
               }}
             >
-              <span>Sign Up</span>
+              <span>{isAr ? 'إنشاء حساب' : 'Sign Up'}</span>
             </button>
 
             <button
@@ -383,7 +491,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 setToast(null);
               }}
             >
-              <span>Log In</span>
+              <span>{isAr ? 'تسجيل الدخول' : 'Log In'}</span>
             </button>
           </div>
         </header>
@@ -391,7 +499,9 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
         <div className="auth-grid">
           <div className={`auth-left-panel ${shakeForm ? 'auth-shake' : ''}`}>
             <h1 className="auth-heading">
-              {isLogin ? 'Welcome Back' : 'Create an Account'}
+              {isLogin
+                ? (isAr ? 'مرحباً بعودتك' : 'Welcome Back')
+                : (isAr ? 'إنشاء حساب جديد' : 'Create an Account')}
             </h1>
 
             {!isLogin && (
@@ -400,7 +510,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                   <div className="step-circle">
                     {accountStepCompleted ? <Check size={15} strokeWidth={3} /> : '1'}
                   </div>
-                  <span>Account</span>
+                  <span>{isAr ? 'الحساب' : 'Account'}</span>
                 </div>
                 <div className={`step-line ${accountStepCompleted ? 'filled' : ''}`}></div>
                 <div
@@ -411,12 +521,12 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                   <div className="step-circle">
                     {goalStepCompleted ? <Check size={15} strokeWidth={3} /> : '2'}
                   </div>
-                  <span>Goal</span>
+                  <span>{isAr ? 'الهدف' : 'Goal'}</span>
                 </div>
                 <div className={`step-line ${goalStepCompleted ? 'filled' : ''}`}></div>
-                <div className="step-item" title="Unlocks after account creation">
+                <div className="step-item" title={isAr ? 'يفتح بعد إنشاء الحساب' : 'Unlocks after account creation'}>
                   <div className="step-circle">3</div>
-                  <span>Profile</span>
+                  <span>{isAr ? 'الملف الشخصي' : 'Profile'}</span>
                 </div>
               </div>
             )}
@@ -432,7 +542,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                     <User size={18} className="input-icon" />
                     <input
                       type="text"
-                      placeholder="Full Name"
+                      placeholder={isAr ? 'الاسم الكامل' : 'Full Name'}
                       value={fullName}
                       onBlur={() => setTouched((prev) => ({ ...prev, fullName: true }))}
                       onChange={(e) => {
@@ -444,7 +554,8 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                   </div>
                   {touched.fullName && !nameValid && (
                     <span className="field-error-text">
-                      <AlertCircle size={12} /> Please enter your full name (min 2 characters).
+                      <AlertCircle size={12} />{' '}
+                      {isAr ? 'يرجى إدخال الاسم الكامل (حرفان على الأقل).' : 'Please enter your full name (min 2 characters).'}
                     </span>
                   )}
                 </div>
@@ -463,7 +574,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                   <Mail size={18} className="input-icon" />
                   <input
                     type="email"
-                    placeholder="Email Address"
+                    placeholder={isAr ? 'البريد الإلكتروني' : 'Email Address'}
                     value={email}
                     onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
                     onChange={(e) => {
@@ -480,7 +591,10 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 )}
                 {isAcademicEmail && !isLogin && (
                   <span className="field-smart-hint">
-                    <Sparkles size={12} /> Academic email detected — student internship tracks prioritized!
+                    <Sparkles size={12} />{' '}
+                    {isAr
+                      ? 'تم اكتشاف بريد جامعي — سيتم إعطاء الأولوية لفرص التدريب الطلابي!'
+                      : 'Academic email detected — student internship tracks prioritized!'}
                   </span>
                 )}
               </div>
@@ -498,7 +612,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                   <Lock size={18} className="input-icon" />
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Password"
+                    placeholder={isAr ? 'كلمة المرور' : 'Password'}
                     value={password}
                     onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
                     onChange={(e) => {
@@ -564,7 +678,9 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                         <GraduationCap size={18} className="status-placeholder-icon" />
                       )}
                       <span className={activeStatusObj ? 'status-chosen-text' : 'status-placeholder-text'}>
-                        {activeStatusObj ? activeStatusObj.label : 'Current Status'}
+                        {activeStatusObj
+                          ? (isAr ? activeStatusObj.labelAr : activeStatusObj.labelEn)
+                          : (isAr ? 'الوضع الحالي' : 'Current Status')}
                       </span>
                     </div>
                     <ChevronDown
@@ -604,8 +720,8 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                                 <OptIcon size={16} />
                               </div>
                               <div className="status-item-info">
-                                <strong>{opt.label}</strong>
-                                <span>{opt.desc}</span>
+                                <strong>{isAr ? opt.labelAr : opt.labelEn}</strong>
+                                <span>{isAr ? opt.descAr : opt.descEn}</span>
                               </div>
                               {isChosen && <Check size={15} className="status-check" />}
                             </div>
@@ -626,7 +742,8 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
 
                   {touched.currentStatus && !statusValid && !statusMenuOpen && (
                     <span className="field-error-text">
-                      <AlertCircle size={12} /> Please select your current status.
+                      <AlertCircle size={12} />{' '}
+                      {isAr ? 'يرجى اختيار وضعك الحالي.' : 'Please select your current status.'}
                     </span>
                   )}
                 </div>
@@ -635,17 +752,19 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
               <button type="submit" className="btn-auth-submit">
                 <span>
                   {isLogin
-                    ? 'Log In to Dashboard'
+                    ? (isAr ? 'تسجيل الدخول إلى لوحة التحكم' : 'Log In to Dashboard')
                     : selectedGoal
-                    ? `Create Account & Continue`
-                    : 'Create Account & Next'}
+                    ? (isAr ? 'إنشاء الحساب والمتابعة' : 'Create Account & Continue')
+                    : (isAr ? 'إنشاء الحساب والتالي' : 'Create Account & Next')}
                 </span>
                 <ArrowRight size={18} />
               </button>
             </form>
 
             <p className="auth-switch-text">
-              {isLogin ? "Don't have an account? " : 'Already have an account? '}
+              {isLogin
+                ? (isAr ? 'ليس لديك حساب؟ ' : "Don't have an account? ")
+                : (isAr ? 'لديك حساب بالفعل؟ ' : 'Already have an account? ')}
               <button
                 type="button"
                 className="auth-switch-link"
@@ -660,7 +779,9 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                   });
                 }}
               >
-                {isLogin ? 'Sign Up' : 'Log In'}
+                {isLogin
+                  ? (isAr ? 'إنشاء حساب' : 'Sign Up')
+                  : (isAr ? 'تسجيل الدخول' : 'Log In')}
               </button>
             </p>
           </div>
@@ -668,14 +789,18 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
           <div className="auth-right-panel">
             <div className="goals-header-row">
               <div>
-                <h2 className="goals-heading">What is your main goal?</h2>
+                <h2 className="goals-heading">
+                  {isAr ? 'ما هو هدفك الرئيسي؟' : 'What is your main goal?'}
+                </h2>
                 <p className="goals-subtext">
-                  Select the path that best matches your current ambition.
+                  {isAr
+                    ? 'اختر المسار الذي يتوافق مع طموحك الحالي.'
+                    : 'Select the path that best matches your current ambition.'}
                 </p>
               </div>
               {selectedGoal && (
                 <span className="goal-selected-pill">
-                  <Check size={12} /> Selected
+                  <Check size={12} /> {isAr ? 'تم الاختيار' : 'Selected'}
                 </span>
               )}
             </div>
@@ -706,8 +831,12 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                       <IconComponent size={18} />
                     </div>
                     <div className="goal-text-wrap">
-                      <span className="goal-label-text">{goal.label}</span>
-                      <span className="goal-mini-tag">{goal.tag}</span>
+                      <span className="goal-label-text">
+                        {isAr ? goal.labelAr : goal.labelEn}
+                      </span>
+                      <span className="goal-mini-tag">
+                        {isAr ? goal.tagAr : goal.tagEn}
+                      </span>
                     </div>
                     <div className={`goal-radio-indicator ${isSelected ? 'checked' : ''}`}>
                       {isSelected && <Check size={13} strokeWidth={3} />}
@@ -720,23 +849,31 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             <div className={`ai-calibration-card ${activeGoalObj ? 'active' : ''}`}>
               <div className="ai-cal-top">
                 <span className="ai-cal-badge">
-                  <Cpu size={13} /> AI WORKSPACE CALIBRATION
+                  <Cpu size={13} /> {isAr ? 'معايرة مساحة العمل الذكية' : 'AI WORKSPACE CALIBRATION'}
                 </span>
-                {activeGoalObj && <span className="ai-cal-time">{activeGoalObj.timeline}</span>}
+                {activeGoalObj && (
+                  <span className="ai-cal-time">
+                    {isAr ? activeGoalObj.timelineAr : activeGoalObj.timelineEn}
+                  </span>
+                )}
               </div>
 
               {activeGoalObj ? (
                 <div className="ai-cal-body" key={activeGoalObj.id}>
-                  <p className="ai-cal-module">{activeGoalObj.aiModule}</p>
+                  <p className="ai-cal-module">
+                    {isAr ? activeGoalObj.aiModuleAr : activeGoalObj.aiModuleEn}
+                  </p>
                   <div className="ai-cal-tags">
-                    {activeGoalObj.focusTags.map((tag) => (
+                    {(isAr ? activeGoalObj.focusTagsAr : activeGoalObj.focusTagsEn).map((tag) => (
                       <span key={tag} className="ai-cal-tag">{tag}</span>
                     ))}
                   </div>
                 </div>
               ) : (
                 <p className="ai-cal-placeholder">
-                  Pick any goal above to preview your personalized AI training track.
+                  {isAr
+                    ? 'اختر أي هدف أعلاه لمعاينة مسار التدريب الذكي المخصص لك.'
+                    : 'Pick any goal above to preview your personalized AI training track.'}
                 </p>
               )}
             </div>

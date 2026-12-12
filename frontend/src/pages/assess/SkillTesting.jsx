@@ -24,9 +24,17 @@ import {
 } from 'lucide-react';
 import { resolveUserDomain } from '../../utils/domainEngine';
 import { getAssessmentsApi, submitAssessmentApi } from '../../utils/api';
+import { useLanguage } from '../../utils/i18n';
 import './SkillTesting.css';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'];
+const LEVEL_LABELS_AR = {
+  Beginner: 'مبتدئ',
+  Intermediate: 'متوسط',
+  Advanced: 'متقدم',
+  Expert: 'خبير'
+};
+
 const LEVEL_XP = {
   Beginner: 25,
   Intermediate: 25,
@@ -35,6 +43,29 @@ const LEVEL_XP = {
 };
 const EXAM_DURATION = 600;
 const PASS_SCORE = 70;
+
+async function translateToArabicCached(text) {
+  if (!text) return '';
+  const key = `pf_st_ar_${text}`;
+  const cached = sessionStorage.getItem(key);
+  if (cached) return cached;
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((part) => part[0]).join('')
+      : text;
+    if (translated) {
+      sessionStorage.setItem(key, translated);
+      return translated;
+    }
+  } catch {
+    // Fallback to original text if offline
+  }
+  return text;
+}
 
 /* --------------------------------------------------
    USER AND PROGRESS HELPERS
@@ -75,7 +106,7 @@ function getUnlockedLevel(passedLevels) {
    ANSWER EVALUATION WITH AI CONCEPT GAP ANALYSIS
 -------------------------------------------------- */
 
-function evaluateAnswer(answer, challenge) {
+function evaluateAnswer(answer, challenge, isAr) {
   const cleanAnswer = normalizeText(answer);
   const keywords = challenge.keywords || [];
   const isPython = challenge.language === 'PYTHON';
@@ -86,7 +117,9 @@ function evaluateAnswer(answer, challenge) {
       success: false,
       matchedConcepts: [],
       missingConcepts: keywords.slice(0, 4),
-      message: 'Your answer is too short. Please provide a complete solution.'
+      message: isAr
+        ? 'إجابتك قصيرة جداً. يرجى تقديم حل متكامل.'
+        : 'Your answer is too short. Please provide a complete solution.'
     };
   }
 
@@ -134,7 +167,9 @@ function evaluateAnswer(answer, challenge) {
         success: false,
         matchedConcepts: [],
         missingConcepts: keywords.slice(0, 4),
-        message: 'You submitted only the starter template. Please write your own solution.'
+        message: isAr
+          ? 'لقد أرسلت القالب الابتدائي فقط. يرجى كتابة الحل البرمجي الخاص بك.'
+          : 'You submitted only the starter template. Please write your own solution.'
       };
     }
   } else {
@@ -147,7 +182,9 @@ function evaluateAnswer(answer, challenge) {
         success: false,
         matchedConcepts: [],
         missingConcepts: keywords.slice(0, 4),
-        message: 'Please write a clear and detailed explanation.'
+        message: isAr
+          ? 'يرجى كتابة شرح تقني واضح ومفصّل.'
+          : 'Please write a clear and detailed explanation.'
       };
     }
   }
@@ -186,7 +223,11 @@ function evaluateAnswer(answer, challenge) {
     matchedConcepts: matchedKeywords,
     missingConcepts: missingKeywords.slice(0, 4),
     message: success
-      ? `Excellent! You scored ${score}% and unlocked the next stage.`
+      ? isAr
+        ? `ممتاز! حصلت على ${score}% وفتحت المرحلة التالية.`
+        : `Excellent! You scored ${score}% and unlocked the next stage.`
+      : isAr
+      ? `حصلت على ${score}%. الحد الأدنى للنجاح هو ${PASS_SCORE}%. راجع المفاهيم الناقصة أدناه وحاول مرة أخرى!`
       : `You scored ${score}%. Minimum passing score is ${PASS_SCORE}%. Review the missing concepts below and try again!`
   };
 }
@@ -196,6 +237,7 @@ function evaluateAnswer(answer, challenge) {
 -------------------------------------------------- */
 
 function SkillTesting({ onNavigate }) {
+  const { isAr } = useLanguage();
   const user = getUserData();
   const domain = resolveUserDomain(user);
 
@@ -229,8 +271,8 @@ function SkillTesting({ onNavigate }) {
   const [savingResult, setSavingResult] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [upgradedSkillsList, setUpgradedSkillsList] = useState([]);
+  const [translatedChallenge, setTranslatedChallenge] = useState(null);
 
-  // Sync real assessment progress & scores from MySQL on load
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
@@ -283,6 +325,33 @@ function SkillTesting({ onNavigate }) {
     ...levelChallenges[challengeIndex % levelChallenges.length]
   };
 
+  // Auto-translate active challenge title, prompt, and suggestions when Arabic is active
+  useEffect(() => {
+    if (!isAr || !challenge) {
+      setTranslatedChallenge(null);
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all([
+      translateToArabicCached(challenge.title),
+      translateToArabicCached(challenge.description),
+      Promise.all((challenge.suggestions || []).map((s) => translateToArabicCached(s)))
+    ]).then(([titleAr, descAr, suggestionsAr]) => {
+      if (!cancelled) {
+        setTranslatedChallenge({
+          title: titleAr,
+          description: descAr,
+          suggestions: suggestionsAr
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAr, challenge.title, challenge.description]);
+
   const unlockedLevel = getUnlockedLevel(passedLevels);
   const allLevelsPassed = passedLevels.length === LEVELS.length;
 
@@ -290,23 +359,21 @@ function SkillTesting({ onNavigate }) {
   const isTimeLow = timeLeft <= 60;
   const isPythonExam = challenge.language === 'PYTHON';
 
-  // Smart KPI metrics computed from MySQL scores
   const recordedScores = Object.values(scoresByLevel).map(Number).filter(n => n > 0);
   const averageScore = recordedScores.length > 0
     ? Math.round(recordedScores.reduce((a, b) => a + b, 0) / recordedScores.length)
     : 0;
   const earnedTrackXp = passedLevels.reduce((sum, lvl) => sum + (LEVEL_XP[lvl] || 25), 0);
 
-  // Live smart answer depth indicator
   const cleanLength = answer.replace(/write your answer here\.\.\./gi, '').trim().length;
   const readinessLabel =
     cleanLength === 0
-      ? 'Waiting for input'
+      ? isAr ? 'بانتظار الإدخال' : 'Waiting for input'
       : cleanLength < 45
-        ? 'Brief draft'
+        ? isAr ? 'مسودة أولية' : 'Brief draft'
         : cleanLength < 110
-          ? 'Good structure'
-          : 'Comprehensive & exam-ready';
+          ? isAr ? 'بنية جيدة' : 'Good structure'
+          : isAr ? 'شامل وجاهز للتقييم' : 'Comprehensive & exam-ready';
 
   useEffect(() => {
     if (!isStarted || timeLeft <= 0 || submitted) return;
@@ -395,7 +462,9 @@ function SkillTesting({ onNavigate }) {
             prev
               ? {
                   ...prev,
-                  message: `${prev.message} (+${serverRes.xpAwarded} XP synced)`
+                  message: isAr
+                    ? `${prev.message} (تمت مزامنة +${serverRes.xpAwarded} XP)`
+                    : `${prev.message} (+${serverRes.xpAwarded} XP synced)`
                 }
               : prev
           );
@@ -442,15 +511,19 @@ function SkillTesting({ onNavigate }) {
 
   const handleRunCode = () => {
     if (!isStarted) {
-      setRunResult('Press Start Exam first.');
+      setRunResult(isAr ? 'اضغط على زر "بدء الاختبار" أولاً.' : 'Press Start Exam first.');
       return;
     }
     if (!answer.trim()) {
-      setRunResult('Write your solution before running.');
+      setRunResult(isAr ? 'اكتب الحل البرمجي قبل التشغيل.' : 'Write your solution before running.');
       return;
     }
     if (!isPythonExam) {
-      setRunResult('Written assessment — click Submit Solution for evaluation.');
+      setRunResult(
+        isAr
+          ? 'تقييم كتابي — اضغط على "إرسال الحل" للحصول على التقييم.'
+          : 'Written assessment — click Submit Solution for evaluation.'
+      );
       return;
     }
 
@@ -460,7 +533,11 @@ function SkillTesting({ onNavigate }) {
 
     setRunResult(
       matched.length >= Math.ceil(challenge.keywords.length / 2)
-        ? 'Syntax & logic check passed expected patterns. Ready to submit.'
+        ? isAr
+          ? 'فحص الصياغة والمنطق اجتاز الأنماط المتوقعة. جاهز للإرسال!'
+          : 'Syntax & logic check passed expected patterns. Ready to submit.'
+        : isAr
+        ? 'واصل تحسين منطق الحل لتغطية جميع متطلبات المهمة.'
         : 'Keep refining your logic to cover all task requirements.'
     );
   };
@@ -472,8 +549,12 @@ function SkillTesting({ onNavigate }) {
         score: 0,
         matchedConcepts: [],
         missingConcepts: [],
-        message: 'Press Start Exam before submitting.',
-        suggestions: ['Click Start Exam to begin the 10-minute session.']
+        message: isAr ? 'اضغط على "بدء الاختبار" قبل الإرسال.' : 'Press Start Exam before submitting.',
+        suggestions: [
+          isAr
+            ? 'انقر على "بدء الاختبار" لبدء الجلسة ذات الـ 10 دقائق.'
+            : 'Click Start Exam to begin the 10-minute session.'
+        ]
       });
       return;
     }
@@ -484,13 +565,17 @@ function SkillTesting({ onNavigate }) {
         score: 0,
         matchedConcepts: [],
         missingConcepts: [],
-        message: 'Please enter your solution first.',
-        suggestions: ['Complete the answer box and submit again.']
+        message: isAr ? 'يرجى إدخال الحل أولاً.' : 'Please enter your solution first.',
+        suggestions: [
+          isAr
+            ? 'أكمل مربع الإجابة ثم أعد الإرسال.'
+            : 'Complete the answer box and submit again.'
+        ]
       });
       return;
     }
 
-    const result = evaluateAnswer(answer, challenge);
+    const result = evaluateAnswer(answer, challenge, isAr);
 
     const updatedAttempts = {
       ...attemptsByLevel,
@@ -506,9 +591,14 @@ function SkillTesting({ onNavigate }) {
       ? Array.from(new Set([...passedLevels, currentLevel]))
       : passedLevels;
 
+    const activeSuggestions =
+      isAr && translatedChallenge?.suggestions?.length
+        ? translatedChallenge.suggestions
+        : challenge.suggestions;
+
     setFeedback({
       ...result,
-      suggestions: challenge.suggestions
+      suggestions: activeSuggestions
     });
     setSubmitted(true);
     setIsStarted(false);
@@ -536,33 +626,59 @@ function SkillTesting({ onNavigate }) {
     }
   };
 
+  const activeTitle =
+    isAr && translatedChallenge ? translatedChallenge.title : challenge.title;
+  const activeDescription =
+    isAr && translatedChallenge ? translatedChallenge.description : challenge.description;
+  const activeHintText =
+    isAr && translatedChallenge?.suggestions?.[0]
+      ? translatedChallenge.suggestions[0]
+      : challenge.suggestions?.[0];
+
   return (
-    <div className="skill-testing-page">
+    <div className="skill-testing-page" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="st-background-glow st-glow-one" />
       <div className="st-background-glow st-glow-two" />
 
       <div className="st-container">
-
-        {/* HEADER */}
         <header className="st-header">
           <div className="st-header-content">
             <div className="st-eyebrow">
               <Sparkles size={14} />
-              <span>ADAPTIVE SKILL ENGINE</span>
+              <span>{isAr ? 'محرك تقييم المهارات التكيّفي' : 'ADAPTIVE SKILL ENGINE'}</span>
             </div>
 
             <h1>
-              Skill <span>Testing</span>
+              {isAr ? (
+                <>
+                  اختبار <span>المهارات</span>
+                </>
+              ) : (
+                <>
+                  Skill <span>Testing</span>
+                </>
+              )}
             </h1>
 
             <p>
-              Validate your real abilities across 4 progressive tiers and earn verified XP & credentials.
+              {isAr
+                ? 'أثبت قدراتك العملية عبر 4 مستويات متدرجة واكسب نقاط خبرة (XP) وشهادات موثقة.'
+                : 'Validate your real abilities across 4 progressive tiers and earn verified XP & credentials.'}
             </p>
 
             <div className="st-header-pills">
-              <span><Target size={14} /> Pass mark: {PASS_SCORE}%</span>
-              <span><TrendingUp size={14} /> Avg Score: {averageScore}%</span>
-              <span><Zap size={14} /> Earned: +{earnedTrackXp} XP</span>
+              <span>
+                <Target size={14} />{' '}
+                {isAr ? `درجة النجاح: ${PASS_SCORE}%` : `Pass mark: ${PASS_SCORE}%`}
+              </span>
+              <span>
+                <TrendingUp size={14} />{' '}
+                {isAr ? `متوسط الدرجات: ${averageScore}%` : `Avg Score: ${averageScore}%`}
+              </span>
+              <span>
+                <Zap size={14} />{' '}
+                {isAr ? `المكتسب: +${earnedTrackXp} XP` : `Earned: +${earnedTrackXp} XP`}
+              </span>
             </div>
           </div>
 
@@ -571,7 +687,7 @@ function SkillTesting({ onNavigate }) {
               <div className="st-timer-icon">
                 <Clock size={20} />
               </div>
-              <span>TIME REMAINING</span>
+              <span>{isAr ? 'الوقت المتبقي' : 'TIME REMAINING'}</span>
             </div>
 
             <strong className="st-timer-value">
@@ -587,17 +703,24 @@ function SkillTesting({ onNavigate }) {
 
             <small>
               {!isStarted && !submitted
-                ? 'Starts when you click Begin'
+                ? isAr
+                  ? 'يبدأ العداد عند الضغط على بدء الاختبار'
+                  : 'Starts when you click Begin'
                 : timeLeft === 0
-                  ? 'Time expired'
+                  ? isAr
+                    ? 'انتهى الوقت'
+                    : 'Time expired'
                   : isTimeLow
-                    ? 'Final minute!'
+                    ? isAr
+                      ? 'الدقيقة الأخيرة!'
+                      : 'Final minute!'
+                    : isAr
+                    ? 'الجلسة المباشرة نشطة الآن'
                     : 'Live session active'}
             </small>
           </div>
         </header>
 
-        {/* SMART SPECIALIZATION & SKILLS BAR */}
         <section className="st-selection-section">
           <div className="st-skills-strip">
             <div className="st-skills-icon">
@@ -606,7 +729,11 @@ function SkillTesting({ onNavigate }) {
 
             <div className="st-skills-content">
               <strong>{domain.displayTitle || domain.title}</strong>
-              <span>{passedLevels.length} of 4 levels verified · {earnedTrackXp} XP earned</span>
+              <span>
+                {isAr
+                  ? `تم اجتياز ${passedLevels.length} من 4 مستويات · ${earnedTrackXp} XP مكتسبة`
+                  : `${passedLevels.length} of 4 levels verified · ${earnedTrackXp} XP earned`}
+              </span>
             </div>
 
             <div className="st-skills-tags">
@@ -620,16 +747,16 @@ function SkillTesting({ onNavigate }) {
                   type="button"
                   className="st-skill-tag st-change-track-btn"
                   onClick={() => onNavigate('profile')}
-                  title="Update specialization in Profile"
+                  title={isAr ? 'تحديث التخصص في الملف الشخصي' : 'Update specialization in Profile'}
                 >
-                  <SlidersHorizontal size={12} /> Change Track
+                  <SlidersHorizontal size={12} />{' '}
+                  {isAr ? 'تغيير المسار' : 'Change Track'}
                 </button>
               )}
             </div>
           </div>
         </section>
 
-        {/* SMART 4-TIER PROGRESSION CARDS */}
         <section className="st-level-section">
           <div className="st-level-options">
             {LEVELS.map((level, index) => {
@@ -638,6 +765,7 @@ function SkillTesting({ onNavigate }) {
               const isCurrent = currentLevel === level;
               const bestScore = scoresByLevel[level];
               const attempts = attemptsByLevel[level] || 0;
+              const levelLabel = isAr ? LEVEL_LABELS_AR[level] : level;
 
               return (
                 <button
@@ -656,19 +784,27 @@ function SkillTesting({ onNavigate }) {
                     )}
                   </div>
 
-                  <strong>{level}</strong>
+                  <strong>{levelLabel}</strong>
 
                   <span>
                     {isPassed
-                      ? `Passed · ${bestScore || 70}%`
+                      ? isAr
+                        ? `ناجح · ${bestScore || 70}%`
+                        : `Passed · ${bestScore || 70}%`
                       : isUnlocked
-                        ? `Ready · +${LEVEL_XP[level]} XP`
+                        ? isAr
+                          ? `جاهز · +${LEVEL_XP[level]} XP`
+                          : `Ready · +${LEVEL_XP[level]} XP`
+                        : isAr
+                        ? `مغلق · +${LEVEL_XP[level]} XP`
                         : `Locked · +${LEVEL_XP[level]} XP`}
                   </span>
 
                   {attempts > 0 && (
                     <small className="st-level-attempts">
-                      {attempts} {attempts === 1 ? 'attempt' : 'attempts'}
+                      {isAr
+                        ? `${attempts} ${attempts === 1 ? 'محاولة' : 'محاولات'}`
+                        : `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`}
                     </small>
                   )}
                 </button>
@@ -677,7 +813,6 @@ function SkillTesting({ onNavigate }) {
           </div>
         </section>
 
-        {/* EXAM WORKSPACE */}
         <main className="st-workspace">
           <section className="st-challenge-card">
             <div className="st-workspace-heading">
@@ -688,21 +823,23 @@ function SkillTesting({ onNavigate }) {
 
                 <div>
                   <span className="st-section-kicker">
-                    ACTIVE CHALLENGE · +{LEVEL_XP[currentLevel]} XP REWARD
+                    {isAr
+                      ? `التحدي النشط · مكافأة +${LEVEL_XP[currentLevel]} XP`
+                      : `ACTIVE CHALLENGE · +${LEVEL_XP[currentLevel]} XP REWARD`}
                   </span>
-                  <h2>{challenge.title}</h2>
+                  <h2>{activeTitle}</h2>
                 </div>
               </div>
 
               <span className="st-level-badge">
-                <Zap size={12} /> {currentLevel}
+                <Zap size={12} /> {isAr ? LEVEL_LABELS_AR[currentLevel] : currentLevel}
               </span>
             </div>
 
             <div className="st-task-box">
               <div className="st-task-label st-task-label-row">
                 <span className="st-prompt-title">
-                  <Target size={16} /> PROMPT
+                  <Target size={16} /> {isAr ? 'المطلوب' : 'PROMPT'}
                 </span>
 
                 <button
@@ -710,32 +847,48 @@ function SkillTesting({ onNavigate }) {
                   className="st-hint-toggle-btn"
                   onClick={() => setShowHint(prev => !prev)}
                 >
-                  <Lightbulb size={13} /> {showHint ? 'Hide Hint' : 'Smart Hint'}
+                  <Lightbulb size={13} />{' '}
+                  {showHint
+                    ? isAr
+                      ? 'إخفاء التلميح'
+                      : 'Hide Hint'
+                    : isAr
+                    ? 'تلميح ذكي'
+                    : 'Smart Hint'}
                 </button>
               </div>
 
-              <p>{challenge.description}</p>
+              <p>{activeDescription}</p>
 
-              {showHint && challenge.suggestions?.[0] && (
+              {showHint && activeHintText && (
                 <div className="st-smart-hint-box">
                   <Lightbulb size={16} />
-                  <span><strong>Hint:</strong> {challenge.suggestions[0]}</span>
+                  <span>
+                    <strong>{isAr ? 'تلميح:' : 'Hint:'}</strong> {activeHintText}
+                  </span>
                 </div>
               )}
             </div>
 
-            {/* ANSWER EDITOR */}
             <div className="st-editor-section">
               <div className="st-editor-heading">
                 <div>
                   {isPythonExam ? <Terminal size={17} /> : <Brain size={17} />}
-                  <span>{isPythonExam ? 'CODE WORKSPACE' : 'RESPONSE WORKSPACE'}</span>
+                  <span>
+                    {isPythonExam
+                      ? isAr
+                        ? 'مساحة كتابة الكود'
+                        : 'CODE WORKSPACE'
+                      : isAr
+                      ? 'مساحة الإجابة التحليلية'
+                      : 'RESPONSE WORKSPACE'}
+                  </span>
                 </div>
 
                 <span className="st-language-tag">{challenge.language}</span>
               </div>
 
-              <div className="st-editor-window">
+              <div className="st-editor-window" dir="ltr">
                 <div className="st-editor-topbar">
                   <div className="st-window-dots">
                     <i /><i /><i />
@@ -744,7 +897,15 @@ function SkillTesting({ onNavigate }) {
                   <span>{isPythonExam ? 'solution.py' : 'response.txt'}</span>
 
                   <span className="st-editor-status">
-                    {submitted ? 'Submitted' : isStarted ? readinessLabel : 'Locked until Start'}
+                    {submitted
+                      ? isAr
+                        ? 'تم الإرسال'
+                        : 'Submitted'
+                      : isStarted
+                      ? readinessLabel
+                      : isAr
+                      ? 'مغلق حتى البدء'
+                      : 'Locked until Start'}
                   </span>
                 </div>
 
@@ -761,33 +922,42 @@ function SkillTesting({ onNavigate }) {
                   disabled={!isStarted || submitted || timeLeft === 0}
                 />
 
-                <div className="st-editor-footer">
+                <div className="st-editor-footer" dir={isAr ? 'rtl' : 'ltr'}>
                   <span>
-                    {isPythonExam ? <Code2 size={13} /> : <Brain size={13} />}
-                    {' '}Depth meter: <strong>{readinessLabel}</strong>
+                    {isPythonExam ? <Code2 size={13} /> : <Brain size={13} />}{' '}
+                    {isAr ? 'مؤشر العمق:' : 'Depth meter:'}{' '}
+                    <strong>{readinessLabel}</strong>
                   </span>
 
-                  <span>{cleanLength} chars</span>
+                  <span>
+                    {cleanLength} {isAr ? 'حرف' : 'chars'}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* START EXAM */}
             {!isStarted && !submitted && timeLeft > 0 && (
               <div className="st-start-panel">
                 <div>
-                  <strong>Ready for {currentLevel}?</strong>
-                  <p>10-minute timed session · Score {PASS_SCORE}%+ to unlock the next level.</p>
+                  <strong>
+                    {isAr
+                      ? `هل أنت مستعد لمستوى ${LEVEL_LABELS_AR[currentLevel]}؟`
+                      : `Ready for ${currentLevel}?`}
+                  </strong>
+                  <p>
+                    {isAr
+                      ? `جلسة موقوتة لمدة 10 دقائق · حقق ${PASS_SCORE}% فأكثر لفتح المستوى التالي.`
+                      : `10-minute timed session · Score ${PASS_SCORE}%+ to unlock the next level.`}
+                  </p>
                 </div>
 
                 <button className="st-start-btn" onClick={handleStartExam}>
                   <Play size={17} />
-                  Start Exam
+                  {isAr ? 'بدء الاختبار' : 'Start Exam'}
                 </button>
               </div>
             )}
 
-            {/* ACTIONS */}
             <div className="st-actions">
               {isPythonExam && (
                 <button
@@ -796,7 +966,7 @@ function SkillTesting({ onNavigate }) {
                   disabled={!isStarted || submitted || timeLeft === 0}
                 >
                   <Play size={17} />
-                  Test Logic
+                  {isAr ? 'فحص المنطق' : 'Test Logic'}
                 </button>
               )}
 
@@ -806,7 +976,13 @@ function SkillTesting({ onNavigate }) {
                 disabled={submitted || savingResult || (!isStarted && timeLeft !== 0)}
               >
                 <Send size={17} />
-                {savingResult ? 'Saving...' : 'Submit Solution'}
+                {savingResult
+                  ? isAr
+                    ? 'جارٍ الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                  ? 'إرسال الحل'
+                  : 'Submit Solution'}
                 <ArrowRight size={16} />
               </button>
             </div>
@@ -817,7 +993,7 @@ function SkillTesting({ onNavigate }) {
                   <Terminal size={17} />
                 </div>
                 <div>
-                  <strong>Quick Check</strong>
+                  <strong>{isAr ? 'فحص سريع' : 'Quick Check'}</strong>
                   <p>{runResult}</p>
                 </div>
               </div>
@@ -826,19 +1002,22 @@ function SkillTesting({ onNavigate }) {
             {timeLeft === 0 && !submitted && (
               <div className="st-time-warning">
                 <AlertCircle size={17} />
-                Time is up! Submit your current answer to record your score.
+                {isAr
+                  ? 'انتهى الوقت! أرسل إجابتك الحالية لتسجيل درجتك.'
+                  : 'Time is up! Submit your current answer to record your score.'}
               </div>
             )}
 
             {submitted && (
               <div className="st-submitted-note">
                 <CheckCircle2 size={17} />
-                Result synced with MySQL, Profile Skills & Dashboard XP.
+                {isAr
+                  ? 'تمت مزامنة النتيجة مع MySQL ومهارات الملف الشخصي ونقاط لوحة التحكم.'
+                  : 'Result synced with MySQL, Profile Skills & Dashboard XP.'}
               </div>
             )}
           </section>
 
-          {/* SMART FEEDBACK & MYSQL SCOREBOARD PANEL */}
           <aside className="st-feedback-card">
             <div className="st-feedback-heading">
               <div className="st-feedback-heading-icon">
@@ -846,15 +1025,17 @@ function SkillTesting({ onNavigate }) {
               </div>
 
               <div>
-                <span className="st-section-kicker">LIVE ANALYTICS</span>
-                <h2>Performance & Scores</h2>
+                <span className="st-section-kicker">
+                  {isAr ? 'تحليلات مباشرة' : 'LIVE ANALYTICS'}
+                </span>
+                <h2>{isAr ? 'الأداء والدرجات' : 'Performance & Scores'}</h2>
               </div>
             </div>
 
             {!feedback ? (
               <div className="st-empty-feedback">
                 <div className="st-rubric st-scoreboard-box">
-                  <h4>MySQL Track Scoreboard</h4>
+                  <h4>{isAr ? 'لوحة درجات المسار (MySQL)' : 'MySQL Track Scoreboard'}</h4>
                   {LEVELS.map(lvl => {
                     const sc = scoresByLevel[lvl];
                     const isDone = passedLevels.includes(lvl);
@@ -863,7 +1044,9 @@ function SkillTesting({ onNavigate }) {
                         key={lvl}
                         className={`st-scoreboard-row ${isDone ? 'is-passed' : ''}`}
                       >
-                        <strong className="st-sb-level">{lvl}</strong>
+                        <strong className="st-sb-level">
+                          {isAr ? LEVEL_LABELS_AR[lvl] : lvl}
+                        </strong>
                         <small className={`st-sb-score ${isDone ? 'passed' : ''}`}>
                           {sc ? `${sc}% ${isDone ? '✓' : ''}` : '—'}
                         </small>
@@ -873,22 +1056,47 @@ function SkillTesting({ onNavigate }) {
                 </div>
 
                 <div className="st-rubric">
-                  <h4>AI Grading Criteria</h4>
-                  <span><CheckCircle2 size={15} /> Core concepts & accuracy (75%)</span>
-                  <span><CheckCircle2 size={15} /> Explanation depth & clarity (25%)</span>
-                  <span><Award size={15} /> Passing threshold: {PASS_SCORE}%</span>
+                  <h4>{isAr ? 'معايير التقييم الذكي' : 'AI Grading Criteria'}</h4>
+                  <span>
+                    <CheckCircle2 size={15} />{' '}
+                    {isAr
+                      ? 'المفاهيم الأساسية والدقة (75%)'
+                      : 'Core concepts & accuracy (75%)'}
+                  </span>
+                  <span>
+                    <CheckCircle2 size={15} />{' '}
+                    {isAr
+                      ? 'عمق الشرح ووضوح البنية (25%)'
+                      : 'Explanation depth & clarity (25%)'}
+                  </span>
+                  <span>
+                    <Award size={15} />{' '}
+                    {isAr
+                      ? `عتبة النجاح: ${PASS_SCORE}%`
+                      : `Passing threshold: ${PASS_SCORE}%`}
+                  </span>
                 </div>
 
                 <div className="st-feedback-tip">
                   <Lightbulb size={17} />
                   <span>
-                    Passing <strong>Advanced</strong> or <strong>Expert</strong> automatically issues a verified credential on your Profile!
+                    {isAr ? (
+                      <>
+                        اجتياز مستوى <strong>متقدم</strong> أو <strong>خبير</strong> يُصدر تلقائياً شهادة موثقة في ملفك الشخصي!
+                      </>
+                    ) : (
+                      <>
+                        Passing <strong>Advanced</strong> or <strong>Expert</strong> automatically issues a verified credential on your Profile!
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
             ) : (
               <div className="st-result-content">
-                <div className="st-score-caption">EXAM SCORE</div>
+                <div className="st-score-caption">
+                  {isAr ? 'نتيجة الاختبار' : 'EXAM SCORE'}
+                </div>
 
                 <div
                   className={`st-score-circle ${feedback.success ? 'pass-ring' : 'fail-ring'}`}
@@ -898,23 +1106,30 @@ function SkillTesting({ onNavigate }) {
                 >
                   <div className="st-score-inner">
                     <strong>{feedback.score}</strong>
-                    <span>OUT OF 100</span>
+                    <span>{isAr ? 'من 100' : 'OUT OF 100'}</span>
                   </div>
                 </div>
 
                 <div className={feedback.success ? 'st-success' : 'st-failure'}>
                   {feedback.success ? <CheckCircle2 size={19} /> : <AlertCircle size={19} />}
-                  <strong>{feedback.success ? 'Level Passed!' : 'Below Pass Mark'}</strong>
+                  <strong>
+                    {feedback.success
+                      ? isAr
+                        ? 'تم اجتياز المستوى بنجاح!'
+                        : 'Level Passed!'
+                      : isAr
+                      ? 'دون درجة النجاح'
+                      : 'Below Pass Mark'}
+                  </strong>
                 </div>
 
                 <p className="st-feedback-message">{feedback.message}</p>
 
-                {/* AUTO-UPGRADED PROFILE SKILLS BADGE */}
                 {upgradedSkillsList.length > 0 && (
                   <div className="st-skill-upgrade-box">
                     <TrendingUp size={15} />
                     <span>
-                      Profile Skills Upgraded:{' '}
+                      {isAr ? 'تمت ترقية مهارات ملفك الشخصي:' : 'Profile Skills Upgraded:'}{' '}
                       <strong>
                         {upgradedSkillsList.map(s => `${s.name} (${s.level}%)`).join(', ')}
                       </strong>
@@ -922,11 +1137,12 @@ function SkillTesting({ onNavigate }) {
                   </div>
                 )}
 
-                {/* AI CONCEPT GAP RADAR */}
                 {(feedback.matchedConcepts?.length > 0 || feedback.missingConcepts?.length > 0) && (
                   <div className="st-gap-radar-box">
-                    <h4>AI Concept Gap Analysis</h4>
-                    <div className="st-concept-pills">
+                    <h4>
+                      {isAr ? 'تحليل فجوة المفاهيم بالذكاء الاصطناعي' : 'AI Concept Gap Analysis'}
+                    </h4>
+                    <div className="st-concept-pills" dir="ltr">
                       {feedback.matchedConcepts?.map((c, idx) => (
                         <span key={`m-${idx}`} className="st-concept-pill matched">
                           ✓ {c}
@@ -943,7 +1159,7 @@ function SkillTesting({ onNavigate }) {
 
                 <div className="st-suggestions-heading">
                   <Lightbulb size={17} />
-                  <h4>Key Takeaways</h4>
+                  <h4>{isAr ? 'أهم الملاحظات المستخلصة' : 'Key Takeaways'}</h4>
                 </div>
 
                 {feedback.suggestions.map((suggestion, index) => (
@@ -957,11 +1173,13 @@ function SkillTesting({ onNavigate }) {
                   {!feedback.success ? (
                     <button className="st-reset-btn" onClick={handleTryAgain}>
                       <RotateCcw size={16} />
-                      Try New Challenge
+                      {isAr ? 'محاولة تحدٍ جديد' : 'Try New Challenge'}
                     </button>
                   ) : !allLevelsPassed && currentLevel !== 'Expert' ? (
                     <button className="st-next-btn" onClick={handleNextLevel}>
-                      Next: {LEVELS[LEVELS.indexOf(currentLevel) + 1]}
+                      {isAr
+                        ? `التالي: ${LEVEL_LABELS_AR[LEVELS[LEVELS.indexOf(currentLevel) + 1]]}`
+                        : `Next: ${LEVELS[LEVELS.indexOf(currentLevel) + 1]}`}
                       <ArrowRight size={17} />
                     </button>
                   ) : (
@@ -969,7 +1187,7 @@ function SkillTesting({ onNavigate }) {
                       className="st-next-btn"
                       onClick={() => onNavigate?.('interviews')}
                     >
-                      Proceed to AI Interview
+                      {isAr ? 'الانتقال إلى المقابلة الذكية' : 'Proceed to AI Interview'}
                       <ArrowRight size={17} />
                     </button>
                   )}
@@ -979,7 +1197,6 @@ function SkillTesting({ onNavigate }) {
           </aside>
         </main>
 
-        {/* COMPLETION */}
         {allLevelsPassed && (
           <section className="st-completion-banner">
             <div className="st-banner-icon">
@@ -987,14 +1204,19 @@ function SkillTesting({ onNavigate }) {
             </div>
 
             <div className="st-banner-copy">
-              <strong>Track Mastered! All 4 Levels Verified.</strong>
+              <strong>
+                {isAr
+                  ? 'تم إتقان المسار بالكامل! جميع المستويات الأربعة موثقة.'
+                  : 'Track Mastered! All 4 Levels Verified.'}
+              </strong>
               <span>
-                You earned {earnedTrackXp} XP and verified your {domain.displayTitle || domain.title} expertise.
+                {isAr
+                  ? `لقد كسبت ${earnedTrackXp} XP ووثّقت خبرتك في ${domain.displayTitle || domain.title}.`
+                  : `You earned ${earnedTrackXp} XP and verified your ${domain.displayTitle || domain.title} expertise.`}
               </span>
             </div>
           </section>
         )}
-
       </div>
     </div>
   );
