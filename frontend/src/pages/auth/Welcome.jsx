@@ -12,16 +12,18 @@ import {
   Video,
   CheckCircle2,
   FileText,
-  Briefcase,
-  Award,
-  Sliders,
-  Clock,
-  TrendingUp,
-  Link2,
+  UserRound,
+  BrainCircuit,
+  Compass,
   ShieldCheck,
-  ExternalLink,
-  Zap,
-  Quote
+  BarChart3,
+  Code,
+  Lightbulb,
+  Target,
+  MessageCircle,
+  ListChecks,
+  GitBranch,
+  Cpu
 } from 'lucide-react';
 import logoImg from '../../assets/logo.jpg';
 import heroBgImg from '../../assets/hero-bg.jpg';
@@ -37,7 +39,7 @@ const DEMO_SLIDES = [
     descEn: 'Map your academic field, projects, and technical stack to uncover exact skill gaps before applying to any company.',
     descAr: 'تحليل تخصصك الأكاديمي ومشاريعك ومهاراتك لاكتشاف الفجوات التقنية بدقة قبل التقديم لأي شركة.',
     metricLabelEn: 'Diagnostic Precision',
-    metricLabelAr: 'دقة التشخيص المهارى',
+    metricLabelAr: 'دقة التشخيص المهاري',
     metricValueEn: '96% Accuracy',
     metricValueAr: 'دقة 96%',
     tagEn: '01 · Skill & Domain Engine',
@@ -102,6 +104,133 @@ const HERO_MORPH_WORDS = {
   AR: ['تميّزك المهني.', 'سيرتك الذكية.', 'وظيفتك المثالية.', 'مستقبلك.']
 };
 
+const SKILL_POSSIBILITIES = {
+  EN: {
+    'Problem Solving': [
+      {
+        name: 'Cybersecurity',
+        tag: 'High Demand',
+        description: 'Investigate vulnerabilities and protect critical systems.',
+        icon: ShieldCheck
+      },
+      {
+        name: 'Data Analysis',
+        tag: 'Analytical Track',
+        description: 'Discover hidden patterns and solve complex data problems.',
+        icon: BarChart3
+      },
+      {
+        name: 'Software Development',
+        tag: 'Builder Track',
+        description: 'Architect, debug, and build scalable technical solutions.',
+        icon: Code
+      }
+    ],
+    Communication: [
+      {
+        name: 'Human Resources',
+        tag: 'People & Culture',
+        description: 'Connect talent with opportunities and build strong teams.',
+        icon: UserRound
+      },
+      {
+        name: 'Project Management',
+        tag: 'Leadership Track',
+        description: 'Align stakeholders, timelines, and cross-functional teams.',
+        icon: Compass
+      },
+      {
+        name: 'Tech Sales & Partnerships',
+        tag: 'Growth Track',
+        description: 'Understand client challenges and present tailored solutions.',
+        icon: MessageCircle
+      }
+    ],
+    'Analytical Thinking': [
+      {
+        name: 'Data Science & AI',
+        tag: 'AI Track',
+        description: 'Interpret complex datasets and train predictive models.',
+        icon: BrainCircuit
+      },
+      {
+        name: 'Business Analysis',
+        tag: 'Strategy Track',
+        description: 'Translate business requirements into actionable strategies.',
+        icon: Target
+      },
+      {
+        name: 'Product Research',
+        tag: 'Discovery Track',
+        description: 'Investigate user behavior and validate decisions with evidence.',
+        icon: Lightbulb
+      }
+    ]
+  },
+  AR: {
+    'حل المشكلات': [
+      {
+        name: 'الأمن السيبراني',
+        tag: 'طلب مرتفع',
+        description: 'اكتشاف الثغرات وحماية الأنظمة والبيانات الحساسة.',
+        icon: ShieldCheck
+      },
+      {
+        name: 'تحليل البيانات',
+        tag: 'مسار تحليلي',
+        description: 'استكشاف الأنماط وحل المشكلات عبر قراءة البيانات.',
+        icon: BarChart3
+      },
+      {
+        name: 'تطوير البرمجيات',
+        tag: 'مسار هندسي',
+        description: 'بناء التطبيقات وحل التحديات التقنية والبرمجية.',
+        icon: Code
+      }
+    ],
+    'التواصل الفعّال': [
+      {
+        name: 'الموارد البشرية',
+        tag: 'إدارة الكفاءات',
+        description: 'استقطاب الكفاءات وبناء بيئة عمل متكاملة ومنتجة.',
+        icon: UserRound
+      },
+      {
+        name: 'إدارة المشاريع',
+        tag: 'مسار قيادي',
+        description: 'تنسيق فرق العمل وتنظيم المهام لتحقيق الأهداف.',
+        icon: Compass
+      },
+      {
+        name: 'مبيعات التقنية والشراكات',
+        tag: 'مسار النمو',
+        description: 'فهم احتياجات العملاء وتقديم الحلول المناسبة لهم.',
+        icon: MessageCircle
+      }
+    ],
+    'التفكير التحليلي': [
+      {
+        name: 'علم البيانات والذكاء الاصطناعي',
+        tag: 'مسار AI',
+        description: 'تفسير البيانات الضخمة وبناء نماذج ذكية للتنبؤ.',
+        icon: BrainCircuit
+      },
+      {
+        name: 'تحليل الأعمال',
+        tag: 'مسار استراتيجي',
+        description: 'تحويل تحديات الشركات إلى حلول واستراتيجيات واضحة.',
+        icon: Target
+      },
+      {
+        name: 'أبحاث المنتجات والأسواق',
+        tag: 'مسار البحث',
+        description: 'دراسة سلوك المستخدمين واتخاذ قرارات مبنية على الأدلة.',
+        icon: Lightbulb
+      }
+    ]
+  }
+};
+
 const TRANSLATIONS = {
   EN: {
     tagline: 'From Skill Proof to Hired.',
@@ -112,48 +241,66 @@ const TRANSLATIONS = {
     watchDemo: 'Interactive AI Tour (5 Steps)',
     login: 'Log In',
     already: 'Already have an account?',
-    simEyebrow: 'INTERACTIVE ROI & HIRING CALCULATOR',
-    simTitle: 'See How Much Faster You Land Interviews',
-    simSub: 'Drag the slider to set how many jobs you apply to per month and compare your odds:',
-    simLabel: 'Monthly Job Applications:',
-    simJobsUnit: 'applications / mo',
-    simHoursSaved: 'Hours Saved on Tailoring',
-    simAtsPass: 'ATS Shortlist Rate',
-    simInterviews: 'Expected Interviews / Mo',
-    simTradNote: 'Without PATHFINDER AI: ~2 interviews',
-    portEyebrow: 'WHAT RECRUITERS SEE WHEN YOU APPLY',
-    portTitle: 'Your Verified Digital Portfolio Card',
-    portSub: 'Stand out from 500+ generic resumes with a live verified profile attached to every application:',
-    portRole: 'Junior Software & AI Engineer · Verified Candidate',
-    portBadge1: 'Python & SQL Lab: 96%',
-    portBadge2: 'AI Video Interview: 92%',
-    portBadge3: 'ATS Resume Fit: 95%',
-    portCta: 'Claim Your Verified Profile',
-    storiesEyebrow: 'REAL CANDIDATE MOMENTUM',
-    storiesTitle: 'From Graduation Uncertainty to Signed Offers',
-    stories: [
-      {
-        name: 'Sara K.',
-        role: 'Computer Science Graduate',
-        metric: '3 Interviews in 10 Days',
-        quote: 'Tailoring my CV and Cover Letter for each role and practicing on camera removed all my interview anxiety.'
-      },
-      {
-        name: 'Omar M.',
-        role: 'Data & Business Analyst',
-        metric: '94% ATS Match Score',
-        quote: 'Instead of sending one PDF everywhere, every employer got a custom resume with my verified lab scores.'
-      },
-      {
-        name: 'Lina H.',
-        role: 'Network & Cloud Intern',
-        metric: 'Hired Before Graduation',
-        quote: 'Sharing my Verified Digital Portfolio link alongside my LinkedIn made recruiters trust my skills immediately.'
-      }
+
+    // Section 3: Inside the AI Brain
+    brainEyebrow: 'BEHIND THE INTELLIGENCE',
+    brainTitleStart: 'How PATHFINDER AI ',
+    brainTitleHighlight: 'Understands You.',
+    brainSub: 'Watch the live 3-stage pipeline transform your raw profile into personalized skill & career intelligence:',
+    brainStep1Num: '01',
+    brainStep1Tag: 'INPUT LAYER',
+    brainStep1Title: 'Your Profile',
+    brainStep1Desc: 'Education · Interests · Skills · Career Goals',
+    brainStep1Detail: 'Collects your academic background, projects, self-assessed skills, and target career direction as structured inputs.',
+    brainStep2Num: '02',
+    brainStep2Tag: 'AI ENGINE PIPELINE',
+    brainStep2Title: 'AI Analysis',
+    brainStep2Desc: 'Analyzes skills, assessment results & interests',
+    brainStep2Detail: 'Cross-references your profile with practical lab scores and live market benchmarks to detect hidden strengths and gaps.',
+    brainStep3Num: '03',
+    brainStep3Tag: 'GENERATED INSIGHTS',
+    brainStep3Title: 'Actionable Insights',
+    brainRes1Title: 'Skill Insights',
+    brainRes1Desc: 'Exact strengths & priority skill gaps',
+    brainRes2Title: 'Career Insights',
+    brainRes2Desc: 'Tailored career paths & matching roles',
+    brainNote: 'System Architecture Preview: Live personalized results connect directly to your profile and AI backend once you sign up.',
+
+    // Section 4: The PATHFINDER Difference
+    diffEyebrow: 'WHY PATHFINDER AI?',
+    diffTitleStart: 'A Different Way to ',
+    diffTitleHighlight: 'Discover Your Potential.',
+    diffSub: 'Hover over any row to compare static resume screening against evidence-based AI guidance:',
+    tradLabel: 'TRADITIONAL APPROACH',
+    tradItems: [
+      { title: 'CV-Based Evaluation', desc: 'Judges potential mainly by past titles and written keywords.' },
+      { title: 'Generic Career Advice', desc: 'One-size-fits-all suggestions disconnected from real market needs.' },
+      { title: 'Limited Skill Evidence', desc: 'Relies on unverified claims without practical proof.' }
     ],
-    finalTitle: 'Your Next Interview Starts With One Click',
-    finalSub: 'Create your free account in 30 seconds — no credit card required.',
-    finalBtn: 'Create Free Account',
+    pfLabel: 'PATHFINDER AI',
+    pfItems: [
+      { title: 'Practical Skill Verification', desc: 'Prove real abilities through hands-on coding, data & system labs.' },
+      { title: 'Personalized Guidance', desc: 'AI insights, tailored CVs & interviews built around your exact profile.' },
+      { title: 'Evidence-Based Progress', desc: 'Track verified badges, 7-day sprints, and measurable readiness.' }
+    ],
+    diffFootnote: 'Comparison illustrates our core methodology and does not imply all traditional hiring relies solely on CVs.',
+    diffLearnBtn: 'Learn How It Works in AI Tour',
+
+    // Section 5: One Skill. Many Possibilities.
+    possEyebrow: 'EXPLORE YOUR POTENTIAL',
+    possTitleStart: 'One Skill. ',
+    possTitleHighlight: 'Many Possibilities.',
+    possSub: 'Choose a skill below to see how a single strength branches into multiple career directions:',
+    possSelectLabel: 'Choose a skill to explore:',
+    possSelectedTag: 'YOUR SELECTED SKILL',
+    possOriginSub: 'One core strength · Multiple career directions',
+    possDisclaimer: 'Illustrative examples showing career versatility. Personalized recommendations are generated from your actual assessment.',
+
+    // Final CTA & Modal
+    ctaTitleStart: 'Your Future Starts With ',
+    ctaTitleHighlight: 'One Step.',
+    ctaSub: 'Discover your potential, verify your skills, and find your path with PATHFINDER AI.',
+    ctaBtn: 'Start Your Journey Free',
     walkthroughBadge: 'PATHFINDER AI · FULL PLATFORM TOUR',
     stepWord: 'MODULE',
     pause: 'Pause',
@@ -173,48 +320,66 @@ const TRANSLATIONS = {
     watchDemo: 'جولة AI التفاعلية (5 خطوات)',
     login: 'تسجيل الدخول',
     already: 'لديك حساب بالفعل؟',
-    simEyebrow: 'حاسبة فرص التوظيف وتوفير الوقت',
-    simTitle: 'اكتشف كم أسرع ستحصل على مقابلات عمل',
-    simSub: 'حرّك المؤشر لتحديد عدد الوظائف التي تتقدم إليها شهرياً وقارن النتيجة بنفسك:',
-    simLabel: 'عدد طلبات التوظيف شهرياً:',
-    simJobsUnit: 'طلب توظيف / شهر',
-    simHoursSaved: 'ساعة موفّرة شهرياً',
-    simAtsPass: 'نسبة تجاوز فلتر ATS',
-    simInterviews: 'المقابلات المتوقعة شهرياً',
-    simTradNote: 'بالطريقة التقليدية: ~2 مقابلة فقط',
-    portEyebrow: 'هكذا يراك مسؤول التوظيف عند التقديم',
-    portTitle: 'بطاقة ملف إنجازك الرقمي الموثق',
-    portSub: 'تميّز عن مئات المتقدمين بسيرة ذاتية مخصصة مدعومة بنتائج مختبراتك ومقابلاتك الموثقة:',
-    portRole: 'مهندس برمجيات وذكاء اصطناعي · مرشح موثق',
-    portBadge1: 'مختبر Python & SQL: 96%',
-    portBadge2: 'مقابلة الفيديو الذكية: 92%',
-    portBadge3: 'توافق السيرة مع ATS: 95%',
-    portCta: 'أنشئ ملفك الموثق مجاناً',
-    storiesEyebrow: 'نتائج حقيقية لطلاب وخريجين',
-    storiesTitle: 'من الحيرة بعد التخرج إلى توقيع عقد العمل',
-    stories: [
-      {
-        name: 'سارة ك.',
-        role: 'خريجة علوم حاسوب',
-        metric: '3 مقابلات خلال 10 أيام',
-        quote: 'تخصيص السيرة الذاتية وخطاب التقديم لكل شركة والتدرب أمام الكاميرا أزال عني توتر المقابلات تماماً.'
-      },
-      {
-        name: 'عمر م.',
-        role: 'محلل بيانات وأعمال',
-        metric: 'توافق 94% مع ATS',
-        quote: 'بدلاً من إرسال ملف واحد للجميع، أصبحت كل شركة تستلم سيرة مفصّلة مع درجات مختبراتي الموثقة.'
-      },
-      {
-        name: 'لينا ح.',
-        role: 'متدربة شبكات وسحابة',
-        metric: 'توظيف قبل التخرج',
-        quote: 'مشاركة رابط ملف الإنجاز الرقمي الموثق مع LinkedIn جعلت مسؤولي التوظيف يثقون بمهاراتي فوراً.'
-      }
+
+    // Section 3: Inside the AI Brain
+    brainEyebrow: 'كيف يعمل محرك الذكاء الاصطناعي',
+    brainTitleStart: 'كيف يفهمك ',
+    brainTitleHighlight: 'PATHFINDER AI؟',
+    brainSub: 'تتبّع مسار البيانات الحي من ملفك الشخصي إلى التحليل الذكي ثم استخلاص الرؤى المهنية:',
+    brainStep1Num: '01',
+    brainStep1Tag: 'المدخلات',
+    brainStep1Title: 'ملفك الشخصي',
+    brainStep1Desc: 'التعليم · الاهتمامات · المهارات · الأهداف المهنية',
+    brainStep1Detail: 'يجمع النظام خلفيتك الأكاديمية ومشاريعك ومهاراتك الحالية واتجاهك المهني المستهدف كمدخلات منظمة.',
+    brainStep2Num: '02',
+    brainStep2Tag: 'المعالجة الذكية',
+    brainStep2Title: 'تحليل الذكاء الاصطناعي',
+    brainStep2Desc: 'تحليل المهارات ونتائج التقييم والاهتمامات',
+    brainStep2Detail: 'يقارن المحرك ملفك مع نتائج المختبرات العملية ومتطلبات سوق العمل لاكتشاف نقاط قوتك والفجوات بدقة.',
+    brainStep3Num: '03',
+    brainStep3Tag: 'المخرجات والرؤى',
+    brainStep3Title: 'النتائج المستخلصة',
+    brainRes1Title: 'رؤى المهارات (Skill Insights)',
+    brainRes1Desc: 'نقاط القوة الدقيقة والفجوات ذات الأولوية',
+    brainRes2Title: 'رؤى المسار المهني (Career Insights)',
+    brainRes2Desc: 'اقتراحات وظيفية وتخصصات مناسبة لك',
+    brainNote: 'هذا القسم يشرح آلية عمل النظام بصرياً؛ وتُعرض نتائجك الشخصية الحقيقية فور تسجيلك وربط ملفك بمحرك AI.',
+
+    // Section 4: The PATHFINDER Difference
+    diffEyebrow: 'لماذا PATHFINDER AI؟',
+    diffTitleStart: 'طريقة مختلفة تماماً ',
+    diffTitleHighlight: 'لاكتشاف إمكاناتك.',
+    diffSub: 'مرّر الماوس على أي صف لمقارنة الطرق التقليدية مع منهجية الذكاء الاصطناعي التفاعلية:',
+    tradLabel: 'الطريقة التقليدية (Traditional)',
+    tradItems: [
+      { title: 'تقييم يعتمد على الـ CV فقط', desc: 'التركيز على المسميات السابقة والكلمات المكتوبة دون قياس حقيقي.' },
+      { title: 'نصائح مهنية عامة', desc: 'توجيهات متشابهة للجميع لا تراعي نقاط قوتك الفردية.' },
+      { title: 'أدلة محدودة على المهارة', desc: 'الاعتماد على ادعاءات مكتوبة دون إثبات عملي ملموس.' }
     ],
-    finalTitle: 'مقابلتك الوظيفية القادمة تبدأ بضغطة زر',
-    finalSub: 'أنشئ حسابك المجاني خلال 30 ثانية وابدأ رحلتك نحو الوظيفة المناسبة.',
-    finalBtn: 'أنشئ حسابك المجاني الآن',
+    pfLabel: 'منهجية PATHFINDER AI',
+    pfItems: [
+      { title: 'إثبات عملي للمهارات', desc: 'أثبت قدراتك الحقيقية عبر مختبرات وتحديات تطبيقية موثقة.' },
+      { title: 'توجيه ذكي مخصص لك', desc: 'رؤى مهنية وسير ذاتية ومقابلات مصممة خصيصاً لملفك.' },
+      { title: 'تطور مبني على الأدلة', desc: 'تتبع شاراتك الموثقة وخططك التدريبية ومؤشر جاهزيتك للتوظيف.' }
+    ],
+    diffFootnote: 'المقارنة تصف الفكرة العامة للمنصة، ولا تعني أن كل أساليب التوظيف التقليدية تعتمد على CV فقط.',
+    diffLearnBtn: 'اكتشف آلية العمل في AI Tour',
+
+    // Section 5: One Skill. Many Possibilities.
+    possEyebrow: 'استكشف آفاق مهاراتك',
+    possTitleStart: 'مهارة واحدة. ',
+    possTitleHighlight: 'احتمالات متعددة.',
+    possSub: 'اختر مهارة من القائمة لترى كيف تتفرع القدرة الواحدة إلى مسارات مهنية متنوعة:',
+    possSelectLabel: 'اختر مهارة لاستكشاف مساراتها:',
+    possSelectedTag: 'المهارة المختارة',
+    possOriginSub: 'نقطة قوة واحدة · مسارات مهنية متعددة',
+    possDisclaimer: 'هذه أمثلة توضيحية لتنوع المسارات، بينما تُبنى توصياتك الفعلية على تقييمك الشخصي داخل المنصة.',
+
+    // Final CTA & Modal
+    ctaTitleStart: 'مستقبلك المهني يبدأ ',
+    ctaTitleHighlight: 'بخطوة واحدة.',
+    ctaSub: 'اكتشف إمكاناتك، أثبت مهاراتك عملياً، واعثر على مسارك الأنسب مع PATHFINDER AI.',
+    ctaBtn: 'ابدأ رحلتك مجاناً الآن',
     walkthroughBadge: 'جولة شاملة في منصة PATHFINDER AI',
     stepWord: 'المحور',
     pause: 'إيقاف مؤقت',
@@ -235,13 +400,20 @@ function Welcome({ onGetStarted, onLogin }) {
   });
 
   const [langDropdown, setLangDropdown] = useState(false);
-  const [appsPerMonth, setAppsPerMonth] = useState(18);
   const [savedUser, setSavedUser] = useState(null);
   const [showDemo, setShowDemo] = useState(false);
   const [demoIndex, setDemoIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [morphIdx, setMorphIdx] = useState(0);
   const [glowPos, setGlowPos] = useState({ x: 50, y: 45 });
+
+  // Dynamic & interactive states
+  const [activeBrainNode, setActiveBrainNode] = useState(0);
+  const [brainAutoPlay, setBrainAutoPlay] = useState(true);
+  const [hoveredDiffIdx, setHoveredDiffIdx] = useState(null);
+  const [diffGlow, setDiffGlow] = useState({ x: 50, y: 50 });
+  const [selectedSkillIdx, setSelectedSkillIdx] = useState(0);
+
   const dropdownRef = useRef(null);
 
   const rawLang = String(langCtx.lang || langCtx.language || localLang).toUpperCase();
@@ -249,6 +421,11 @@ function Welcome({ onGetStarted, onLogin }) {
   const currentLang = isAr ? 'AR' : 'EN';
   const t = TRANSLATIONS[currentLang];
   const morphWords = HERO_MORPH_WORDS[currentLang];
+
+  const skillMap = SKILL_POSSIBILITIES[currentLang];
+  const skillKeys = Object.keys(skillMap);
+  const currentSkillName = skillKeys[selectedSkillIdx] || skillKeys[0];
+  const currentCareers = skillMap[currentSkillName] || [];
 
   const handleSelectLanguage = (target) => {
     const upper = target.toUpperCase();
@@ -309,6 +486,7 @@ function Welcome({ onGetStarted, onLogin }) {
     }
   }, []);
 
+  // Morphing hero words
   useEffect(() => {
     const wordTimer = setInterval(() => {
       setMorphIdx((prev) => (prev + 1) % morphWords.length);
@@ -316,6 +494,17 @@ function Welcome({ onGetStarted, onLogin }) {
     return () => clearInterval(wordTimer);
   }, [morphWords.length]);
 
+  // Auto-pulse animation across the 3 AI Brain stages (01 -> 02 -> 03)
+  // Continues running even on hover; pauses only when user explicitly clicks a stage
+  useEffect(() => {
+    if (!brainAutoPlay) return undefined;
+    const pulseTimer = setInterval(() => {
+      setActiveBrainNode((prev) => (prev + 1) % 3);
+    }, 2400);
+    return () => clearInterval(pulseTimer);
+  }, [brainAutoPlay]);
+
+  // Demo tour modal timer
   useEffect(() => {
     if (!showDemo || !isPlaying) return undefined;
     const timer = setInterval(() => {
@@ -323,6 +512,11 @@ function Welcome({ onGetStarted, onLogin }) {
     }, 4200);
     return () => clearInterval(timer);
   }, [showDemo, isPlaying]);
+
+  const handleSelectBrainStage = (idx) => {
+    setActiveBrainNode(idx);
+    setBrainAutoPlay(false);
+  };
 
   const handleGetStarted = () => {
     if (onGetStarted) onGetStarted();
@@ -345,14 +539,18 @@ function Welcome({ onGetStarted, onLogin }) {
     setGlowPos({ x, y });
   };
 
+  const handleDiffMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setDiffGlow({ x, y });
+  };
+
   const displayUserName = savedUser
     ? (savedUser.fullName || savedUser.name || (isAr ? 'بك' : 'Candidate'))
     : '';
   const skillsCount = savedUser && Array.isArray(savedUser.skills) ? savedUser.skills.length : 0;
 
-  // Dynamic ROI Calculator Values
-  const hoursSaved = Math.round(appsPerMonth * 1.4);
-  const expectedInterviews = Math.max(2, Math.round(appsPerMonth * 0.42));
   const activeDemo = DEMO_SLIDES[demoIndex];
 
   return (
@@ -366,6 +564,12 @@ function Welcome({ onGetStarted, onLogin }) {
               <h1 className="nav-brand-name">PATHFINDER AI</h1>
               <p className="nav-brand-tagline">{t.tagline}</p>
             </div>
+          </div>
+
+          <div className="wlc-nav-links">
+            <a href="#brain-section">{isAr ? 'آلية الذكاء' : 'AI Brain'}</a>
+            <a href="#difference-section">{isAr ? 'لماذا نحن' : 'Difference'}</a>
+            <a href="#possibilities-section">{isAr ? 'استكشف المهارات' : 'Possibilities'}</a>
           </div>
 
           <div className="nav-right" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -410,18 +614,19 @@ function Welcome({ onGetStarted, onLogin }) {
           </div>
         </nav>
 
-        {/* 1. HERO SECTION */}
+        {/* 1. CLEAN HERO SECTION */}
         <div
           className="hero-section-clean"
           onMouseMove={handleHeroMouseMove}
           style={{
-            backgroundImage: 'linear-gradient(rgba(16, 31, 85, 0.74), rgba(16, 31, 85, 0.90)), url(' + heroBgImg + ')'
+            backgroundImage: 'linear-gradient(rgba(16, 31, 85, 0.48), rgba(16, 31, 85, 0.72)), url(' + heroBgImg + ')',
+            padding: '105px 30px 95px'
           }}
         >
           <div
             className="wlc-hero-ambient-glow"
             style={{
-              background: 'radial-gradient(circle 340px at ' + glowPos.x + '% ' + glowPos.y + '%, rgba(139, 108, 255, 0.34), transparent 75%)'
+              background: 'radial-gradient(circle 340px at ' + glowPos.x + '% ' + glowPos.y + '%, rgba(139, 108, 255, 0.30), transparent 75%)'
             }}
           />
 
@@ -438,23 +643,7 @@ function Welcome({ onGetStarted, onLogin }) {
               </div>
             )}
 
-            <div className="wlc-hero-pills">
-              {[
-                { icon: FileText, text: isAr ? 'توليد CV و Cover Letter مخصص' : '1-Click Tailored CV & Cover' },
-                { icon: Video, text: isAr ? 'مقابلات ذكية بالصوت والصورة' : 'Camera & Voice AI Interviews' },
-                { icon: Briefcase, text: isAr ? 'مطابقة وظائف حية' : 'Live Job Matching' }
-              ].map((badge, i) => {
-                const BadgeIcon = badge.icon;
-                return (
-                  <span key={i} className="wlc-hero-pill">
-                    <BadgeIcon size={13} />
-                    <span>{badge.text}</span>
-                  </span>
-                );
-              })}
-            </div>
-
-            <h1 className="hero-heading-clean">
+            <h1 className="hero-heading-clean" style={{ textShadow: '0 4px 24px rgba(11, 7, 32, 0.45)' }}>
               {t.line1}{' '}
               <span className="highlight-path wlc-morph-word" key={currentLang + '-' + morphIdx}>
                 {morphWords[morphIdx]}
@@ -462,7 +651,9 @@ function Welcome({ onGetStarted, onLogin }) {
               {t.line3}
             </h1>
 
-            <p className="hero-description-clean">{t.desc}</p>
+            <p className="hero-description-clean" style={{ textShadow: '0 2px 14px rgba(11, 7, 32, 0.5)' }}>
+              {t.desc}
+            </p>
 
             <div className="hero-actions-clean">
               <button className="btn-get-started wlc-shimmer-btn" onClick={handleGetStarted}>
@@ -475,173 +666,329 @@ function Welcome({ onGetStarted, onLogin }) {
                 {t.watchDemo}
               </button>
             </div>
-
-            <div className="wlc-metrics-strip">
-              {[
-                { val: '+42%', lbl: isAr ? 'تحسن توافق ATS' : 'ATS Match Boost' },
-                { val: '1-Click', lbl: isAr ? 'توليد CV و Cover Letter' : 'Tailored CV & Cover' },
-                { val: '5-Axis', lbl: isAr ? 'تقييم المقابلة بالصوت والصورة' : 'Voice & Video Scoring' },
-                { val: '100%', lbl: isAr ? 'بورتفوليو رقمي موثق' : 'Verified Skill Proof' }
-              ].map((stat, idx) => (
-                <div key={idx} className="wlc-metric-item">
-                  <div className="wlc-metric-val">{stat.val}</div>
-                  <div className="wlc-metric-lbl">{stat.lbl}</div>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
 
-        {/* 2. INTERACTIVE HIRING IMPACT & TIME-SAVED SIMULATOR */}
-        <section className="wlc-roi-section">
-          <div className="wlc-roi-header">
-            <span className="wlc-section-pill">
-              <Sliders size={13} /> {t.simEyebrow}
+        {/* 2. SECTION 3 – INSIDE THE AI BRAIN (ALWAYS MOVING UNLESS SPECIFIC STAGE CLICKED) */}
+        <section className="wlc-brain-section" id="brain-section">
+          <div className="wlc-sec-header">
+            <span className="wlc-sec-pill">
+              <Cpu size={13} /> {t.brainEyebrow}
             </span>
-            <h2>{t.simTitle}</h2>
-            <p>{t.simSub}</p>
+            <h2>
+              {t.brainTitleStart}
+              <span>{t.brainTitleHighlight}</span>
+            </h2>
+            <p>{t.brainSub}</p>
           </div>
 
-          <div className="wlc-roi-card">
-            <div className="wlc-roi-slider-box">
-              <div className="wlc-roi-slider-top">
-                <label htmlFor="apps-range">{t.simLabel}</label>
-                <span className="wlc-roi-count-badge">
-                  {appsPerMonth} {t.simJobsUnit}
-                </span>
+          <div className="wlc-brain-stepper">
+            {['01', '02', '03'].map((num, idx) => (
+              <button
+                key={num}
+                type="button"
+                className={'wlc-step-chip' + (activeBrainNode === idx ? ' active' : '')}
+                onClick={() => handleSelectBrainStage(idx)}
+              >
+                <span className="wlc-step-chip-dot"></span>
+                <span>{isAr ? `المرحلة ${num}` : `Stage ${num}`}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="wlc-brain-pipeline">
+            {/* Stage 01: Your Profile */}
+            <div
+              className={'wlc-brain-card' + (activeBrainNode === 0 ? ' active' : '')}
+              onClick={() => handleSelectBrainStage(0)}
+            >
+              <div className="wlc-card-head">
+                <div className="wlc-card-icon">
+                  <UserRound size={23} />
+                </div>
+                <div className="wlc-card-badges">
+                  <span className="wlc-card-tag">{t.brainStep1Tag}</span>
+                  <span className="wlc-card-num">{t.brainStep1Num}</span>
+                </div>
               </div>
 
-              <input
-                id="apps-range"
-                type="range"
-                min="5"
-                max="50"
-                value={appsPerMonth}
-                onChange={(e) => setAppsPerMonth(Number(e.target.value))}
-                className="wlc-range-input"
-              />
+              <h3>{t.brainStep1Title}</h3>
+              <p className="wlc-card-sub">{t.brainStep1Desc}</p>
+              <div className="wlc-card-body">{t.brainStep1Detail}</div>
+            </div>
 
-              <div className="wlc-range-ticks">
-                <span>5</span>
-                <span>15</span>
-                <span>30</span>
-                <span>50</span>
+            {/* Animated Flow Connector 1 -> 2 */}
+            <div className={'wlc-flow-bridge' + (activeBrainNode >= 1 ? ' lit' : '')}>
+              <div className="wlc-flow-track">
+                <span className="wlc-flow-spark"></span>
+              </div>
+              <div className="wlc-flow-arrow-circle">
+                <ArrowRight size={16} />
               </div>
             </div>
 
-            <div className="wlc-roi-results">
-              <div className="wlc-roi-stat">
-                <div className="wlc-roi-stat-icon"><Clock size={18} /></div>
-                <div className="wlc-roi-stat-val">{hoursSaved}h</div>
-                <div className="wlc-roi-stat-lbl">{t.simHoursSaved}</div>
+            {/* Stage 02: AI Analysis */}
+            <div
+              className={'wlc-brain-card' + (activeBrainNode === 1 ? ' active' : '')}
+              onClick={() => handleSelectBrainStage(1)}
+            >
+              <div className="wlc-card-head">
+                <div className="wlc-card-icon">
+                  <BrainCircuit size={24} />
+                </div>
+                <div className="wlc-card-badges">
+                  <span className="wlc-card-tag">
+                    <span className="wlc-live-dot"></span> {t.brainStep2Tag}
+                  </span>
+                  <span className="wlc-card-num">{t.brainStep2Num}</span>
+                </div>
               </div>
 
-              <div className="wlc-roi-stat">
-                <div className="wlc-roi-stat-icon"><Zap size={18} /></div>
-                <div className="wlc-roi-stat-val">92%</div>
-                <div className="wlc-roi-stat-lbl">{t.simAtsPass}</div>
+              <h3>{t.brainStep2Title}</h3>
+              <p className="wlc-card-sub">{t.brainStep2Desc}</p>
+              <div className="wlc-card-body">{t.brainStep2Detail}</div>
+            </div>
+
+            {/* Animated Flow Connector 2 -> 3 */}
+            <div className={'wlc-flow-bridge' + (activeBrainNode === 2 ? ' lit' : '')}>
+              <div className="wlc-flow-track">
+                <span className="wlc-flow-spark"></span>
+              </div>
+              <div className="wlc-flow-arrow-circle">
+                <ArrowRight size={16} />
+              </div>
+            </div>
+
+            {/* Stage 03: Actionable Insights */}
+            <div
+              className={'wlc-brain-card' + (activeBrainNode === 2 ? ' active' : '')}
+              onClick={() => handleSelectBrainStage(2)}
+            >
+              <div className="wlc-card-head">
+                <div className="wlc-card-icon">
+                  <Sparkles size={23} />
+                </div>
+                <div className="wlc-card-badges">
+                  <span className="wlc-card-tag">{t.brainStep3Tag}</span>
+                  <span className="wlc-card-num">{t.brainStep3Num}</span>
+                </div>
               </div>
 
-              <div className="wlc-roi-stat highlight">
-                <div className="wlc-roi-stat-icon"><TrendingUp size={18} /></div>
-                <div className="wlc-roi-stat-val">~{expectedInterviews}</div>
-                <div className="wlc-roi-stat-lbl">{t.simInterviews}</div>
-                <span className="wlc-roi-subnote">{t.simTradNote}</span>
+              <h3>{t.brainStep3Title}</h3>
+
+              <div className="wlc-mini-insights">
+                <div className="wlc-mini-insight-row">
+                  <div className="wlc-mini-icon skill">
+                    <BarChart3 size={18} />
+                  </div>
+                  <div>
+                    <h4>{t.brainRes1Title}</h4>
+                    <p>{t.brainRes1Desc}</p>
+                  </div>
+                </div>
+
+                <div className="wlc-mini-insight-row">
+                  <div className="wlc-mini-icon career">
+                    <Compass size={18} />
+                  </div>
+                  <div>
+                    <h4>{t.brainRes2Title}</h4>
+                    <p>{t.brainRes2Desc}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
+
+          <p className="wlc-architecture-note">{t.brainNote}</p>
         </section>
 
-        {/* 3. LIVE RECRUITER-VIEW DIGITAL PORTFOLIO PREVIEW */}
-        <section className="wlc-portfolio-showcase">
-          <div className="wlc-port-copy">
-            <span className="wlc-section-pill dark">
-              <ShieldCheck size={13} /> {t.portEyebrow}
+        {/* 3. SECTION 4 – THE PATHFINDER DIFFERENCE */}
+        <section className="wlc-diff-section" id="difference-section">
+          <div className="wlc-sec-header">
+            <span className="wlc-sec-pill">
+              <Sparkles size={13} /> {t.diffEyebrow}
             </span>
-            <h2>{t.portTitle}</h2>
-            <p>{t.portSub}</p>
+            <h2>
+              {t.diffTitleStart}
+              <span>{t.diffTitleHighlight}</span>
+            </h2>
+            <p>{t.diffSub}</p>
+          </div>
 
+          <div className="wlc-diff-grid">
+            {/* Traditional Column */}
+            <div className="wlc-diff-col traditional">
+              <span className="wlc-diff-badge trad">{t.tradLabel}</span>
+
+              <div className="wlc-diff-list">
+                {[FileText, MessageCircle, ListChecks].map((IconComp, idx) => {
+                  const item = t.tradItems[idx];
+                  const isSynced = hoveredDiffIdx === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className={'wlc-diff-row' + (isSynced ? ' synced-trad' : '')}
+                      onMouseEnter={() => setHoveredDiffIdx(idx)}
+                      onMouseLeave={() => setHoveredDiffIdx(null)}
+                    >
+                      <div className="wlc-diff-row-icon trad">
+                        <IconComp size={19} />
+                      </div>
+                      <div>
+                        <h4>{item.title}</h4>
+                        <p>{item.desc}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* PATHFINDER AI Column */}
+            <div
+              className="wlc-diff-col pathfinder"
+              onMouseMove={handleDiffMouseMove}
+            >
+              <div
+                className="wlc-diff-spotlight"
+                style={{
+                  background: 'radial-gradient(circle 260px at ' + diffGlow.x + '% ' + diffGlow.y + '%, rgba(157, 113, 232, 0.34), transparent 72%)'
+                }}
+              />
+
+              <div className="wlc-diff-pf-top">
+                <span className="wlc-diff-badge pf">{t.pfLabel}</span>
+                <button
+                  type="button"
+                  className="wlc-diff-tour-link"
+                  onClick={() => openDemoTour(0)}
+                >
+                  <Play size={12} fill="currentColor" />
+                  <span>{t.diffLearnBtn}</span>
+                </button>
+              </div>
+
+              <div className="wlc-diff-list">
+                {[Target, BrainCircuit, BarChart3].map((IconComp, idx) => {
+                  const item = t.pfItems[idx];
+                  const isSynced = hoveredDiffIdx === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className={'wlc-diff-row pf' + (isSynced ? ' synced-pf' : '')}
+                      onMouseEnter={() => setHoveredDiffIdx(idx)}
+                      onMouseLeave={() => setHoveredDiffIdx(null)}
+                    >
+                      <div className="wlc-diff-row-icon pf">
+                        <IconComp size={19} />
+                      </div>
+                      <div>
+                        <h4>{item.title}</h4>
+                        <p>{item.desc}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <p className="wlc-diff-footnote">{t.diffFootnote}</p>
+        </section>
+
+        {/* 4. SECTION 5 – ONE SKILL. MANY POSSIBILITIES. */}
+        <section className="wlc-poss-section" id="possibilities-section">
+          <div className="wlc-sec-header">
+            <span className="wlc-sec-pill">
+              <GitBranch size={13} /> {t.possEyebrow}
+            </span>
+            <h2>
+              {t.possTitleStart}
+              <span>{t.possTitleHighlight}</span>
+            </h2>
+            <p>{t.possSub}</p>
+          </div>
+
+          <div className="wlc-skill-controls">
+            <span className="wlc-skill-prompt">{t.possSelectLabel}</span>
+            <div className="wlc-skill-pills">
+              {skillKeys.map((skillLabel, idx) => (
+                <button
+                  key={skillLabel}
+                  type="button"
+                  className={'wlc-skill-pill-btn' + (selectedSkillIdx === idx ? ' active' : '')}
+                  onClick={() => setSelectedSkillIdx(idx)}
+                >
+                  {skillLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="wlc-skill-tree" key={currentLang + '-' + selectedSkillIdx}>
+            <div className="wlc-origin-card">
+              <div className="wlc-origin-pulse-ring"></div>
+              <div className="wlc-origin-icon">
+                <Lightbulb size={26} />
+              </div>
+              <span className="wlc-origin-tag">{t.possSelectedTag}</span>
+              <h3>{currentSkillName}</h3>
+              <p>{t.possOriginSub}</p>
+            </div>
+
+            <div className="wlc-svg-branches" aria-hidden="true">
+              <svg viewBox="0 0 600 64" preserveAspectRatio="none">
+                <path className="wlc-branch-path" d="M300,0 C300,32 100,26 100,64" />
+                <path className="wlc-branch-path delay-1" d="M300,0 L300,64" />
+                <path className="wlc-branch-path delay-2" d="M300,0 C300,32 500,26 500,64" />
+              </svg>
+            </div>
+
+            <div className="wlc-career-branches">
+              {currentCareers.map((career, idx) => {
+                const CareerIcon = career.icon;
+                return (
+                  <div
+                    key={idx}
+                    className="wlc-branch-card"
+                    style={{ animationDelay: `${idx * 0.1}s` }}
+                  >
+                    <div className="wlc-branch-top">
+                      <div className="wlc-branch-icon">
+                        <CareerIcon size={22} />
+                      </div>
+                      <span className="wlc-branch-tag">{career.tag}</span>
+                    </div>
+                    <h4>{career.name}</h4>
+                    <p>{career.description}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="wlc-poss-disclaimer">{t.possDisclaimer}</p>
+        </section>
+
+        {/* 5. FINAL CALL TO ACTION */}
+        <section className="wlc-final-cta">
+          <div className="wlc-final-cta-inner">
+            <div className="wlc-final-spark">
+              <Sparkles size={24} />
+            </div>
+            <h2>
+              {t.ctaTitleStart}
+              <span>{t.ctaTitleHighlight}</span>
+            </h2>
+            <p>{t.ctaSub}</p>
             <button
               type="button"
               className="btn-get-started wlc-shimmer-btn"
               onClick={handleGetStarted}
             >
-              <span>{t.portCta}</span>
-              <ArrowRight size={16} />
-            </button>
-          </div>
-
-          <div className="wlc-recruiter-card">
-            <div className="wlc-rec-top">
-              <div className="wlc-rec-avatar">AI</div>
-              <div>
-                <div className="wlc-rec-name-row">
-                  <strong>{isAr ? 'ملف مرشح موثق · PATHFINDER' : 'Verified Candidate · PATHFINDER'}</strong>
-                  <span className="wlc-verified-tag">
-                    <CheckCircle2 size={12} /> {isAr ? 'موثق' : 'VERIFIED'}
-                  </span>
-                </div>
-                <span className="wlc-rec-role">{t.portRole}</span>
-              </div>
-            </div>
-
-            <div className="wlc-rec-badges">
-              <span><Award size={13} /> {t.portBadge1}</span>
-              <span><Video size={13} /> {t.portBadge2}</span>
-              <span><FileText size={13} /> {t.portBadge3}</span>
-            </div>
-
-            <div className="wlc-rec-footer">
-              <span className="wlc-rec-link">
-                <Link2 size={13} /> linkedin.com/in/candidate
-              </span>
-              <span className="wlc-rec-link accent">
-                <ExternalLink size={13} /> pathfinder.ai/portfolio
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. CANDIDATE OUTCOMES & INSTANT LAUNCHPAD */}
-        <section className="wlc-stories-section">
-          <div className="wlc-stories-header">
-            <span className="wlc-section-pill">
-              <Sparkles size={13} /> {t.storiesEyebrow}
-            </span>
-            <h2>{t.storiesTitle}</h2>
-          </div>
-
-          <div className="wlc-stories-grid">
-            {t.stories.map((st, idx) => (
-              <div key={idx} className="wlc-story-card">
-                <div className="wlc-story-top">
-                  <Quote size={18} className="wlc-quote-icon" />
-                  <span className="wlc-story-metric">{st.metric}</span>
-                </div>
-                <p className="wlc-story-quote">"{st.quote}"</p>
-                <div className="wlc-story-author">
-                  <div className="wlc-story-avatar">{st.name.charAt(0)}</div>
-                  <div>
-                    <strong>{st.name}</strong>
-                    <span>{st.role}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="wlc-final-banner">
-            <div>
-              <h3>{t.finalTitle}</h3>
-              <p>{t.finalSub}</p>
-            </div>
-            <button
-              type="button"
-              className="wlc-final-btn"
-              onClick={handleGetStarted}
-            >
-              <span>{t.finalBtn}</span>
-              <ArrowRight size={17} />
+              <span>{t.ctaBtn}</span>
+              <ArrowRight size={18} />
             </button>
           </div>
         </section>

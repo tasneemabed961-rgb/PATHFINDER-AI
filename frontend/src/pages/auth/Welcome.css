@@ -1,5 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&display=swap');
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   font-family: 'Poppins', 'Cairo', sans-serif;
@@ -36,7 +40,7 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 16px 35px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid #F2E9FF;
   position: sticky;
@@ -71,6 +75,24 @@ body {
   font-size: 11.5px;
   color: #6A2FC8;
   font-weight: 600;
+}
+
+.wlc-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.wlc-nav-links a {
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4A3B6B;
+  transition: color 0.2s;
+}
+
+.wlc-nav-links a:hover {
+  color: #6A2FC8;
 }
 
 .nav-right {
@@ -151,7 +173,7 @@ body {
   color: #6A2FC8;
 }
 
-/* 1. Hero Section */
+/* 1. HERO SECTION */
 .hero-section-clean {
   display: flex;
   justify-content: center;
@@ -296,7 +318,7 @@ body {
 
 [dir="rtl"] .btn-get-started svg,
 [dir="rtl"] .wlc-modal-cta svg,
-[dir="rtl"] .wlc-final-btn svg,
+[dir="rtl"] .wlc-flow-arrow-circle svg,
 [dir="rtl"] .wlc-returning-pill svg:last-child {
   transform: rotate(180deg);
 }
@@ -386,8 +408,14 @@ body {
   font-weight: 600;
 }
 
-/* Shared Section Pill */
-.wlc-section-pill {
+/* Shared Section Header */
+.wlc-sec-header {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 22px;
+}
+
+.wlc-sec-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -401,438 +429,844 @@ body {
   margin-bottom: 10px;
 }
 
-.wlc-section-pill.dark {
-  background: rgba(157, 113, 232, 0.22);
-  border: 1px solid rgba(209, 184, 255, 0.35);
-  color: #D1B8FF;
-}
-
-/* 2. Fresh Idea #1: Interactive Hiring ROI Calculator */
-.wlc-roi-section {
-  padding: 40px 36px 24px;
-}
-
-.wlc-roi-header {
-  text-align: center;
-  max-width: 660px;
-  margin: 0 auto 24px;
-}
-
-.wlc-roi-header h2 {
-  margin: 0 0 6px;
-  font-size: 23px;
+.wlc-sec-header h2 {
+  margin: 0 0 8px;
+  font-size: 25px;
   font-weight: 800;
   color: #25134D;
 }
 
-.wlc-roi-header p {
+.wlc-sec-header h2 span {
+  color: #6A2FC8;
+}
+
+.wlc-sec-header p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13.8px;
   color: #5A4B7C;
+  line-height: 1.6;
 }
 
-.wlc-roi-card {
-  background: linear-gradient(155deg, #FAF7FF 0%, #F2E9FF 100%);
-  border: 1.5px solid #D1B8FF;
-  border-radius: 22px;
-  padding: 28px;
-  display: grid;
-  grid-template-columns: 1.05fr 1.25fr;
-  gap: 26px;
-  align-items: center;
-}
-
-.wlc-roi-slider-box {
+/* 2. SECTION 3 – INSIDE THE AI BRAIN (UNIFIED 01 -> 02 -> 03 ANIMATED FLOW) */
+.wlc-brain-section {
+  padding: 44px 36px 34px;
   background: #FFFFFF;
-  border: 1px solid #E9D5FF;
-  border-radius: 16px;
-  padding: 20px;
 }
 
-.wlc-roi-slider-top {
+.wlc-brain-stepper {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 24px;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
 }
 
-.wlc-roi-slider-top label {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #25134D;
-}
-
-.wlc-roi-count-badge {
-  background: #25134D;
-  color: #F2E9FF;
-  font-size: 12.5px;
-  font-weight: 800;
-  padding: 5px 12px;
+.wlc-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #FAF7FF;
+  border: 1.5px solid #E9D5FF;
+  color: #5A4B7C;
+  padding: 6px 14px;
   border-radius: 999px;
-}
-
-.wlc-range-input {
-  width: 100%;
-  accent-color: #6A2FC8;
-  cursor: pointer;
-  height: 7px;
-}
-
-.wlc-range-ticks {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  color: #7C6A9E;
-  margin-top: 8px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.25s ease;
 }
 
-.wlc-roi-results {
+.wlc-step-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #C4B5FD;
+  transition: all 0.25s ease;
+}
+
+.wlc-step-chip.active {
+  background: #25134D;
+  border-color: #25134D;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(37, 19, 77, 0.2);
+}
+
+.wlc-step-chip.active .wlc-step-chip-dot {
+  background: #4ADE80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.3);
+}
+
+.wlc-brain-pipeline {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: 1fr 44px 1fr 44px 1fr;
+  gap: 8px;
+  align-items: stretch;
 }
 
-.wlc-roi-stat {
-  background: #FFFFFF;
-  border: 1px solid #E9D5FF;
-  border-radius: 16px;
-  padding: 18px 14px;
-  text-align: center;
+/* Unified 3 Cards (01, 02, 03) */
+.wlc-brain-card {
+  background: #FAF7FF;
+  border: 1.5px solid #E9D5FF;
+  border-radius: 20px;
+  padding: 22px 20px;
+  cursor: pointer;
+  transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  text-align: start;
+  position: relative;
+  overflow: hidden;
 }
 
-.wlc-roi-stat.highlight {
-  background: linear-gradient(145deg, #25134D, #4C1D95);
+.wlc-brain-card:hover {
+  border-color: #9D71E8;
+  transform: translateY(-4px);
+}
+
+/* Active Stage Highlights Dynamically (01 -> 02 -> 03) */
+.wlc-brain-card.active {
+  background: linear-gradient(145deg, #25134D 0%, #4C1D95 100%);
+  border-color: #9D71E8;
   color: #FFFFFF;
-  border-color: #6A2FC8;
-  box-shadow: 0 10px 24px rgba(37, 19, 77, 0.18);
+  transform: translateY(-6px) scale(1.015);
+  box-shadow: 0 18px 38px rgba(37, 19, 77, 0.26);
 }
 
-.wlc-roi-stat-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #F2E9FF;
-  color: #6A2FC8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
-.wlc-roi-stat.highlight .wlc-roi-stat-icon {
-  background: rgba(255, 255, 255, 0.16);
-  color: #D1B8FF;
-}
-
-.wlc-roi-stat-val {
-  font-size: 24px;
-  font-weight: 900;
-  color: #6A2FC8;
-  line-height: 1.1;
-  margin-bottom: 4px;
-}
-
-.wlc-roi-stat.highlight .wlc-roi-stat-val {
-  color: #4ADE80;
-}
-
-.wlc-roi-stat-lbl {
-  font-size: 12px;
-  font-weight: 700;
-  color: #25134D;
-}
-
-.wlc-roi-stat.highlight .wlc-roi-stat-lbl {
-  color: #F2E9FF;
-}
-
-.wlc-roi-subnote {
-  margin-top: 6px;
-  font-size: 10.5px;
-  color: #CBD5E1;
-}
-
-/* 3. Fresh Idea #2: Live Recruiter-View Portfolio Showcase */
-.wlc-portfolio-showcase {
-  margin: 12px 36px 26px;
-  padding: 34px;
-  background: radial-gradient(circle at top right, #25134D 0%, #110B29 70%, #0B0720 100%);
-  border-radius: 24px;
-  color: #FFFFFF;
-  display: grid;
-  grid-template-columns: 1fr 1.1fr;
-  gap: 28px;
-  align-items: center;
-  border: 1px solid rgba(157, 113, 232, 0.35);
-  box-shadow: 0 20px 46px rgba(11, 7, 32, 0.28);
-}
-
-.wlc-port-copy h2 {
-  margin: 0 0 10px;
-  font-size: 23px;
-  font-weight: 800;
-  color: #FFFFFF;
-}
-
-.wlc-port-copy p {
-  margin: 0 0 22px;
-  font-size: 13.5px;
-  color: #CBD5E1;
-  line-height: 1.65;
-}
-
-.wlc-recruiter-card {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(14px);
-  border: 1.5px solid rgba(209, 184, 255, 0.32);
-  border-radius: 20px;
-  padding: 22px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
-}
-
-.wlc-rec-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-}
-
-.wlc-rec-avatar {
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #6A2FC8, #9D71E8);
-  color: #FFFFFF;
-  font-weight: 900;
-  font-size: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.wlc-rec-name-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 3px;
-}
-
-.wlc-rec-name-row strong {
-  font-size: 14.5px;
-  color: #FFFFFF;
-}
-
-.wlc-verified-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: rgba(74, 222, 128, 0.16);
-  border: 1px solid rgba(74, 222, 128, 0.45);
-  color: #4ADE80;
-  font-size: 10.5px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.wlc-rec-role {
-  font-size: 12px;
-  color: #CBD5E1;
-}
-
-.wlc-rec-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.wlc-rec-badges span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(11, 7, 32, 0.72);
-  border: 1px solid rgba(209, 184, 255, 0.25);
-  color: #F2E9FF;
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 6px 11px;
-  border-radius: 9px;
-}
-
-.wlc-rec-footer {
+.wlc-card-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
-  padding-top: 13px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 16px;
 }
 
-.wlc-rec-link {
+.wlc-card-icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 13px;
+  background: #FFFFFF;
+  color: #6A2FC8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(106, 47, 200, 0.12);
+  transition: all 0.3s ease;
+}
+
+.wlc-brain-card.active .wlc-card-icon {
+  background: rgba(255, 255, 255, 0.15);
+  color: #D1B8FF;
+  transform: scale(1.06);
+}
+
+.wlc-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wlc-card-tag {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
-  color: #CBD5E1;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #F2E9FF;
+  color: #6A2FC8;
+  transition: all 0.3s ease;
 }
 
-.wlc-rec-link.accent {
+.wlc-brain-card.active .wlc-card-tag {
+  background: rgba(255, 255, 255, 0.14);
   color: #D1B8FF;
-  font-weight: 700;
 }
 
-/* 4. Fresh Idea #3: Candidate Outcomes & Final Launchpad */
-.wlc-stories-section {
-  padding: 14px 36px 36px;
+.wlc-card-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1.5px solid #D1B8FF;
+  color: #6A2FC8;
+  font-size: 11.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
 }
 
-.wlc-stories-header {
-  text-align: center;
-  margin-bottom: 22px;
+.wlc-brain-card.active .wlc-card-num {
+  background: #9D71E8;
+  border-color: transparent;
+  color: #FFFFFF;
 }
 
-.wlc-stories-header h2 {
-  margin: 0;
-  font-size: 22px;
+.wlc-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ADE80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.28);
+}
+
+.wlc-brain-card h3 {
+  margin: 0 0 6px;
+  font-size: 17.5px;
+  font-weight: 800;
+  color: #25134D;
+  transition: color 0.3s ease;
+}
+
+.wlc-brain-card.active h3 {
+  color: #FFFFFF;
+}
+
+.wlc-card-sub {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6A2FC8;
+  transition: color 0.3s ease;
+}
+
+.wlc-brain-card.active .wlc-card-sub {
+  color: #D1B8FF;
+}
+
+.wlc-card-body {
+  margin-top: auto;
+  font-size: 12.3px;
+  line-height: 1.6;
+  color: #5A4B7C;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(157, 113, 232, 0.38);
+  transition: all 0.3s ease;
+}
+
+.wlc-brain-card.active .wlc-card-body {
+  color: #E2E8F0;
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Mini Insights Inside Card 03 */
+.wlc-mini-insights {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wlc-mini-insight-row {
+  background: #FFFFFF;
+  border: 1px solid #E9D5FF;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+}
+
+.wlc-brain-card.active .wlc-mini-insight-row {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(209, 184, 255, 0.28);
+}
+
+.wlc-mini-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wlc-mini-icon.skill {
+  background: #ECFDF5;
+  color: #059669;
+}
+
+.wlc-mini-icon.career {
+  background: #F2E9FF;
+  color: #6A2FC8;
+}
+
+.wlc-mini-insight-row h4 {
+  margin: 0 0 2px;
+  font-size: 13px;
   font-weight: 800;
   color: #25134D;
 }
 
-.wlc-stories-grid {
+.wlc-brain-card.active .wlc-mini-insight-row h4 {
+  color: #FFFFFF;
+}
+
+.wlc-mini-insight-row p {
+  margin: 0;
+  font-size: 11.5px;
+  color: #5A4B7C;
+}
+
+.wlc-brain-card.active .wlc-mini-insight-row p {
+  color: #CBD5E1;
+}
+
+/* Animated Flow Connectors */
+.wlc-flow-bridge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.wlc-flow-track {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: #E9D5FF;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.wlc-flow-bridge.lit .wlc-flow-track {
+  background: #9D71E8;
+}
+
+.wlc-flow-spark {
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #6A2FC8, #FFFFFF, transparent);
+  animation: wlcFlowPulse 1.8s infinite linear;
+}
+
+[dir="rtl"] .wlc-flow-spark {
+  animation-direction: reverse;
+}
+
+@keyframes wlcFlowPulse {
+  0% { left: -40%; }
+  100% { left: 140%; }
+}
+
+.wlc-flow-arrow-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1.5px solid #D1B8FF;
+  color: #6A2FC8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  transition: all 0.3s ease;
+}
+
+.wlc-flow-bridge.lit .wlc-flow-arrow-circle {
+  background: #6A2FC8;
+  border-color: #6A2FC8;
+  color: #FFFFFF;
+  box-shadow: 0 0 14px rgba(106, 47, 200, 0.45);
+}
+
+.wlc-architecture-note {
+  text-align: center;
+  margin: 18px auto 0;
+  font-size: 12px;
+  color: #6B5B8E;
+  max-width: 680px;
+}
+
+/* 3. SECTION 4 – THE PATHFINDER DIFFERENCE (INTERACTIVE ROW SYNC + SPOTLIGHT GLOW) */
+.wlc-diff-section {
+  margin: 10px 36px 26px;
+  padding: 36px;
+  background: linear-gradient(155deg, #FAF7FF 0%, #F2E9FF 100%);
+  border-radius: 24px;
+  border: 1px solid #E9D5FF;
+}
+
+.wlc-diff-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.wlc-diff-col {
+  border-radius: 20px;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+
+.wlc-diff-col.traditional {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+}
+
+.wlc-diff-col.pathfinder {
+  background: linear-gradient(145deg, #25134D 0%, #4C1D95 100%);
+  color: #FFFFFF;
+  border: 1.5px solid #9D71E8;
+  box-shadow: 0 18px 40px rgba(37, 19, 77, 0.22);
+}
+
+.wlc-diff-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: background 0.12s ease-out;
+}
+
+.wlc-diff-pf-top,
+.wlc-diff-list {
+  position: relative;
+  z-index: 1;
+}
+
+.wlc-diff-pf-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wlc-diff-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+}
+
+.wlc-diff-badge.trad {
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.wlc-diff-badge.pf {
+  background: rgba(209, 184, 255, 0.2);
+  border: 1px solid rgba(209, 184, 255, 0.4);
+  color: #D1B8FF;
+}
+
+.wlc-diff-tour-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.wlc-diff-tour-link:hover {
+  background: #9D71E8;
+  transform: translateY(-1px);
+}
+
+.wlc-diff-list {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wlc-diff-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid transparent;
+  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+
+.wlc-diff-row.synced-trad {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+  transform: translateX(4px);
+}
+
+[dir="rtl"] .wlc-diff-row.synced-trad {
+  transform: translateX(-4px);
+}
+
+.wlc-diff-row.pf {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(209, 184, 255, 0.18);
+}
+
+.wlc-diff-row.pf:hover,
+.wlc-diff-row.synced-pf {
+  background: rgba(157, 113, 232, 0.32);
+  border-color: #D1B8FF;
+  transform: translateX(6px) scale(1.015);
+  box-shadow: 0 10px 24px rgba(11, 7, 32, 0.26);
+}
+
+[dir="rtl"] .wlc-diff-row.pf:hover,
+[dir="rtl"] .wlc-diff-row.synced-pf {
+  transform: translateX(-6px) scale(1.015);
+}
+
+.wlc-diff-row-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease;
+}
+
+.wlc-diff-row:hover .wlc-diff-row-icon,
+.wlc-diff-row.synced-pf .wlc-diff-row-icon {
+  transform: rotate(-6deg) scale(1.08);
+}
+
+.wlc-diff-row-icon.trad {
+  background: #E2E8F0;
+  color: #475569;
+}
+
+.wlc-diff-row-icon.pf {
+  background: rgba(157, 113, 232, 0.28);
+  color: #D1B8FF;
+}
+
+.wlc-diff-row h4 {
+  margin: 0 0 3px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.wlc-diff-row p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #64748B;
+}
+
+.wlc-diff-row.pf p {
+  color: #E2E8F0;
+}
+
+.wlc-diff-footnote {
+  text-align: center;
+  margin: 16px auto 0;
+  font-size: 11.8px;
+  color: #6B5B8E;
+}
+
+/* 4. SECTION 5 – ONE SKILL. MANY POSSIBILITIES. */
+.wlc-poss-section {
+  padding: 24px 36px 36px;
+}
+
+.wlc-skill-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 24px;
 }
 
-.wlc-story-card {
+.wlc-skill-prompt {
+  font-size: 13px;
+  font-weight: 700;
+  color: #4A3B6B;
+}
+
+.wlc-skill-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.wlc-skill-pill-btn {
   background: #FAF7FF;
-  border: 1.5px solid #E9D5FF;
-  border-radius: 18px;
-  padding: 20px;
+  border: 1.5px solid #D1B8FF;
+  color: #25134D;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.wlc-skill-pill-btn:hover {
+  background: #F2E9FF;
+  border-color: #6A2FC8;
+  transform: translateY(-2px);
+}
+
+.wlc-skill-pill-btn.active {
+  background: linear-gradient(135deg, #6A2FC8, #9D71E8);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(106, 47, 200, 0.28);
+}
+
+.wlc-skill-tree {
+  background: radial-gradient(circle at top center, #25134D 0%, #110B29 75%, #0B0720 100%);
+  border-radius: 24px;
+  padding: 34px 26px;
+  color: #FFFFFF;
+  border: 1px solid rgba(157, 113, 232, 0.35);
+  box-shadow: 0 20px 46px rgba(11, 7, 32, 0.26);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  transition: transform 0.22s ease, border-color 0.22s ease;
+  align-items: center;
 }
 
-.wlc-story-card:hover {
-  transform: translateY(-4px);
-  border-color: #9D71E8;
+.wlc-origin-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid #9D71E8;
+  border-radius: 18px;
+  padding: 20px 30px;
+  text-align: center;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 0 32px rgba(157, 113, 232, 0.28);
+  animation: wlcFadeUp 0.35s ease;
 }
 
-.wlc-story-top {
+.wlc-origin-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6A2FC8, #9D71E8);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+  box-shadow: 0 0 0 6px rgba(157, 113, 232, 0.2);
+}
+
+.wlc-origin-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: #D1B8FF;
+  margin-bottom: 4px;
+}
+
+.wlc-origin-card h3 {
+  margin: 0 0 4px;
+  font-size: 21px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.wlc-origin-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #CBD5E1;
+}
+
+/* Animated SVG Neural Branches */
+.wlc-svg-branches {
+  width: 100%;
+  max-width: 720px;
+  height: 58px;
+}
+
+.wlc-svg-branches svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wlc-branch-path {
+  fill: none;
+  stroke: #9D71E8;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 6;
+  animation: wlcDashFlow 1.4s linear infinite;
+}
+
+.wlc-branch-path.delay-1 {
+  stroke: #D1B8FF;
+}
+
+.wlc-branch-path.delay-2 {
+  stroke: #9D71E8;
+}
+
+@keyframes wlcDashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.wlc-career-branches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+
+.wlc-branch-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(209, 184, 255, 0.24);
+  border-radius: 18px;
+  padding: 20px 18px;
+  text-align: start;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, background 0.28s ease;
+  animation: wlcCardPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wlcCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wlc-branch-card:hover {
+  transform: translateY(-6px);
+  border-color: #D1B8FF;
+  background: rgba(157, 113, 232, 0.18);
+  box-shadow: 0 14px 30px rgba(11, 7, 32, 0.35);
+}
+
+.wlc-branch-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
 }
 
-.wlc-quote-icon {
-  color: #9D71E8;
-}
-
-.wlc-story-metric {
-  background: #F2E9FF;
-  color: #6A2FC8;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 999px;
-}
-
-.wlc-story-quote {
-  margin: 0 0 16px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #3B2B5E;
-}
-
-.wlc-story-author {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.wlc-story-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #25134D;
-  color: #FFFFFF;
-  font-size: 13px;
-  font-weight: 800;
+.wlc-branch-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(157, 113, 232, 0.24);
+  color: #D1B8FF;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.25s ease;
 }
 
-.wlc-story-author strong {
-  display: block;
-  font-size: 13px;
-  color: #25134D;
+.wlc-branch-card:hover .wlc-branch-icon {
+  transform: rotate(-6deg) scale(1.08);
+  background: #6A2FC8;
+  color: #FFFFFF;
 }
 
-.wlc-story-author span {
-  font-size: 11.5px;
+.wlc-branch-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #4ADE80;
+  background: rgba(74, 222, 128, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.wlc-branch-card h4 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.wlc-branch-card p {
+  margin: 0;
+  font-size: 12.8px;
+  color: #CBD5E1;
+  line-height: 1.55;
+}
+
+.wlc-poss-disclaimer {
+  text-align: center;
+  margin: 16px auto 0;
+  font-size: 12px;
   color: #6B5B8E;
 }
 
-.wlc-final-banner {
-  background: linear-gradient(135deg, #6A2FC8 0%, #25134D 100%);
-  border-radius: 20px;
-  padding: 26px 30px;
+/* 5. FINAL CALL TO ACTION */
+.wlc-final-cta {
+  padding: 10px 36px 38px;
+}
+
+.wlc-final-cta-inner {
+  background: linear-gradient(135deg, #FAF7FF 0%, #F2E9FF 100%);
+  border: 1.5px solid #D1B8FF;
+  border-radius: 24px;
+  padding: 36px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.wlc-final-spark {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #6A2FC8, #9D71E8);
   color: #FFFFFF;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
+  justify-content: center;
+  margin-bottom: 14px;
+  box-shadow: 0 8px 20px rgba(106, 47, 200, 0.28);
 }
 
-.wlc-final-banner h3 {
-  margin: 0 0 4px;
-  font-size: 19px;
+.wlc-final-cta-inner h2 {
+  margin: 0 0 8px;
+  font-size: 25px;
   font-weight: 800;
-}
-
-.wlc-final-banner p {
-  margin: 0;
-  font-size: 13px;
-  color: #E2E8F0;
-}
-
-.wlc-final-btn {
-  background: #FFFFFF;
   color: #25134D;
-  border: none;
-  padding: 13px 24px;
-  border-radius: 12px;
-  font-size: 13.5px;
-  font-weight: 800;
-  font-family: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 8px 22px rgba(11, 7, 32, 0.28);
-  transition: transform 0.2s;
 }
 
-.wlc-final-btn:hover {
-  transform: translateY(-2px);
+.wlc-final-cta-inner h2 span {
+  color: #6A2FC8;
+}
+
+.wlc-final-cta-inner p {
+  margin: 0 0 22px;
+  font-size: 14px;
+  color: #5A4B7C;
+  max-width: 540px;
 }
 
 .welcome-bottom-footer {
@@ -1175,14 +1609,38 @@ body {
     padding: 14px 20px;
   }
 
-  .wlc-roi-card,
-  .wlc-portfolio-showcase,
-  .wlc-stories-grid,
+  .wlc-nav-links {
+    display: none;
+  }
+
+  .wlc-brain-pipeline,
+  .wlc-diff-grid,
+  .wlc-career-branches,
   .wlc-stage-body {
     grid-template-columns: 1fr;
   }
 
-  .wlc-roi-results,
+  .wlc-flow-bridge {
+    height: 36px;
+  }
+
+  .wlc-flow-track {
+    width: 2px;
+    height: 100%;
+  }
+
+  .wlc-flow-arrow-circle {
+    transform: rotate(90deg);
+  }
+
+  .wlc-svg-branches {
+    display: none;
+  }
+
+  .wlc-career-branches {
+    margin-top: 16px;
+  }
+
   .wlc-metrics-strip {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1191,12 +1649,13 @@ body {
     font-size: 31px;
   }
 
-  .wlc-roi-section,
-  .wlc-stories-section {
+  .wlc-brain-section,
+  .wlc-poss-section,
+  .wlc-final-cta {
     padding: 24px 16px;
   }
 
-  .wlc-portfolio-showcase {
+  .wlc-diff-section {
     margin: 10px 16px 20px;
     padding: 22px 18px;
   }
