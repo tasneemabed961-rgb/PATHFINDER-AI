@@ -23,7 +23,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { resolveUserDomain } from '../../utils/domainEngine';
-import { getAssessmentsApi, submitAssessmentApi } from '../../utils/api';
+import { getAssessmentsApi, getProfileApi, submitAssessmentApi } from '../../utils/api';
 import { useLanguage } from '../../utils/i18n';
 import './SkillTesting.css';
 
@@ -44,33 +44,6 @@ const LEVEL_XP = {
 const EXAM_DURATION = 600;
 const PASS_SCORE = 70;
 
-async function translateToArabicCached(text) {
-  if (!text) return '';
-  const key = `pf_st_ar_${text}`;
-  const cached = sessionStorage.getItem(key);
-  if (cached) return cached;
-
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const translated = Array.isArray(data?.[0])
-      ? data[0].map((part) => part[0]).join('')
-      : text;
-    if (translated) {
-      sessionStorage.setItem(key, translated);
-      return translated;
-    }
-  } catch {
-    // Fallback to original text if offline
-  }
-  return text;
-}
-
-/* --------------------------------------------------
-   USER AND PROGRESS HELPERS
--------------------------------------------------- */
-
 function getUserData() {
   try {
     return JSON.parse(localStorage.getItem('pathfinder_user')) || {};
@@ -83,10 +56,86 @@ function normalizeText(value) {
   return String(value || '').toLowerCase().trim();
 }
 
-function getSavedProgress(user, specialization) {
+function buildSkillChallengeBank(skillName) {
+  const s = String(skillName || 'Core Skill').trim();
+  const sLow = s.toLowerCase();
+  const isCodingSkill = [
+    'python',
+    'javascript',
+    'react',
+    'node',
+    'sql',
+    'mysql',
+    'java',
+    'c++',
+    'c#',
+    'php',
+    'html',
+    'css',
+    'typescript',
+    'bash',
+    'linux'
+  ].some((k) => sLow.includes(k));
+
+  return {
+    Beginner: [
+      {
+        title: `${s}: Core Fundamentals & Setup`,
+        language: isCodingSkill ? 'TECHNICAL' : 'WRITTEN',
+        starterCode: 'Write your answer here...',
+        description: `Explain the core purpose of ${s}, its primary components or commands, and a practical beginner use case where ${s} solves a real problem.`,
+        keywords: [sLow.split(' ')[0], 'configure', 'component', 'system', 'data', 'command', 'workflow', 'example'],
+        suggestions: [
+          `Define what ${s} does and mention at least two core features or commands.`,
+          'Provide a clear step-by-step example of how it is used in practice.'
+        ]
+      }
+    ],
+    Intermediate: [
+      {
+        title: `${s}: Troubleshooting & Practical Implementation`,
+        language: 'TECHNICAL',
+        starterCode: 'Write your answer here...',
+        description: `Describe a common real-world issue or bottleneck encountered when working with ${s} in a team environment, and explain step-by-step how you diagnose, fix, and verify the solution.`,
+        keywords: [sLow.split(' ')[0], 'debug', 'error', 'log', 'performance', 'verify', 'test', 'configuration'],
+        suggestions: [
+          `Include diagnostic steps (logs, status checks, or testing) specific to ${s}.`,
+          'Explain how you validate that the fix works without breaking existing workflows.'
+        ]
+      }
+    ],
+    Advanced: [
+      {
+        title: `${s}: Security, Optimization & Best Practices`,
+        language: 'ARCHITECTURE',
+        starterCode: 'Write your answer here...',
+        description: `How do you harden security, optimize performance, and enforce production best practices when deploying or scaling ${s} for enterprise workloads?`,
+        keywords: [sLow.split(' ')[0], 'security', 'access', 'scalability', 'optimization', 'monitoring', 'backup', 'production'],
+        suggestions: [
+          'Address access control/least privilege, monitoring, and fault tolerance.',
+          'Explain trade-offs between performance optimization and maintainability.'
+        ]
+      }
+    ],
+    Expert: [
+      {
+        title: `${s}: End-to-End Architecture & Automation`,
+        language: 'ARCHITECTURE',
+        starterCode: 'Write your answer here...',
+        description: `Design an end-to-end automated workflow integrating ${s} with CI/CD, observability, and disaster recovery. Detail your architectural decisions and failure-handling strategy.`,
+        keywords: [sLow.split(' ')[0], 'automation', 'pipeline', 'architecture', 'recovery', 'monitoring', 'high availability', 'scale'],
+        suggestions: [
+          'Cover automation, zero-downtime updates, and automated rollback/recovery.',
+          'Detail how metrics and alerts detect anomalies before users are impacted.'
+        ]
+      }
+    ]
+  };
+}
+
+function getSavedProgress(user, trackKey) {
   const allProgress = user.assessmentProgress || {};
-  const specializationProgress =
-    allProgress.specializations?.[specialization] || {};
+  const specializationProgress = allProgress.specializations?.[trackKey] || {};
 
   return {
     passedLevels: Array.isArray(specializationProgress.passedLevels)
@@ -101,10 +150,6 @@ function getUnlockedLevel(passedLevels) {
   const nextLevel = LEVELS.find(level => !passedLevels.includes(level));
   return nextLevel || 'Expert';
 }
-
-/* --------------------------------------------------
-   ANSWER EVALUATION WITH AI CONCEPT GAP ANALYSIS
--------------------------------------------------- */
 
 function evaluateAnswer(answer, challenge, isAr) {
   const cleanAnswer = normalizeText(answer);
@@ -232,30 +277,45 @@ function evaluateAnswer(answer, challenge, isAr) {
   };
 }
 
-/* --------------------------------------------------
-   MAIN COMPONENT
--------------------------------------------------- */
-
 function SkillTesting({ onNavigate }) {
   const { isAr } = useLanguage();
-  const user = getUserData();
+  const [user, setUser] = useState(() => getUserData());
   const domain = resolveUserDomain(user);
 
-  const specialization = domain.id;
-  const userSkills =
-    Array.isArray(user.skills) && user.skills.length > 0
-      ? user.skills.map(s => (typeof s === 'string' ? s : s.name))
-      : domain.skills;
+  const rawSkillsList = Array.isArray(user.skills) ? user.skills : [];
+  const userSkillObjects =
+    rawSkillsList.length > 0
+      ? rawSkillsList.map((s) =>
+          typeof s === 'string'
+            ? { name: s, level: 'Beginner', verifiedBy: '' }
+            : {
+                name: s.name,
+                level: s.level || 'Beginner',
+                verifiedBy: s.verifiedBy || s.verified_by || ''
+              }
+        )
+      : domain.skills.map((name) => ({ name, level: 'Beginner', verifiedBy: '' }));
 
-  const savedProgress = getSavedProgress(user, specialization);
+  // Null means general domain track; string means testing a specific skill from MySQL
+  const [selectedSkillName, setSelectedSkillName] = useState(null);
 
+  const activeTrackKey = selectedSkillName
+    ? `skill:${selectedSkillName.toLowerCase()}`
+    : domain.id;
+
+  const activeLevelsMap = selectedSkillName
+    ? buildSkillChallengeBank(selectedSkillName)
+    : domain.levels;
+
+  const savedProgress = getSavedProgress(user, activeTrackKey);
   const initialLevel = getUnlockedLevel(savedProgress.passedLevels);
   const initialAttempt = savedProgress.attemptsByLevel[initialLevel] || 0;
+  const initialChallenges = activeLevelsMap[initialLevel];
+  const initialChallenge = initialChallenges[initialAttempt % initialChallenges.length];
 
-  const initialChallenges = domain.levels[initialLevel];
-  const initialChallenge =
-    initialChallenges[initialAttempt % initialChallenges.length];
-
+  const [allSpecializationsProgress, setAllSpecializationsProgress] = useState(
+    () => user.assessmentProgress?.specializations || {}
+  );
   const [passedLevels, setPassedLevels] = useState(savedProgress.passedLevels);
   const [attemptsByLevel, setAttemptsByLevel] = useState(savedProgress.attemptsByLevel);
   const [scoresByLevel, setScoresByLevel] = useState(savedProgress.scoresByLevel);
@@ -271,86 +331,105 @@ function SkillTesting({ onNavigate }) {
   const [savingResult, setSavingResult] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [upgradedSkillsList, setUpgradedSkillsList] = useState([]);
-  const [translatedChallenge, setTranslatedChallenge] = useState(null);
+  const [issuedBadgeTitle, setIssuedBadgeTitle] = useState('');
 
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
 
     let isMounted = true;
-    getAssessmentsApi()
-      .then((res) => {
-        if (!isMounted || !res?.specializations) return;
-        const specData = res.specializations[specialization];
-        if (specData) {
-          const dbPassed = Array.isArray(specData.passedLevels) ? specData.passedLevels : [];
-          const dbAttempts = specData.attemptsByLevel || {};
-          const dbScores = specData.scoresByLevel || {};
+    Promise.allSettled([getAssessmentsApi(), getProfileApi()])
+      .then(([assessRes, profRes]) => {
+        if (!isMounted) return;
 
-          setPassedLevels(dbPassed);
-          setAttemptsByLevel(dbAttempts);
-          setScoresByLevel(dbScores);
-
-          const nextUnlocked = getUnlockedLevel(dbPassed);
-          const nextAttempt = dbAttempts[nextUnlocked] || 0;
-          const nextChallenges = domain.levels[nextUnlocked];
-          const nextChallenge = nextChallenges[nextAttempt % nextChallenges.length];
-
-          setCurrentLevel(nextUnlocked);
-          setChallengeIndex(nextAttempt);
-          setAnswer(nextChallenge.starterCode);
+        let mergedUser = getUserData();
+        if (profRes.status === 'fulfilled' && profRes.value?.user) {
+          mergedUser = { ...mergedUser, ...profRes.value.user };
         }
 
-        const latestUser = getUserData();
-        localStorage.setItem(
-          'pathfinder_user',
-          JSON.stringify({
-            ...latestUser,
+        if (assessRes.status === 'fulfilled' && assessRes.value?.specializations) {
+          setAllSpecializationsProgress(assessRes.value.specializations);
+          const specData = assessRes.value.specializations[activeTrackKey];
+          if (specData) {
+            const dbPassed = Array.isArray(specData.passedLevels) ? specData.passedLevels : [];
+            const dbAttempts = specData.attemptsByLevel || {};
+            const dbScores = specData.scoresByLevel || {};
+
+            setPassedLevels(dbPassed);
+            setAttemptsByLevel(dbAttempts);
+            setScoresByLevel(dbScores);
+
+            const nextUnlocked = getUnlockedLevel(dbPassed);
+            const nextAttempt = dbAttempts[nextUnlocked] || 0;
+            const nextChallenges = activeLevelsMap[nextUnlocked];
+            const nextChallenge = nextChallenges[nextAttempt % nextChallenges.length];
+
+            setCurrentLevel(nextUnlocked);
+            setChallengeIndex(nextAttempt);
+            setAnswer(nextChallenge.starterCode);
+          }
+
+          mergedUser = {
+            ...mergedUser,
             assessmentProgress: {
-              ...(latestUser.assessmentProgress || {}),
-              specializations: res.specializations
+              ...(mergedUser.assessmentProgress || {}),
+              specializations: assessRes.value.specializations
             }
-          })
-        );
+          };
+        }
+
+        setUser(mergedUser);
+        localStorage.setItem('pathfinder_user', JSON.stringify(mergedUser));
       })
       .catch(() => {});
 
     return () => {
       isMounted = false;
     };
-  }, [specialization]);
+  }, []);
 
-  const levelChallenges = domain.levels[currentLevel];
+  const handleSwitchTrack = (skillNameOrNull) => {
+    if (isStarted) return;
+    setSelectedSkillName(skillNameOrNull);
+
+    const nextKey = skillNameOrNull
+      ? `skill:${skillNameOrNull.toLowerCase()}`
+      : domain.id;
+    const nextBank = skillNameOrNull
+      ? buildSkillChallengeBank(skillNameOrNull)
+      : domain.levels;
+
+    const specData = allSpecializationsProgress[nextKey] || {};
+    const dbPassed = Array.isArray(specData.passedLevels) ? specData.passedLevels : [];
+    const dbAttempts = specData.attemptsByLevel || {};
+    const dbScores = specData.scoresByLevel || {};
+
+    setPassedLevels(dbPassed);
+    setAttemptsByLevel(dbAttempts);
+    setScoresByLevel(dbScores);
+
+    const nextUnlocked = getUnlockedLevel(dbPassed);
+    const nextAttempt = dbAttempts[nextUnlocked] || 0;
+    const nextChallenges = nextBank[nextUnlocked];
+    const nextChallenge = nextChallenges[nextAttempt % nextChallenges.length];
+
+    setCurrentLevel(nextUnlocked);
+    setChallengeIndex(nextAttempt);
+    setAnswer(nextChallenge.starterCode);
+    setTimeLeft(EXAM_DURATION);
+    setIsStarted(false);
+    setRunResult('');
+    setFeedback(null);
+    setSubmitted(false);
+    setShowHint(false);
+    setUpgradedSkillsList([]);
+    setIssuedBadgeTitle('');
+  };
+
+  const levelChallenges = activeLevelsMap[currentLevel];
   const challenge = {
     ...levelChallenges[challengeIndex % levelChallenges.length]
   };
-
-  // Auto-translate active challenge title, prompt, and suggestions when Arabic is active
-  useEffect(() => {
-    if (!isAr || !challenge) {
-      setTranslatedChallenge(null);
-      return;
-    }
-
-    let cancelled = false;
-    Promise.all([
-      translateToArabicCached(challenge.title),
-      translateToArabicCached(challenge.description),
-      Promise.all((challenge.suggestions || []).map((s) => translateToArabicCached(s)))
-    ]).then(([titleAr, descAr, suggestionsAr]) => {
-      if (!cancelled) {
-        setTranslatedChallenge({
-          title: titleAr,
-          description: descAr,
-          suggestions: suggestionsAr
-        });
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAr, challenge.title, challenge.description]);
 
   const unlockedLevel = getUnlockedLevel(passedLevels);
   const allLevelsPassed = passedLevels.length === LEVELS.length;
@@ -364,6 +443,8 @@ function SkillTesting({ onNavigate }) {
     ? Math.round(recordedScores.reduce((a, b) => a + b, 0) / recordedScores.length)
     : 0;
   const earnedTrackXp = passedLevels.reduce((sum, lvl) => sum + (LEVEL_XP[lvl] || 25), 0);
+
+  const verifiedSkillsCount = userSkillObjects.filter((s) => Boolean(s.verifiedBy)).length;
 
   const cleanLength = answer.replace(/write your answer here\.\.\./gi, '').trim().length;
   const readinessLabel =
@@ -411,29 +492,31 @@ function SkillTesting({ onNavigate }) {
       scoresByLevel: newScores,
       latestScore: result.score,
       latestLevel: currentLevel,
-      latestSkill: domain.displayTitle || domain.skill,
+      latestSkill: selectedSkillName || domain.displayTitle || domain.skill,
       latestSuccess: result.success,
       submittedAt: new Date().toISOString()
     };
 
+    const nextSpecsMap = {
+      ...previousSpecializations,
+      [activeTrackKey]: updatedSpecializationProgress
+    };
+    setAllSpecializationsProgress(nextSpecsMap);
+
     try {
-      localStorage.setItem(
-        'pathfinder_user',
-        JSON.stringify({
-          ...latestUser,
-          assessmentProgress: {
-            ...previousProgress,
-            completed: newPassedLevels.length === LEVELS.length,
-            latestScore: result.score,
-            challengeType: specialization,
-            skill: domain.displayTitle || domain.skill,
-            specializations: {
-              ...previousSpecializations,
-              [specialization]: updatedSpecializationProgress
-            }
-          }
-        })
-      );
+      const updatedUserObj = {
+        ...latestUser,
+        assessmentProgress: {
+          ...previousProgress,
+          completed: newPassedLevels.length === LEVELS.length,
+          latestScore: result.score,
+          challengeType: activeTrackKey,
+          skill: selectedSkillName || domain.displayTitle || domain.skill,
+          specializations: nextSpecsMap
+        }
+      };
+      setUser(updatedUserObj);
+      localStorage.setItem('pathfinder_user', JSON.stringify(updatedUserObj));
     } catch (error) {
       console.error('Local cache error:', error);
     }
@@ -443,18 +526,29 @@ function SkillTesting({ onNavigate }) {
       setSavingResult(true);
       try {
         const serverRes = await submitAssessmentApi({
-          specialization,
-          displayTitle: domain.displayTitle || domain.title,
+          specialization: activeTrackKey,
+          displayTitle: selectedSkillName || domain.displayTitle || domain.title,
           levelName: currentLevel,
           challengeTitle: challenge.title,
           score: result.score,
           success: result.success,
           submittedAnswer: answer,
-          relatedSkills: userSkills.slice(0, 2)
+          targetSkillName: selectedSkillName || null,
+          relatedSkills: selectedSkillName
+            ? [selectedSkillName]
+            : userSkillObjects.map((s) => s.name).slice(0, 2)
         });
+
+        if (serverRes?.specializations) {
+          setAllSpecializationsProgress(serverRes.specializations);
+        }
 
         if (Array.isArray(serverRes?.upgradedSkills) && serverRes.upgradedSkills.length > 0) {
           setUpgradedSkillsList(serverRes.upgradedSkills);
+        }
+
+        if (serverRes?.issuedBadge) {
+          setIssuedBadgeTitle(serverRes.issuedBadge);
         }
 
         if (serverRes?.xpAwarded > 0) {
@@ -463,12 +557,23 @@ function SkillTesting({ onNavigate }) {
               ? {
                   ...prev,
                   message: isAr
-                    ? `${prev.message} (تمت مزامنة +${serverRes.xpAwarded} XP)`
-                    : `${prev.message} (+${serverRes.xpAwarded} XP synced)`
+                    ? `${prev.message} (تمت مزامنة +${serverRes.xpAwarded} XP في MySQL)`
+                    : `${prev.message} (+${serverRes.xpAwarded} XP synced to MySQL)`
                 }
               : prev
           );
         }
+
+        getProfileApi()
+          .then((profRes) => {
+            if (profRes?.user) {
+              const latest = getUserData();
+              const synced = { ...latest, ...profRes.user };
+              setUser(synced);
+              localStorage.setItem('pathfinder_user', JSON.stringify(synced));
+            }
+          })
+          .catch(() => {});
       } catch (err) {
         console.error('MySQL assessment sync error:', err);
       } finally {
@@ -478,7 +583,7 @@ function SkillTesting({ onNavigate }) {
   };
 
   const resetExamState = (newLevel, newIndex) => {
-    const nextChallenges = domain.levels[newLevel];
+    const nextChallenges = activeLevelsMap[newLevel];
     const nextChallenge = nextChallenges[newIndex % nextChallenges.length];
 
     setCurrentLevel(newLevel);
@@ -491,6 +596,7 @@ function SkillTesting({ onNavigate }) {
     setSubmitted(false);
     setShowHint(false);
     setUpgradedSkillsList([]);
+    setIssuedBadgeTitle('');
   };
 
   const handleStartExam = () => {
@@ -591,14 +697,9 @@ function SkillTesting({ onNavigate }) {
       ? Array.from(new Set([...passedLevels, currentLevel]))
       : passedLevels;
 
-    const activeSuggestions =
-      isAr && translatedChallenge?.suggestions?.length
-        ? translatedChallenge.suggestions
-        : challenge.suggestions;
-
     setFeedback({
       ...result,
-      suggestions: activeSuggestions
+      suggestions: challenge.suggestions || []
     });
     setSubmitted(true);
     setIsStarted(false);
@@ -626,14 +727,7 @@ function SkillTesting({ onNavigate }) {
     }
   };
 
-  const activeTitle =
-    isAr && translatedChallenge ? translatedChallenge.title : challenge.title;
-  const activeDescription =
-    isAr && translatedChallenge ? translatedChallenge.description : challenge.description;
-  const activeHintText =
-    isAr && translatedChallenge?.suggestions?.[0]
-      ? translatedChallenge.suggestions[0]
-      : challenge.suggestions?.[0];
+  const activeHintText = challenge.suggestions?.[0] || '';
 
   return (
     <div className="skill-testing-page" dir={isAr ? 'rtl' : 'ltr'}>
@@ -662,8 +756,8 @@ function SkillTesting({ onNavigate }) {
 
             <p>
               {isAr
-                ? 'أثبت قدراتك العملية عبر 4 مستويات متدرجة واكسب نقاط خبرة (XP) وشهادات موثقة.'
-                : 'Validate your real abilities across 4 progressive tiers and earn verified XP & credentials.'}
+                ? 'اختر أي مهارة من ملفك الشخصي وامتحن فيها لرفع مستواها وتوثيقها رسمياً في قاعدة البيانات.'
+                : 'Select any skill from your Profile to test, upgrade its tier, and mark it Verified in MySQL.'}
             </p>
 
             <div className="st-header-pills">
@@ -672,8 +766,10 @@ function SkillTesting({ onNavigate }) {
                 {isAr ? `درجة النجاح: ${PASS_SCORE}%` : `Pass mark: ${PASS_SCORE}%`}
               </span>
               <span>
-                <TrendingUp size={14} />{' '}
-                {isAr ? `متوسط الدرجات: ${averageScore}%` : `Avg Score: ${averageScore}%`}
+                <ShieldCheck size={14} />{' '}
+                {isAr
+                  ? `المهارات الموثّقة: ${verifiedSkillsCount}/${userSkillObjects.length}`
+                  : `Verified Skills: ${verifiedSkillsCount}/${userSkillObjects.length}`}
               </span>
               <span>
                 <Zap size={14} />{' '}
@@ -722,37 +818,105 @@ function SkillTesting({ onNavigate }) {
         </header>
 
         <section className="st-selection-section">
-          <div className="st-skills-strip">
-            <div className="st-skills-icon">
-              <ShieldCheck size={20} />
-            </div>
+          <div className="st-skills-strip" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div className="st-skills-icon">
+                  <ShieldCheck size={20} />
+                </div>
 
-            <div className="st-skills-content">
-              <strong>{domain.displayTitle || domain.title}</strong>
-              <span>
-                {isAr
-                  ? `تم اجتياز ${passedLevels.length} من 4 مستويات · ${earnedTrackXp} XP مكتسبة`
-                  : `${passedLevels.length} of 4 levels verified · ${earnedTrackXp} XP earned`}
-              </span>
-            </div>
+                <div className="st-skills-content">
+                  <strong>
+                    {selectedSkillName
+                      ? isAr
+                        ? `اختبار مهارة: ${selectedSkillName}`
+                        : `Skill Exam: ${selectedSkillName}`
+                      : isAr
+                      ? `المسار العام: ${domain.displayTitle || domain.title}`
+                      : `Core Track: ${domain.displayTitle || domain.title}`}
+                  </strong>
+                  <span>
+                    {isAr
+                      ? `تم اجتياز ${passedLevels.length} من 4 مستويات · اضغط على أي مهارة بالأسفل لاختبارها وتوثيقها`
+                      : `${passedLevels.length} of 4 levels verified · Click any skill below to test & verify it`}
+                  </span>
+                </div>
+              </div>
 
-            <div className="st-skills-tags">
-              {userSkills.slice(0, 4).map((skill, index) => (
-                <span className="st-skill-tag" key={index}>
-                  {skill}
-                </span>
-              ))}
               {onNavigate && (
                 <button
                   type="button"
                   className="st-skill-tag st-change-track-btn"
                   onClick={() => onNavigate('profile')}
-                  title={isAr ? 'تحديث التخصص في الملف الشخصي' : 'Update specialization in Profile'}
                 >
                   <SlidersHorizontal size={12} />{' '}
-                  {isAr ? 'تغيير المسار' : 'Change Track'}
+                  {isAr ? 'إدارة المهارات في البروفايل' : 'Manage Skills in Profile'}
                 </button>
               )}
+            </div>
+
+            <div className="st-skills-tags" style={{ flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="st-skill-tag"
+                onClick={() => handleSwitchTrack(null)}
+                disabled={isStarted}
+                style={{
+                  cursor: isStarted ? 'not-allowed' : 'pointer',
+                  background: selectedSkillName === null ? '#6847F5' : '#F3F0FF',
+                  color: selectedSkillName === null ? '#FFFFFF' : '#4C1D95',
+                  border: '1px solid #C4B5FD',
+                  fontWeight: 700
+                }}
+              >
+                {domain.displayTitle || domain.title} (Core)
+              </button>
+
+              {userSkillObjects.map((skillObj, index) => {
+                const isSelected =
+                  selectedSkillName &&
+                  selectedSkillName.toLowerCase() === skillObj.name.toLowerCase();
+                const skillKey = `skill:${skillObj.name.toLowerCase()}`;
+                const skillPassedCount =
+                  allSpecializationsProgress[skillKey]?.passedLevels?.length || 0;
+                const isVerified = Boolean(skillObj.verifiedBy) || skillPassedCount > 0;
+
+                return (
+                  <button
+                    type="button"
+                    key={`${skillObj.name}-${index}`}
+                    className="st-skill-tag"
+                    onClick={() => handleSwitchTrack(skillObj.name)}
+                    disabled={isStarted}
+                    style={{
+                      cursor: isStarted ? 'not-allowed' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      background: isSelected
+                        ? '#6847F5'
+                        : isVerified
+                        ? '#ECFDF5'
+                        : '#FFFFFF',
+                      color: isSelected
+                        ? '#FFFFFF'
+                        : isVerified
+                        ? '#065F46'
+                        : '#1E293B',
+                      border: isSelected
+                        ? '1px solid #6847F5'
+                        : isVerified
+                        ? '1px solid #6EE7B7'
+                        : '1px solid #DDD6FE',
+                      fontWeight: 600
+                    }}
+                  >
+                    {isVerified && <CheckCircle2 size={13} />}
+                    <span>{skillObj.name}</span>
+                    <small style={{ opacity: 0.8 }}>({skillObj.level})</small>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -827,7 +991,7 @@ function SkillTesting({ onNavigate }) {
                       ? `التحدي النشط · مكافأة +${LEVEL_XP[currentLevel]} XP`
                       : `ACTIVE CHALLENGE · +${LEVEL_XP[currentLevel]} XP REWARD`}
                   </span>
-                  <h2>{activeTitle}</h2>
+                  <h2>{challenge.title}</h2>
                 </div>
               </div>
 
@@ -858,7 +1022,7 @@ function SkillTesting({ onNavigate }) {
                 </button>
               </div>
 
-              <p>{activeDescription}</p>
+              <p>{challenge.description}</p>
 
               {showHint && activeHintText && (
                 <div className="st-smart-hint-box">
@@ -1012,8 +1176,8 @@ function SkillTesting({ onNavigate }) {
               <div className="st-submitted-note">
                 <CheckCircle2 size={17} />
                 {isAr
-                  ? 'تمت مزامنة النتيجة مع MySQL ومهارات الملف الشخصي ونقاط لوحة التحكم.'
-                  : 'Result synced with MySQL, Profile Skills & Dashboard XP.'}
+                  ? 'تمت مزامنة النتيجة مع MySQL وترقية مهاراتك وتوثيقها في البروفايل!'
+                  : 'Result synced with MySQL — skill tier upgraded & marked Verified in Profile!'}
               </div>
             )}
           </section>
@@ -1082,11 +1246,11 @@ function SkillTesting({ onNavigate }) {
                   <span>
                     {isAr ? (
                       <>
-                        اجتياز مستوى <strong>متقدم</strong> أو <strong>خبير</strong> يُصدر تلقائياً شهادة موثقة في ملفك الشخصي!
+                        اجتياز أي مهارة يرفع مستواها في قاعدة البيانات ويضع عليها شارة <strong>Verified</strong> في ملفك الشخصي!
                       </>
                     ) : (
                       <>
-                        Passing <strong>Advanced</strong> or <strong>Expert</strong> automatically issues a verified credential on your Profile!
+                        Passing any skill exam upgrades its tier in MySQL and marks it <strong>Verified</strong> on your Profile!
                       </>
                     )}
                   </span>
@@ -1125,13 +1289,23 @@ function SkillTesting({ onNavigate }) {
 
                 <p className="st-feedback-message">{feedback.message}</p>
 
+                {issuedBadgeTitle && (
+                  <div className="st-skill-upgrade-box">
+                    <Award size={15} />
+                    <span>
+                      {isAr ? 'تم إصدار شهادة موثقة في ملفك:' : 'Verified Credential Issued:'}{' '}
+                      <strong>{issuedBadgeTitle}</strong>
+                    </span>
+                  </div>
+                )}
+
                 {upgradedSkillsList.length > 0 && (
                   <div className="st-skill-upgrade-box">
                     <TrendingUp size={15} />
                     <span>
-                      {isAr ? 'تمت ترقية مهارات ملفك الشخصي:' : 'Profile Skills Upgraded:'}{' '}
+                      {isAr ? 'تم توثيق وترقية المهارات:' : 'Verified & Upgraded Skills:'}{' '}
                       <strong>
-                        {upgradedSkillsList.map(s => `${s.name} (${s.level}%)`).join(', ')}
+                        {upgradedSkillsList.map(s => `${s.name} (${s.level} ✓)`).join(', ')}
                       </strong>
                     </span>
                   </div>
@@ -1211,8 +1385,8 @@ function SkillTesting({ onNavigate }) {
               </strong>
               <span>
                 {isAr
-                  ? `لقد كسبت ${earnedTrackXp} XP ووثّقت خبرتك في ${domain.displayTitle || domain.title}.`
-                  : `You earned ${earnedTrackXp} XP and verified your ${domain.displayTitle || domain.title} expertise.`}
+                  ? `لقد كسبت ${earnedTrackXp} XP ووثّقت خبرتك في ${selectedSkillName || domain.displayTitle || domain.title}.`
+                  : `You earned ${earnedTrackXp} XP and verified your ${selectedSkillName || domain.displayTitle || domain.title} expertise.`}
               </span>
             </div>
           </section>

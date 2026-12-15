@@ -13,29 +13,6 @@ import './InterviewSimulator.css';
 
 const ACTIVE_JOB_INTERVIEW_KEY = 'pathfinder_active_job_interview';
 
-async function translateInterviewTextAr(text) {
-  if (!text) return '';
-  const key = `pf_iv_ar_${text}`;
-  const cached = sessionStorage.getItem(key);
-  if (cached) return cached;
-
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const translated = Array.isArray(data?.[0])
-      ? data[0].map((part) => part[0]).join('')
-      : text;
-    if (translated) {
-      sessionStorage.setItem(key, translated);
-      return translated;
-    }
-  } catch {
-    // Fallback to original text if offline
-  }
-  return text;
-}
-
 const defaultInterviewQuestions = {
   technical: [
     {
@@ -166,7 +143,6 @@ function buildDynamicInterviewPack(domain, activeJob) {
     ? customTech.map(item => item.rubric || item.keywords.map(k => [k]))
     : [...defaultTechnicalRubrics];
 
-  // If user came from JobMatching with a specific real job/internship, prepend role-tailored questions!
   if (activeJob && activeJob.title) {
     const jobSkills = Array.isArray(activeJob.requiredSkills) && activeJob.requiredSkills.length > 0
       ? activeJob.requiredSkills.slice(0, 4)
@@ -552,9 +528,7 @@ function InterviewSimulator({ onNavigate }) {
   const [audioUrl, setAudioUrl] = useState(null);
   const [voiceError, setVoiceError] = useState('');
   const [voiceSupported, setVoiceSupported] = useState(true);
-  const [translatedQuestionPack, setTranslatedQuestionPack] = useState(null);
 
-  // Camera state for Video + Voice Interview
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const videoPreviewRef = useRef(null);
@@ -583,7 +557,7 @@ function InterviewSimulator({ onNavigate }) {
         videoPreviewRef.current.srcObject = vStream;
       }
       setCameraActive(true);
-    } catch (err) {
+    } catch {
       setCameraError(
         isAr
           ? 'تعذر فتح الكاميرا. تأكدي من السماح بصلاحية الكاميرا في المتصفح.'
@@ -629,7 +603,8 @@ function InterviewSimulator({ onNavigate }) {
         }
 
         if (!activeJobContext) {
-          const key = getSessionKey(domain.id, mode, interviewType);
+          const dbType = interviewType === 'video' ? 'voice' : interviewType;
+          const key = getSessionKey(domain.id, mode, dbType);
           const dbSession = res.sessions?.[key];
           if (dbSession) {
             const passedList = dbSession.passedQuestions || [];
@@ -659,27 +634,6 @@ function InterviewSimulator({ onNavigate }) {
   const currentQuestion = currentQuestions[
     Math.min(questionIndex, currentQuestions.length - 1)
   ];
-
-  useEffect(() => {
-    if (!isAr || !currentQuestion) {
-      setTranslatedQuestionPack(null);
-      return;
-    }
-
-    let cancelled = false;
-    Promise.all([
-      translateInterviewTextAr(currentQuestion.question),
-      translateInterviewTextAr(currentQuestion.hint)
-    ]).then(([qAr, hAr]) => {
-      if (!cancelled) {
-        setTranslatedQuestionPack({ question: qAr, hint: hAr });
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAr, currentQuestion?.question, currentQuestion?.hint]);
 
   const totalQuestions = currentQuestions.length;
 
@@ -787,12 +741,8 @@ function InterviewSimulator({ onNavigate }) {
 
     window.speechSynthesis.cancel();
 
-    const textToSpeak =
-      isAr && translatedQuestionPack?.question
-        ? translatedQuestionPack.question
-        : currentQuestion.question;
-    const utterance = new SpeechSynthesisUtterance(textToSpeak);
-    utterance.lang = isAr ? 'ar-SA' : 'en-US';
+    const utterance = new SpeechSynthesisUtterance(currentQuestion.question);
+    utterance.lang = 'en-US';
     utterance.rate = 0.92;
     utterance.pitch = 1;
 
@@ -866,7 +816,7 @@ function InterviewSimulator({ onNavigate }) {
 
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
-        recognition.lang = isAr ? 'ar-SA' : 'en-US';
+        recognition.lang = 'en-US';
         recognition.continuous = true;
         recognition.interimResults = true;
 
@@ -1055,6 +1005,7 @@ function InterviewSimulator({ onNavigate }) {
         const serverRes = await submitInterviewApi({
           specialization: domain.id,
           interviewType: interviewType === 'video' ? 'voice' : interviewType,
+          isVideoMode: interviewType === 'video',
           mode,
           questionIndex,
           questionText: currentQuestion.question,
@@ -1216,11 +1167,6 @@ function InterviewSimulator({ onNavigate }) {
       )
     : 0;
 
-  const activePromptText =
-    isAr && translatedQuestionPack ? translatedQuestionPack.question : currentQuestion.question;
-  const activeHintText =
-    isAr && translatedQuestionPack ? translatedQuestionPack.hint : currentQuestion.hint;
-
   const isAudioOrVideoMode = interviewType === 'voice' || interviewType === 'video';
 
   return (
@@ -1294,7 +1240,6 @@ function InterviewSimulator({ onNavigate }) {
         </div>
       </header>
 
-      {/* Active Tailored Job Banner from JobMatching */}
       {activeJobContext && (
         <div
           style={{
@@ -1578,7 +1523,6 @@ function InterviewSimulator({ onNavigate }) {
             </span>
           </div>
 
-          {/* Live Camera Studio Box when Video + Voice mode is active */}
           {interviewType === 'video' && !completed && (
             <div
               style={{
@@ -1754,7 +1698,7 @@ function InterviewSimulator({ onNavigate }) {
 
                 <div className="question-content">
                   <span>{isAr ? 'السؤال' : 'PROMPT'}</span>
-                  <h2>{activePromptText}</h2>
+                  <h2>{currentQuestion.question}</h2>
                 </div>
               </div>
 
@@ -1932,7 +1876,7 @@ function InterviewSimulator({ onNavigate }) {
                 <div className="answer-hint">
                   <Lightbulb size={18} />
                   <span>
-                    <strong>{isAr ? 'نصيحة المدرب:' : 'Coach Tip:'}</strong> {activeHintText}
+                    <strong>{isAr ? 'نصيحة المدرب:' : 'Coach Tip:'}</strong> {currentQuestion.hint}
                   </span>
                 </div>
 

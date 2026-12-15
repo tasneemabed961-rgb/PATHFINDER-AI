@@ -29,6 +29,8 @@ import {
 import { useLanguage, UI_TEXT } from '../utils/i18n';
 import './Navbar.css';
 
+const AUTHORIZED_ADMIN_EMAIL = 'mariamzmoussa2003@gmail.com';
+
 function Navbar({ currentScreen, onNavigate, onLogout }) {
   const [openDropdown, setOpenDropdown] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -41,7 +43,8 @@ function Navbar({ currentScreen, onNavigate, onLogout }) {
   const isAdmin = (() => {
     try {
       const u = JSON.parse(localStorage.getItem('pathfinder_user'));
-      return u?.role === 'admin';
+      const email = (u?.email || '').trim().toLowerCase();
+      return u?.role === 'admin' && email === AUTHORIZED_ADMIN_EMAIL;
     } catch {
       return false;
     }

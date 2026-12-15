@@ -362,6 +362,10 @@ function SkillTree({ onNavigate }) {
       }
     }
 
+    const verifiedSkillsCount = userSkillsArray.filter(
+      (sk) => typeof sk === 'object' && Boolean(sk.verifiedBy || sk.verified_by)
+    ).length;
+
     const verifiedProofs =
       (Array.isArray(userProfile.educations)
         ? userProfile.educations.filter((e) => Boolean(e.proofName)).length
@@ -376,6 +380,7 @@ function SkillTree({ onNavigate }) {
       avgInterviewOverall,
       sessionFormatsCount,
       userSkillsCount: userSkillsArray.length,
+      verifiedSkillsCount,
       verifiedProofs
     };
   }, [dbAssessments, dbInterviews, userProfile, userSkillsArray]);
@@ -439,9 +444,11 @@ function SkillTree({ onNavigate }) {
 
       userSkillsArray.forEach((sk) => {
         const name = (typeof sk === 'string' ? sk : sk.name || '').toLowerCase();
-        const levelVal = typeof sk === 'object' && sk.proficiency ? Number(sk.proficiency) : 70;
+        const tier = typeof sk === 'object' ? String(sk.level || 'Beginner') : 'Beginner';
+        const isVerified = typeof sk === 'object' && Boolean(sk.verifiedBy || sk.verified_by);
         if (axis.keywords.some((kw) => name.includes(kw) || kw.includes(name))) {
-          profileBonus += levelVal >= 85 ? 8 : levelVal >= 70 ? 5 : 3;
+          const tierPts = tier === 'Advanced' ? 8 : tier === 'Intermediate' ? 6 : 4;
+          profileBonus += tierPts + (isVerified ? 3 : 0);
         }
       });
 
@@ -637,18 +644,22 @@ function SkillTree({ onNavigate }) {
 
     const updatedSkills = userSkillsArray.map((sk) => {
       const name = typeof sk === 'string' ? sk : sk.name;
-      const currentProf = typeof sk === 'object' && sk.proficiency ? Number(sk.proficiency) : 70;
+      const currentTier = typeof sk === 'object' ? String(sk.level || 'Beginner') : 'Beginner';
       const matchesAxis = axis.keywords.some((kw) =>
         String(name).toLowerCase().includes(kw) || kw.includes(String(name).toLowerCase())
       );
       if (matchesAxis) {
+        const nextTier =
+          currentTier === 'Beginner'
+            ? 'Intermediate'
+            : 'Advanced';
         return {
+          ...(typeof sk === 'object' ? sk : { name }),
           name,
-          level: currentProf >= 85 ? 'Advanced' : 'Intermediate',
-          proficiency: Math.min(100, currentProf + 5)
+          level: nextTier
         };
       }
-      return typeof sk === 'string' ? { name: sk, level: 'Intermediate', proficiency: 70 } : sk;
+      return typeof sk === 'string' ? { name: sk, level: 'Beginner' } : sk;
     });
 
     setSyncingSkill(true);
@@ -819,8 +830,8 @@ function SkillTree({ onNavigate }) {
             <span>
               <strong>{isAr ? 'ملف MySQL:' : 'MySQL Profile:'}</strong>{' '}
               {isAr
-                ? `${liveMetrics.userSkillsCount} مهارات · ${liveMetrics.verifiedProofs} شهادات موثقة`
-                : `${liveMetrics.userSkillsCount} Skills · ${liveMetrics.verifiedProofs} Verified Credentials`}
+                ? `${liveMetrics.userSkillsCount} مهارات (${liveMetrics.verifiedSkillsCount} موثّقة) · ${liveMetrics.verifiedProofs} شهادات`
+                : `${liveMetrics.userSkillsCount} Skills (${liveMetrics.verifiedSkillsCount} Verified) · ${liveMetrics.verifiedProofs} Credentials`}
             </span>
           </div>
         </div>

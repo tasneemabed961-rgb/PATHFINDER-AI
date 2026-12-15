@@ -1,5 +1,7 @@
 import pool from '../config/db.js';
 
+const AUTHORIZED_ADMIN_EMAIL = 'mariamzmoussa2003@gmail.com';
+
 export const requireAdmin = async (req, res, next) => {
   try {
     if (!req.user || !req.user.id) {
@@ -11,9 +13,15 @@ export const requireAdmin = async (req, res, next) => {
       [req.user.id]
     );
 
-    if (!rows.length || rows[0].role !== 'admin') {
+    const dbEmail = (rows[0]?.email || '').trim().toLowerCase();
+
+    if (
+      !rows.length ||
+      rows[0].role !== 'admin' ||
+      dbEmail !== AUTHORIZED_ADMIN_EMAIL
+    ) {
       return res.status(403).json({
-        message: 'Access denied. Administrator privileges are required.'
+        message: 'Access denied. Administrator privileges are restricted to the authorized admin account.'
       });
     }
 

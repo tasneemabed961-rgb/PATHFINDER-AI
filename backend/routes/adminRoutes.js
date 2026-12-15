@@ -5,6 +5,7 @@ import { requireAdmin } from '../middleware/adminMiddleware.js';
 import { ensureNotificationTables } from './notificationRoutes.js';
 
 const router = express.Router();
+const AUTHORIZED_ADMIN_EMAIL = 'mariamzmoussa2003@gmail.com';
 
 router.use(protect, requireAdmin);
 
@@ -51,6 +52,15 @@ router.patch('/users/:id/role', async (req, res) => {
     if (!['student', 'admin'].includes(role)) {
       return res.status(400).json({ message: 'Invalid role' });
     }
+
+    const [targetRows] = await pool.query('SELECT email FROM users WHERE id = ?', [req.params.id]);
+    if (
+      targetRows.length > 0 &&
+      (targetRows[0].email || '').trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL
+    ) {
+      return res.status(403).json({ message: 'Primary admin account role cannot be modified.' });
+    }
+
     await pool.query('UPDATE users SET role = ? WHERE id = ?', [role, req.params.id]);
     res.json({ success: true });
   } catch (error) {

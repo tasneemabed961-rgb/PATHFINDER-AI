@@ -31,6 +31,8 @@ import {
 import { useLanguage } from '../../utils/i18n';
 import './CareerSimulator.css';
 
+const ROADMAP_STORAGE_KEY = 'pathfinder_learning_roadmap_v5';
+
 const MASTER_CAREER_CATALOG = [
   {
     id: 'network-admin',
@@ -353,11 +355,12 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
 
       if (found) {
         const level = typeof found === 'string' ? 'Intermediate' : found.level || 'Beginner';
+        const isVerified = typeof found === 'object' && Boolean(found.verifiedBy || found.verified_by);
         const displayName = typeof found === 'string' ? found : found.name;
         if (!matchedSkills.some((m) => m.name.toLowerCase() === displayName.toLowerCase())) {
-          matchedSkills.push({ name: displayName, level });
+          matchedSkills.push({ name: displayName, level, isVerified });
         }
-        skillPoints += level === 'Advanced' ? 7 : level === 'Intermediate' ? 5 : 3;
+        skillPoints += (level === 'Advanced' ? 7 : level === 'Intermediate' ? 5 : 3) + (isVerified ? 2 : 0);
       } else {
         missingSkills.push(reqSkill);
       }
@@ -414,7 +417,7 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
     if (matchedSkills.length > 0) {
       const topSkillNames = matchedSkills
         .slice(0, 3)
-        .map((s) => `${s.name} (${s.level})`)
+        .map((s) => `${s.name} (${s.level}${s.isVerified ? ' ✓' : ''})`)
         .join(', ');
       evidenceReasons.push(
         isAr
@@ -477,11 +480,11 @@ function analyzeUserCareerEvidence(user, dbAssessments, dbInterviews, simulatedC
     } else if (passedLevels.length === 0 && totalPassedFromDb === 0) {
       dynamicNextStep = isAr
         ? 'أكمل مستويي المبتدئ والمتوسط في صفحة اختبار المهارات لإثبات إتقانك العملي.'
-        : `Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.`;
+        : 'Complete the Beginner & Intermediate exams in Skill Testing to prove practical mastery.';
     } else if (totalInterviewsDb === 0) {
       dynamicNextStep = isAr
         ? 'تدرّب على جلسة في محاكي المقابلات الذكي (AI Interview) لتوثيق جاهزيتك للدور.'
-        : `Practice a session in the AI Interview Simulator to validate role readiness.`;
+        : 'Practice a session in the AI Interview Simulator to validate role readiness.';
     } else if (missingSkills.length > 0) {
       dynamicNextStep = isAr
         ? `سد فجوات المهارات المتبقية في (${missingSkills.slice(0, 2).join(' و ')}) عبر خطة التعلم ذات الـ 7 أيام.`
@@ -589,6 +592,24 @@ function CareerSimulator({ onNavigate }) {
   const handleResetSimulations = () => {
     setSimulatedCerts({});
     setSimulateRoadmapDone(false);
+  };
+
+  const handleOpenTargetedRoadmap = (career) => {
+    if (career?.roadmapTrack) {
+      try {
+        const existing = JSON.parse(localStorage.getItem(ROADMAP_STORAGE_KEY) || '{}');
+        localStorage.setItem(
+          ROADMAP_STORAGE_KEY,
+          JSON.stringify({
+            ...existing,
+            activeTrack: career.roadmapTrack
+          })
+        );
+      } catch {
+        // silent fallback
+      }
+    }
+    if (onNavigate) onNavigate('learning');
   };
 
   const hasActiveSimulations =
@@ -840,7 +861,7 @@ function CareerSimulator({ onNavigate }) {
                     <button
                       type="button"
                       className="cs-primary-action-btn"
-                      onClick={() => onNavigate('learning')}
+                      onClick={() => handleOpenTargetedRoadmap(selectedCareer)}
                     >
                       <BookOpen size={15} />
                       <span>
@@ -917,7 +938,7 @@ function CareerSimulator({ onNavigate }) {
                             className="cs-table-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onNavigate('learning');
+                              handleOpenTargetedRoadmap(item);
                             }}
                           >
                             {isAr ? 'تدرّب' : 'Train'} <ArrowRight size={13} />

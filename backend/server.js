@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
 import pool from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
@@ -11,6 +12,7 @@ import roadmapRoutes from './routes/roadmapRoutes.js';
 import notificationRoutes, { ensureNotificationTables } from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import careerSyncRoutes, { ensureCareerSyncTables } from './routes/careerSyncRoutes.js';
+import aiEngineRoutes, { ensureAiEngineTables } from './routes/aiEngineRoutes.js';
 
 dotenv.config();
 
@@ -18,7 +20,8 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '15mb' }));
+app.use('/uploads', express.static(path.resolve('uploads')));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
@@ -28,6 +31,7 @@ app.use('/api/interviews', interviewRoutes);
 app.use('/api/roadmap', roadmapRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/ai', aiEngineRoutes);
 app.use('/api', careerSyncRoutes);
 
 app.get('/api/health', async (req, res) => {
@@ -36,7 +40,8 @@ app.get('/api/health', async (req, res) => {
     res.status(200).json({
       status: 'OK',
       message: 'PATHFINDER AI Backend & MySQL are running!',
-      dbTest: rows[0].result
+      dbTest: rows[0].result,
+      aiConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY)
     });
   } catch (error) {
     res.status(500).json({
@@ -47,8 +52,10 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-Promise.all([ensureNotificationTables(), ensureCareerSyncTables()])
-  .then(() => console.log('All MySQL tables (Notifications, Catalog, Jobs, Portfolio) verified'))
+Promise.all([ensureNotificationTables(), ensureCareerSyncTables(), ensureAiEngineTables()])
+  .then(() =>
+    console.log('All MySQL tables (Notifications, Catalog, Jobs, Portfolio, AI Audit) verified')
+  )
   .catch((err) => console.error('Table init warning:', err.message));
 
 app.listen(PORT, () => {

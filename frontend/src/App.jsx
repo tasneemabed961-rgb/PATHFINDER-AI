@@ -15,10 +15,12 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ScreenStepperBar from './components/ScreenStepperBar';
-import { getProfileApi } from './utils/api';
+import { getProfileApi, trackActiveTimeApi } from './utils/api';
 import { useLanguage } from './utils/i18n';
 
-const PROTECTED_SCREENS = [
+const AUTHORIZED_ADMIN_EMAIL = 'mariamzmoussa2003@gmail.com';
+
+const STUDENT_SCREENS = [
   'profile',
   'dashboard',
   'assessments',
@@ -28,9 +30,10 @@ const PROTECTED_SCREENS = [
   'careers',
   'jobs',
   'portfolio',
-  'settings',
-  'admin'
+  'settings'
 ];
+
+const PROTECTED_SCREENS = [...STUDENT_SCREENS, 'admin'];
 
 function getStoredUser() {
   try {
@@ -38,6 +41,12 @@ function getStoredUser() {
   } catch {
     return null;
   }
+}
+
+export function isAuthorizedAdmin(user) {
+  if (!user) return false;
+  const email = (user.email || '').trim().toLowerCase();
+  return user.role === 'admin' && email === AUTHORIZED_ADMIN_EMAIL;
 }
 
 function App() {
@@ -48,11 +57,36 @@ function App() {
   });
 
   const [currentUser, setCurrentUser] = useState(getStoredUser);
-  const isAdmin = currentUser?.role === 'admin';
+  const isAdmin = isAuthorizedAdmin(currentUser);
 
+  // Route directly to 'admin' for authorized admin accounts, or 'dashboard' for students
   const [currentScreen, setCurrentScreen] = useState(() => {
-    return localStorage.getItem('pathfinder_token') ? 'dashboard' : 'welcome';
+    const hasToken = Boolean(localStorage.getItem('pathfinder_token'));
+    if (!hasToken) return 'welcome';
+    const userObj = getStoredUser();
+    return isAuthorizedAdmin(userObj) ? 'admin' : 'dashboard';
   });
+
+  // Global Active Time Tracker: tracks active screen time in MySQL for student accounts only
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const token = localStorage.getItem('pathfinder_token');
+      const userObj = getStoredUser();
+      if (!token || isAuthorizedAdmin(userObj)) return;
+
+      if (document.visibilityState === 'visible') {
+        const prev = Number(localStorage.getItem('pathfinder_global_secs') || 0);
+        const next = prev + 1;
+        localStorage.setItem('pathfinder_global_secs', String(next));
+
+        if (next % 60 === 0) {
+          trackActiveTimeApi(1).catch(() => {});
+        }
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
@@ -63,7 +97,10 @@ function App() {
         if (res?.user) {
           setCurrentUser(res.user);
           localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
-          if (currentScreen === 'admin' && res.user.role !== 'admin') {
+          const adminCheck = isAuthorizedAdmin(res.user);
+          if (adminCheck && currentScreen !== 'admin') {
+            setCurrentScreen('admin');
+          } else if (!adminCheck && currentScreen === 'admin') {
             setCurrentScreen('dashboard');
           }
         }
@@ -80,8 +117,13 @@ function App() {
 
       if (!hasToken && PROTECTED_SCREENS.includes(currentScreen)) {
         setCurrentScreen('login');
+        return;
       }
-      if (currentScreen === 'admin' && userObj?.role !== 'admin') {
+
+      const adminCheck = isAuthorizedAdmin(userObj);
+      if (hasToken && adminCheck && currentScreen !== 'admin') {
+        setCurrentScreen('admin');
+      } else if (hasToken && !adminCheck && currentScreen === 'admin') {
         setCurrentScreen('dashboard');
       }
     };
@@ -92,10 +134,12 @@ function App() {
   const navigateTo = (screen) => {
     const hasToken = Boolean(localStorage.getItem('pathfinder_token'));
     const userObj = getStoredUser();
+    const adminCheck = isAuthorizedAdmin(userObj);
+
     setIsAuthenticated(hasToken);
     setCurrentUser(userObj);
 
-    let target = screen === 'home' ? 'dashboard' : screen;
+    let target = screen === 'home' ? (adminCheck ? 'admin' : 'dashboard') : screen;
     if (target === 'auth') target = 'signup';
 
     if (PROTECTED_SCREENS.includes(target) && !hasToken) {
@@ -104,7 +148,15 @@ function App() {
       return;
     }
 
-    if (target === 'admin' && userObj?.role !== 'admin') {
+    // Strict Admin Isolation: admins stay exclusively inside the Admin Control Center
+    if (hasToken && adminCheck) {
+      setCurrentScreen('admin');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // Strict Student Isolation: non-admin users cannot access the admin screen
+    if (target === 'admin' && !adminCheck) {
       setCurrentScreen('dashboard');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -132,26 +184,15 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const showNavbar =
+  // Student Navbar and StepperBar render only for students, completely hidden in Admin view
+  const showStudentChrome =
     isAuthenticated &&
-    [
-      'profile',
-      'dashboard',
-      'assessments',
-      'interviews',
-      'skilltree',
-      'learning',
-      'careers',
-      'jobs',
-      'portfolio',
-      'settings'
-    ].includes(currentScreen);
-
-  const showStepper = isAuthenticated && (showNavbar || (currentScreen === 'admin' && isAdmin));
+    !isAdmin &&
+    STUDENT_SCREENS.includes(currentScreen);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {showNavbar && (
+      {showStudentChrome && (
         <Navbar
           currentScreen={currentScreen}
           onNavigate={navigateTo}
@@ -178,7 +219,7 @@ function App() {
               const userObj = getStoredUser();
               setIsAuthenticated(true);
               setCurrentUser(userObj);
-              if (userObj?.role === 'admin') {
+              if (isAuthorizedAdmin(userObj)) {
                 setCurrentScreen('admin');
               } else {
                 setCurrentScreen(nextTarget === 'profile' ? 'profile' : 'dashboard');
@@ -188,56 +229,60 @@ function App() {
           />
         )}
 
-        {isAuthenticated && currentScreen === 'profile' && (
-          <Profile onNavigate={navigateTo} onLogout={handleLogout} />
-        )}
-
-        {isAuthenticated && currentScreen === 'dashboard' && (
-          <Dashboard onNavigate={navigateTo} onLogout={handleLogout} />
-        )}
-
-        {isAuthenticated && currentScreen === 'assessments' && (
-          <SkillTesting onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'interviews' && (
-          <InterviewSimulator onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'skilltree' && (
-          <SkillTree onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'learning' && (
-          <LearningRoadmap onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'careers' && (
-          <CareerSimulator onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'jobs' && (
-          <JobMatching onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'portfolio' && (
-          <DigitalPortfolio onNavigate={navigateTo} />
-        )}
-
-        {isAuthenticated && currentScreen === 'settings' && (
-          <Settings onNavigate={navigateTo} onLogout={handleLogout} />
-        )}
-
-        {isAuthenticated && currentScreen === 'admin' && isAdmin && (
+        {/* Dedicated Standalone Admin Workspace */}
+        {isAuthenticated && isAdmin && (
           <AdminDashboard onNavigate={navigateTo} onLogout={handleLogout} />
         )}
 
-        {showStepper && (
+        {/* Dedicated Student Workspace */}
+        {isAuthenticated && !isAdmin && currentScreen === 'profile' && (
+          <Profile onNavigate={navigateTo} onLogout={handleLogout} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'dashboard' && (
+          <Dashboard onNavigate={navigateTo} onLogout={handleLogout} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'assessments' && (
+          <SkillTesting onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'interviews' && (
+          <InterviewSimulator onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'skilltree' && (
+          <SkillTree onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'learning' && (
+          <LearningRoadmap onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'careers' && (
+          <CareerSimulator onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'jobs' && (
+          <JobMatching onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'portfolio' && (
+          <DigitalPortfolio onNavigate={navigateTo} />
+        )}
+
+        {isAuthenticated && !isAdmin && currentScreen === 'settings' && (
+          <Settings onNavigate={navigateTo} onLogout={handleLogout} />
+        )}
+
+        {showStudentChrome && (
           <ScreenStepperBar currentScreen={currentScreen} onNavigate={navigateTo} />
         )}
       </main>
 
-      <Footer onNavigate={isAuthenticated ? navigateTo : null} />
+      {!isAdmin && (
+        <Footer onNavigate={isAuthenticated ? navigateTo : null} />
+      )}
     </div>
   );
 }

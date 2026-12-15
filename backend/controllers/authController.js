@@ -1,15 +1,17 @@
 // ==========================================
 // 1. DEPENDENCIES
 // ==========================================
-// ★ Import password hashing, JWT generator, and MySQL pool
+// Import password hashing, JWT generator, and MySQL pool
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
 
+const AUTHORIZED_ADMIN_EMAIL = 'mariamzmoussa2003@gmail.com';
+
 // ==========================================
 // 2. HELPER: GENERATE JWT TOKEN
 // ==========================================
-// ★ Sign a 7-day authentication token for a user
+// Sign a 7-day authentication token for a user
 const generateToken = (user) => {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role },
@@ -24,35 +26,39 @@ const generateToken = (user) => {
 export const registerUser = async (req, res) => {
   const { fullName, email, password, currentStatus, goal, skills } = req.body;
 
-  // ★ Validate required fields
+  // Validate required fields
   if (!fullName || !email || !password) {
     return res.status(400).json({ message: 'Full name, email, and password are required.' });
   }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const assignedRole = normalizedEmail === AUTHORIZED_ADMIN_EMAIL ? 'admin' : 'student';
 
   const connection = await pool.getConnection();
 
   try {
     await connection.beginTransaction();
 
-    // ★ Check if email is already registered
-    const [existing] = await connection.query('SELECT id FROM users WHERE email = ?', [email.trim()]);
+    // Check if email is already registered
+    const [existing] = await connection.query('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
     if (existing.length > 0) {
       await connection.rollback();
       return res.status(409).json({ message: 'An account with this email already exists.' });
     }
 
-    // ★ Hash password securely using bcryptjs
+    // Hash password securely using bcryptjs
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
-    // ★ Insert new student record into users table
+    // Insert new user record into users table with assigned role
     const [result] = await connection.query(
-      `INSERT INTO users (full_name, email, password_hash, current_status, career_goal)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO users (full_name, email, password_hash, role, current_status, career_goal)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
         fullName.trim(),
-        email.trim().toLowerCase(),
+        normalizedEmail,
         passwordHash,
+        assignedRole,
         currentStatus || 'University Student',
         goal || 'Improve My Skills'
       ]
@@ -60,7 +66,7 @@ export const registerUser = async (req, res) => {
 
     const newUserId = result.insertId;
 
-    // ★ Insert initial suggested skills if provided
+    // Insert initial suggested skills if provided
     if (Array.isArray(skills) && skills.length > 0) {
       for (const sk of skills) {
         const skillName = typeof sk === 'string' ? sk : sk.name;
@@ -76,8 +82,8 @@ export const registerUser = async (req, res) => {
 
     await connection.commit();
 
-    // ★ Generate JWT token and return user profile payload
-    const token = generateToken({ id: newUserId, email: email.trim().toLowerCase(), role: 'student' });
+    // Generate JWT token and return user profile payload
+    const token = generateToken({ id: newUserId, email: normalizedEmail, role: assignedRole });
 
     res.status(201).json({
       message: 'Account created successfully!',
@@ -85,8 +91,8 @@ export const registerUser = async (req, res) => {
       user: {
         id: newUserId,
         fullName: fullName.trim(),
-        email: email.trim().toLowerCase(),
-        role: 'student',
+        email: normalizedEmail,
+        role: assignedRole,
         currentStatus: currentStatus || 'University Student',
         goal: goal || 'Improve My Skills',
         skills: Array.isArray(skills) ? skills : []
@@ -111,21 +117,30 @@ export const loginUser = async (req, res) => {
   }
 
   try {
-    // ★ Find user by email
-    const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email.trim().toLowerCase()]);
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Find user by email
+    const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [normalizedEmail]);
     if (users.length === 0) {
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
     const user = users[0];
 
-    // ★ Compare entered password with stored bcrypt hash
+    // Compare entered password with stored bcrypt hash
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
-    // ★ Fetch user's relational profile collections
+    // Ensure the authorized admin email always holds admin privileges in MySQL
+    let effectiveRole = user.role || 'student';
+    if (normalizedEmail === AUTHORIZED_ADMIN_EMAIL && effectiveRole !== 'admin') {
+      effectiveRole = 'admin';
+      await pool.query('UPDATE users SET role = ? WHERE id = ?', ['admin', user.id]);
+    }
+
+    // Fetch user's relational profile collections
     const [skills] = await pool.query('SELECT id, name, level FROM user_skills WHERE user_id = ?', [user.id]);
     const [interestsRows] = await pool.query('SELECT interest_name FROM user_interests WHERE user_id = ?', [user.id]);
     const [educations] = await pool.query(
@@ -137,7 +152,7 @@ export const loginUser = async (req, res) => {
       [user.id]
     );
 
-    const token = generateToken(user);
+    const token = generateToken({ id: user.id, email: user.email, role: effectiveRole });
 
     res.status(200).json({
       message: 'Login successful!',
@@ -146,7 +161,7 @@ export const loginUser = async (req, res) => {
         id: user.id,
         fullName: user.full_name,
         email: user.email,
-        role: user.role,
+        role: effectiveRole,
         currentStatus: user.current_status,
         fieldOfStudy: user.field_of_study,
         goal: user.career_goal,

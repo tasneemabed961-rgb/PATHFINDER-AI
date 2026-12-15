@@ -308,9 +308,15 @@ function DigitalPortfolio({ onNavigate }) {
     return profileSkills.map((sk, idx) => {
       const name = typeof sk === 'string' ? sk : sk.name;
       const level = typeof sk === 'string' ? 'Beginner' : sk.level || 'Beginner';
+      const verifiedTag = typeof sk === 'object' ? (sk.verifiedBy || sk.verified_by || '') : '';
       const lowerName = name.toLowerCase().trim();
 
       let matchedExamScore = null;
+      if (verifiedTag) {
+        const scoreMatch = String(verifiedTag).match(/(\d+)%/);
+        matchedExamScore = scoreMatch ? Number(scoreMatch[1]) : 80;
+      }
+
       Object.entries(specs).forEach(([specKey, specData]) => {
         if (Array.isArray(specData.passedLevels) && specData.passedLevels.length > 0) {
           const lowerSpec = specKey.toLowerCase().trim();
@@ -325,12 +331,12 @@ function DigitalPortfolio({ onNavigate }) {
               (m, v) => Math.max(m, Number(v) || 0),
               Number(specData.latestScore) || 0
             );
-            if (best > 0) matchedExamScore = best;
+            if (best > 0) matchedExamScore = Math.max(matchedExamScore || 0, best);
           }
         }
       });
 
-      const isVerified = matchedExamScore !== null;
+      const isVerified = matchedExamScore !== null || Boolean(verifiedTag);
       const declaredPct = level === 'Advanced' ? 85 : level === 'Intermediate' ? 60 : 35;
 
       const levelLabelAr =
@@ -342,11 +348,11 @@ function DigitalPortfolio({ onNavigate }) {
         level,
         levelLabel: isAr ? levelLabelAr : level,
         verified: isVerified,
-        score: isVerified ? matchedExamScore : declaredPct,
+        score: isVerified ? (matchedExamScore || 80) : declaredPct,
         evidence: isVerified
           ? isAr
-            ? `موثّق باختبار MySQL · الدرجة: ${matchedExamScore}%`
-            : `MySQL Exam Verified · Score: ${matchedExamScore}%`
+            ? `موثّق باختبار MySQL · ${verifiedTag || `الدرجة: ${matchedExamScore}%`}`
+            : `MySQL Exam Verified · ${verifiedTag || `Score: ${matchedExamScore}%`}`
           : isAr
           ? `مُصرّح به ذاتياً (${levelLabelAr}) · لم يُختبر بعد`
           : `Self-Reported (${level}) · Not tested yet`
@@ -1715,7 +1721,6 @@ function DigitalPortfolio({ onNavigate }) {
                 </div>
               </button>
 
-              {/* Official LinkedIn Integration Box */}
               <div
                 style={{
                   background: 'linear-gradient(135deg, #EFF6FF 0%, #F8FAFC 100%)',

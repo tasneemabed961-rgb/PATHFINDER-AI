@@ -16,22 +16,24 @@ import {
   BrainCircuit,
   Briefcase,
   Clock,
-  Video
+  Video,
+  FileText,
+  Pin,
+  GraduationCap,
+  Layers
 } from 'lucide-react';
 
 import './Dashboard.css';
 import {
   getDashboardApi,
+  getProfileApi,
   completeMissionApi,
-  trackActiveTimeApi,
   simulateSkillApi,
-  getJobsApi,
-  getPortfolioApi,
-  savePortfolioApi
+  getJobsApi
 } from '../../utils/api';
 import { useLanguage } from '../../utils/i18n';
 
-const PORTFOLIO_STORAGE_KEY = 'pathfinder_digital_portfolio_v2';
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/api\/?$/, '');
 const JOB_TRACKER_STORAGE_KEY = 'pathfinder_job_applications_v1';
 const ACTIVE_JOB_INTERVIEW_KEY = 'pathfinder_active_job_interview';
 
@@ -91,6 +93,94 @@ const METRIC_LABELS_AR = {
   'Path Exploration Score': 'مؤشر استكشاف المسارات'
 };
 
+const ROLE_BENCHMARKS_BY_FIELD = {
+  'Information Technology': [
+    {
+      title: 'IT Support & Systems Specialist',
+      titleAr: 'أخصائي دعم فني وأنظمة',
+      required: ['Networking', 'IT Support', 'Troubleshooting', 'Windows', 'Linux', 'Microcomputer Support']
+    },
+    {
+      title: 'Junior Network & Security Engineer',
+      titleAr: 'مهندس شبكات وأمن معلومات مبتدئ',
+      required: ['Networking', 'Cisco Packet Tracer', 'Network Security', 'Linux', 'Python']
+    },
+    {
+      title: 'Junior Full-Stack Web Developer',
+      titleAr: 'مطوّر ويب متكامل مبتدئ',
+      required: ['HTML', 'CSS', 'JavaScript', 'React', 'Node.js', 'MySQL', 'SQL']
+    }
+  ],
+  'Computer Science': [
+    {
+      title: 'Software Engineer Intern',
+      titleAr: 'متدرب هندسة برمجيات',
+      required: ['Python', 'Java', 'Git', 'SQL', 'Data Structures', 'Algorithms']
+    },
+    {
+      title: 'Junior Backend Developer',
+      titleAr: 'مطوّر أنظمة خلفية مبتدئ',
+      required: ['Node.js', 'Python', 'SQL', 'MySQL', 'REST APIs', 'Docker']
+    },
+    {
+      title: 'Full-Stack Web Developer',
+      titleAr: 'مطوّر ويب متكامل',
+      required: ['JavaScript', 'React', 'Node.js', 'HTML', 'CSS', 'Git']
+    }
+  ],
+  'Software Engineering': [
+    {
+      title: 'Junior Full-Stack Developer',
+      titleAr: 'مطوّر ويب متكامل مبتدئ',
+      required: ['React', 'Node.js', 'JavaScript', 'HTML', 'CSS', 'MySQL', 'Git']
+    },
+    {
+      title: 'Frontend Software Engineer',
+      titleAr: 'مهندس واجهات أمامية',
+      required: ['React', 'JavaScript', 'HTML', 'CSS', 'Git', 'Testing']
+    },
+    {
+      title: 'Backend & API Engineer',
+      titleAr: 'مهندس خوادم وواجهات برمجية',
+      required: ['Node.js', 'Python', 'SQL', 'Docker', 'REST APIs']
+    }
+  ],
+  Cybersecurity: [
+    {
+      title: 'Junior SOC Analyst',
+      titleAr: 'محلل مركز عمليات أمنية مبتدئ',
+      required: ['Network Security', 'Linux', 'Networking', 'Python', 'SIEM']
+    },
+    {
+      title: 'Network Security Specialist',
+      titleAr: 'أخصائي أمن الشبكات',
+      required: ['Network Security', 'Cisco Packet Tracer', 'Networking', 'Troubleshooting']
+    },
+    {
+      title: 'Cybersecurity Intern',
+      titleAr: 'متدرب أمن سيبراني',
+      required: ['Network Security', 'Linux', 'Python', 'Windows']
+    }
+  ],
+  default: [
+    {
+      title: 'Junior Technical & Operations Analyst',
+      titleAr: 'محلل تقني وعمليات مبتدئ',
+      required: ['SQL', 'Excel', 'Python', 'Data Entry', 'Microsoft Office']
+    },
+    {
+      title: 'Associate Digital Systems Specialist',
+      titleAr: 'أخصائي أنظمة رقمية مشارك',
+      required: ['HTML', 'JavaScript', 'MySQL', 'IT Support']
+    },
+    {
+      title: 'IT & Data Coordinator',
+      titleAr: 'منسق تكنولوجيا معلومات وبيانات',
+      required: ['Microsoft Office', 'Excel', 'Database Management', 'SQL']
+    }
+  ]
+};
+
 function translateDynamicTextAr(text) {
   if (!text) return '';
   if (GOAL_LABELS_AR[text]) return GOAL_LABELS_AR[text];
@@ -106,34 +196,13 @@ function translateDynamicTextAr(text) {
     return 'تم تحقيق مستوى الموثوقية الكاملة بوثائق إنجاز معتمدة!';
   }
 
-  const copilotMatch = text.match(/Add\s+(.+?)\s*\(\+(\d+%)\)\s*to accelerate your readiness for\s+(.+)/i);
+  const copilotMatch = text.match(
+    /Add\s+(.+?)\s*\(\+(\d+%)\)\s*to accelerate your readiness for\s+(.+)/i
+  );
   if (copilotMatch) {
     return `أضف مهارة ${copilotMatch[1]} (${copilotMatch[2]}+) لتسريع جاهزيتك لوظيفة ${copilotMatch[3]}.`;
   }
 
-  return text;
-}
-
-async function translateTextToArabic(text) {
-  if (!text) return '';
-  const cacheKey = `pf_ar_tr_${text}`;
-  const cached = sessionStorage.getItem(cacheKey);
-  if (cached) return cached;
-
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const translated = Array.isArray(data?.[0])
-      ? data[0].map((part) => part[0]).join('')
-      : text;
-    if (translated) {
-      sessionStorage.setItem(cacheKey, translated);
-      return translated;
-    }
-  } catch {
-    // Fallback to original text if offline
-  }
   return text;
 }
 
@@ -162,14 +231,6 @@ function Dashboard({ onNavigate }) {
     }
   });
 
-  const [portfolioPrefs, setPortfolioPrefs] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(PORTFOLIO_STORAGE_KEY)) || {};
-    } catch {
-      return {};
-    }
-  });
-
   const [trackedJobs, setTrackedJobs] = useState(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem(JOB_TRACKER_STORAGE_KEY));
@@ -187,7 +248,7 @@ function Dashboard({ onNavigate }) {
     }
   });
 
-  const [linkedinInput, setLinkedinInput] = useState('');
+  const [latestCvAudit, setLatestCvAudit] = useState(null);
 
   const [stats, setStats] = useState({
     skillProgress: 0,
@@ -199,10 +260,11 @@ function Dashboard({ onNavigate }) {
   });
 
   const [aiInsights, setAiInsights] = useState(null);
-  const [translatedMission, setTranslatedMission] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hoveredDay, setHoveredDay] = useState(null);
-  const [sessionSeconds, setSessionSeconds] = useState(0);
+  const [sessionSeconds, setSessionSeconds] = useState(() =>
+    Number(localStorage.getItem('pathfinder_global_secs') || 0)
+  );
 
   const [selectedOption, setSelectedOption] = useState(null);
   const [missionStatus, setMissionStatus] = useState('idle');
@@ -212,34 +274,6 @@ function Dashboard({ onNavigate }) {
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 3500);
-  };
-
-  const handleSaveLinkedinDashboard = async (e) => {
-    e.preventDefault();
-    if (!linkedinInput.trim()) return;
-    let formattedUrl = linkedinInput.trim();
-    if (!formattedUrl.startsWith('http')) {
-      formattedUrl = `https://${formattedUrl}`;
-    }
-    const updatedPrefs = { ...portfolioPrefs, linkedinUrl: formattedUrl };
-    setPortfolioPrefs(updatedPrefs);
-    localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(updatedPrefs));
-    setLinkedinInput('');
-
-    try {
-      const token = localStorage.getItem('pathfinder_token');
-      if (token) {
-        await savePortfolioApi(updatedPrefs);
-      }
-    } catch (err) {
-      console.error('MySQL LinkedIn sync warning:', err);
-    }
-
-    showToast(
-      isAr
-        ? 'تم ربط حساب LinkedIn وحفظه في MySQL ليظهر تلقائياً في السيرة الذاتية!'
-        : 'LinkedIn saved to MySQL & auto-linked to your tailored CV & Portfolio!'
-    );
   };
 
   useEffect(() => {
@@ -252,19 +286,29 @@ function Dashboard({ onNavigate }) {
     let isMounted = true;
     Promise.allSettled([
       getDashboardApi(),
+      getProfileApi(),
       getJobsApi(),
-      getPortfolioApi()
+      fetch(`${API_BASE}/api/ai/cv-audits`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).then((r) => (r.ok ? r.json() : null))
     ])
-      .then(([dashRes, jobsRes, portRes]) => {
+      .then(([dashRes, profRes, jobsRes, cvRes]) => {
         if (!isMounted) return;
 
+        let mergedUser = {};
         if (dashRes.status === 'fulfilled' && dashRes.value) {
-          if (dashRes.value.user) {
-            setUserData(dashRes.value.user);
-            localStorage.setItem('pathfinder_user', JSON.stringify(dashRes.value.user));
-          }
+          if (dashRes.value.user) mergedUser = { ...mergedUser, ...dashRes.value.user };
           if (dashRes.value.stats) setStats(dashRes.value.stats);
           if (dashRes.value.aiInsights) setAiInsights(dashRes.value.aiInsights);
+        }
+
+        if (profRes.status === 'fulfilled' && profRes.value?.user) {
+          mergedUser = { ...mergedUser, ...profRes.value.user };
+        }
+
+        if (Object.keys(mergedUser).length > 0) {
+          setUserData(mergedUser);
+          localStorage.setItem('pathfinder_user', JSON.stringify(mergedUser));
         }
 
         if (jobsRes.status === 'fulfilled' && Array.isArray(jobsRes.value?.applications)) {
@@ -272,12 +316,8 @@ function Dashboard({ onNavigate }) {
           localStorage.setItem(JOB_TRACKER_STORAGE_KEY, JSON.stringify(jobsRes.value.applications));
         }
 
-        if (portRes.status === 'fulfilled' && portRes.value?.portfolio) {
-          setPortfolioPrefs((prev) => {
-            const merged = { ...prev, ...portRes.value.portfolio };
-            localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(merged));
-            return merged;
-          });
+        if (cvRes.status === 'fulfilled' && Array.isArray(cvRes.value?.audits) && cvRes.value.audits[0]) {
+          setLatestCvAudit(cvRes.value.audits[0]);
         }
       })
       .finally(() => {
@@ -289,55 +329,38 @@ function Dashboard({ onNavigate }) {
     };
   }, []);
 
-  useEffect(() => {
-    const mission = aiInsights?.dailyMission;
-    if (!isAr || !mission) {
-      setTranslatedMission(null);
-      return;
-    }
-
-    let cancelled = false;
-    Promise.all([
-      translateTextToArabic(mission.topic),
-      translateTextToArabic(mission.question),
-      Promise.all((mission.options || []).map((opt) => translateTextToArabic(opt)))
-    ]).then(([topicAr, questionAr, optionsAr]) => {
-      if (!cancelled) {
-        setTranslatedMission({
-          topic: topicAr,
-          question: questionAr,
-          options: optionsAr
-        });
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAr, aiInsights?.dailyMission]);
-
+  // Live session timer synced every 60 seconds with MySQL
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
     if (!token) return;
 
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setSessionSeconds((prev) => {
-          const next = prev + 1;
-          if (next % 60 === 0) {
-            trackActiveTimeApi(1)
-              .then((res) => {
-                if (res.stats) setStats(res.stats);
-                if (res.aiInsights) setAiInsights(res.aiInsights);
-              })
-              .catch(() => {});
-          }
-          return next;
-        });
-      }
+    const syncTimer = setInterval(() => {
+      setSessionSeconds((prev) => {
+        const next = prev + 1;
+        localStorage.setItem('pathfinder_global_secs', String(next));
+
+        if (next % 60 === 0) {
+          fetch(`${API_BASE}/api/dashboard/track-time`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ minutes: 1 })
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((res) => {
+              if (res?.stats) setStats(res.stats);
+              if (res?.aiInsights) setAiInsights(res.aiInsights);
+            })
+            .catch(() => {});
+        }
+
+        return next;
+      });
     }, 1000);
 
-    return () => clearInterval(timer);
+    return () => clearInterval(syncTimer);
   }, []);
 
   const formatTimer = (secs) => {
@@ -349,10 +372,117 @@ function Dashboard({ onNavigate }) {
   const userName = userData.fullName || (isAr ? 'طالب' : 'Student');
   const userAvatar = userData.profilePicture || '';
   const rawField = userData.fieldOfStudy || 'Information Technology';
-  const rawGoal = userData.goal || userData.careerGoal || 'Improve My Skills';
+  const rawGoal = userData.goal || userData.careerGoal || 'Find an Internship';
   const userField = isAr ? FIELD_LABELS_AR[rawField] || rawField : rawField;
   const userGoal = isAr ? GOAL_LABELS_AR[rawGoal] || rawGoal : rawGoal;
-  const userSkills = userData.skills || [];
+  const userSkills = Array.isArray(userData.skills) ? userData.skills : [];
+  const userEducations = Array.isArray(userData.educations) ? userData.educations : [];
+  const userCredentials = Array.isArray(userData.credentials) ? userData.credentials : [];
+  const userInterests = Array.isArray(userData.interests) ? userData.interests : [];
+
+  // Unified metrics calculation synchronized with Profile.jsx
+  const advSkillsCount = userSkills.filter((s) => s.level === 'Advanced').length;
+  const credProofCount = userCredentials.filter((c) => Boolean(c.proofFile)).length;
+  const eduProofCount = userEducations.filter((e) => Boolean(e.proofFile)).length;
+  const totalVerifiedProofs = credProofCount + eduProofCount;
+
+  const ptsBasic =
+    (rawField ? 8 : 0) +
+    (rawGoal ? 8 : 0) +
+    ((userData.bio || '').trim().length >= 25 ? 8 : (userData.bio || '').trim().length > 0 ? 4 : 0);
+  const ptsSkills = Math.min(24, userSkills.length * 4 + advSkillsCount * 2);
+  const ptsEdu = Math.min(16, userEducations.length * 7 + eduProofCount * 5);
+  const ptsCreds = Math.min(16, userCredentials.length * 4 + credProofCount * 6);
+  const ptsInterests = Math.min(10, userInterests.length * 3);
+  const ptsAvatar = userAvatar ? 10 : 0;
+
+  const unifiedProfileStrength = Math.min(
+    100,
+    ptsBasic + ptsSkills + ptsEdu + ptsCreds + ptsInterests + ptsAvatar
+  );
+
+  const unifiedTrustIndex = Math.min(
+    100,
+    20 +
+      credProofCount * 22 +
+      eduProofCount * 15 +
+      userSkills.filter((s) => s.verifiedBy).length * 8 +
+      (latestCvAudit ? 12 : 0)
+  );
+
+  const liveReadinessScore = Math.max(
+    Number(aiInsights?.readinessScore || 0),
+    unifiedProfileStrength
+  );
+
+  const sortedTrackedSkills = [...userSkills].sort(
+    (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+  );
+
+  // Real-time role match radar computed from user's MySQL skills
+  const userSkillLowerSet = new Set(userSkills.map((s) => s.name.toLowerCase()));
+  const roleBenchmarks = ROLE_BENCHMARKS_BY_FIELD[rawField] || ROLE_BENCHMARKS_BY_FIELD.default;
+  const liveRoleMatches = roleBenchmarks.map((role) => {
+    const matched = role.required.filter((req) =>
+      Array.from(userSkillLowerSet).some(
+        (uSk) => uSk.includes(req.toLowerCase()) || req.toLowerCase().includes(uSk)
+      )
+    );
+    const missing = role.required.filter((req) => !matched.includes(req));
+    const baseRatio = Math.round((matched.length / role.required.length) * 85);
+    const bonus = Math.min(14, advSkillsCount * 2 + totalVerifiedProofs * 3);
+    const matchPct = Math.min(99, Math.max(42, baseRatio + bonus));
+    return {
+      title: isAr ? role.titleAr : role.title,
+      matchPct,
+      matched,
+      missing
+    };
+  });
+
+  // Smart next-best-action derived from current MySQL database state
+  const getSmartNextAction = () => {
+    if (!latestCvAudit) {
+      return {
+        title: isAr ? 'ارفع سيرتك الذاتية للتدقيق الذكي' : 'Audit Your Resume with AI',
+        desc: isAr
+          ? 'رفع ملف PDF يستخرج مهاراتك تلقائياً ويرفع مؤشر الموثوقية +12%.'
+          : 'Uploading your PDF extracts skills automatically and boosts Trust Index by +12%.',
+        btnLabel: isAr ? 'انتقل لتدقيق الـ CV' : 'Go to CV Audit',
+        target: 'profile'
+      };
+    }
+    if (totalVerifiedProofs === 0) {
+      return {
+        title: isAr ? 'وثّق شهاداتك ومشاريعك بملفات إثبات' : 'Attach Verification Proofs',
+        desc: isAr
+          ? 'إرفاق إفادة جامعية أو شهادة يرفع مؤشر الموثوقية لدى مسؤولي التوظيف.'
+          : 'Attaching a transcript or certificate elevates your Evidence Trust Index.',
+        btnLabel: isAr ? 'إضافة وثائق في البروفايل' : 'Add Proofs in Profile',
+        target: 'profile'
+      };
+    }
+    if (advSkillsCount < 2 && userSkills.length > 0) {
+      return {
+        title: isAr ? 'حدّث مستوى مهاراتك المتقنة إلى Advanced' : 'Upgrade Top Skills to Advanced',
+        desc: isAr
+          ? 'تحديد مهاراتك الأقوى بمستوى متقدم يعزز ترتيبك في مطابقة الوظائف.'
+          : 'Marking your strongest skills as Advanced boosts your Job Match ranking.',
+        btnLabel: isAr ? 'تحديث مستويات المهارات' : 'Update Skill Levels',
+        target: 'profile'
+      };
+    }
+    return {
+      title: isAr ? 'استكشف الوظائف المطابقة وابدأ مقابلة AI' : 'Explore Matched Jobs & AI Interview',
+      desc: isAr
+        ? `ملفك جاهز بنسبة ${liveReadinessScore}%! تصفح الوظائف المطابقة لمهاراتك الـ ${userSkills.length}.`
+        : `Your profile is ${liveReadinessScore}% ready! Browse roles matched to your ${userSkills.length} skills.`,
+      btnLabel: isAr ? 'عرض الوظائف المطابقة' : 'View Matched Jobs',
+      target: 'jobs'
+    };
+  };
+
+  const smartAction = getSmartNextAction();
 
   const handleVerifyMission = async () => {
     if (selectedOption === null || !aiInsights?.dailyMission) return;
@@ -374,8 +504,8 @@ function Dashboard({ onNavigate }) {
       setMissionStatus('idle');
       showToast(
         isAr
-          ? `إجابة صحيحة! تم حفظ +${earnedXp} نقطة XP وتحميل المهمة التالية!`
-          : `Correct! +${earnedXp} XP saved — Next AI Mission loaded!`
+          ? `إجابة صحيحة! تم حفظ +${earnedXp} نقطة XP في MySQL وتحميل المهمة التالية!`
+          : `Correct! +${earnedXp} XP saved to MySQL — Next AI Mission loaded!`
       );
     } catch {
       setMissionStatus('idle');
@@ -395,8 +525,8 @@ function Dashboard({ onNavigate }) {
       if (res.aiInsights) setAiInsights(res.aiInsights);
       showToast(
         isAr
-          ? `تمت إضافة "${skill.name}" إلى MySQL وإعادة حساب جاهزيتك!`
-          : `Added "${skill.name}" to MySQL & recalculated readiness!`
+          ? `تمت إضافة "${skill.name}" إلى MySQL ومزامنتها مع ملفك الشخصي!`
+          : `Added "${skill.name}" to MySQL & synced with your Profile!`
       );
     } catch (err) {
       showToast(err.message || (isAr ? 'تعذرت إضافة المهارة' : 'Could not add skill'));
@@ -409,7 +539,7 @@ function Dashboard({ onNavigate }) {
     return (
       <div className="dashboard-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
         <div className="dashboard-main-container">
-          <p style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+          <p className="dashboard-loading-text">
             {isAr
               ? 'جارٍ مزامنة مؤشراتك المهنية الحية من قاعدة بيانات MySQL...'
               : 'Syncing live career metrics from MySQL...'}
@@ -418,13 +548,6 @@ function Dashboard({ onNavigate }) {
       </div>
     );
   }
-
-  const activeMissionTopic =
-    isAr && translatedMission ? translatedMission.topic : aiInsights.dailyMission.topic;
-  const activeMissionQuestion =
-    isAr && translatedMission ? translatedMission.question : aiInsights.dailyMission.question;
-  const activeMissionOptions =
-    isAr && translatedMission ? translatedMission.options : aiInsights.dailyMission.options;
 
   return (
     <div className="dashboard-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
@@ -482,8 +605,8 @@ function Dashboard({ onNavigate }) {
               <Award size={15} />
               <span>
                 {isAr
-                  ? `${stats.achievementsCount} وثائق معتمدة`
-                  : `${stats.achievementsCount} Verified Proofs`}
+                  ? `${totalVerifiedProofs || stats.achievementsCount} وثائق معتمدة`
+                  : `${totalVerifiedProofs || stats.achievementsCount} Verified Proofs`}
               </span>
             </span>
 
@@ -498,197 +621,62 @@ function Dashboard({ onNavigate }) {
           </div>
         </section>
 
-        {/* Smart Application & Interview Pulse Strip */}
-        {(trackedJobs.length > 0 || activeJobInterview) && (
-          <section
-            style={{
-              background: '#FFFFFF',
-              border: '1.5px solid #E2E8F0',
-              borderRadius: 16,
-              padding: '14px 20px',
-              marginBottom: 18,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 12,
-              boxShadow: '0 4px 14px rgba(15, 23, 42, 0.03)'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: '#F3E8FF',
-                  color: '#6847F5',
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Briefcase size={19} />
-              </div>
-              <div>
-                <strong style={{ color: '#0F172A', fontSize: '0.92rem', display: 'block' }}>
-                  {isAr
-                    ? `نبض التقديمات: لديك ${trackedJobs.length} طلبات وظيفية مسجّلة في MySQL`
-                    : `Application Pulse: ${trackedJobs.length} Job Applications Tracked in MySQL`}
-                </strong>
-                <span style={{ color: '#64748B', fontSize: '0.82rem' }}>
-                  {activeJobInterview
-                    ? isAr
-                      ? `المقابلة النشطة حالياً: ${activeJobInterview.displayTitle || activeJobInterview.title} في ${activeJobInterview.company}`
-                      : `Active Tailored Interview: ${activeJobInterview.title} at ${activeJobInterview.company}`
-                    : isAr
-                    ? 'اختر أي وظيفة من صفحة الوظائف لتوليد CV وبدء مقابلة صوت وصورة مخصصة.'
-                    : 'Pick any tracked job to generate a tailored CV and launch a live Video + Voice interview.'}
-                </span>
-              </div>
+        {/* Live ATS Resume & Profile Sync Strip */}
+        <section className="dashboard-pulse-strip">
+          <div className="pulse-strip-left">
+            <div className="pulse-icon-box">
+              <FileText size={19} />
             </div>
+            <div>
+              <strong className="pulse-title">
+                {latestCvAudit
+                  ? isAr
+                    ? `حالة السيرة الذاتية (ATS): ${latestCvAudit.ats_score || latestCvAudit.atsScore || 85}/100 • ${latestCvAudit.file_name}`
+                    : `Live ATS Resume Status: ${latestCvAudit.ats_score || latestCvAudit.atsScore || 85}/100 • ${latestCvAudit.file_name}`
+                  : isAr
+                  ? `اكتمال الملف المهني: ${unifiedProfileStrength}% • لم يتم تدقيق CV بعد`
+                  : `Profile Strength: ${unifiedProfileStrength}% • No CV Audited Yet`}
+              </strong>
+              <span className="pulse-sub">
+                {latestCvAudit
+                  ? isAr
+                    ? 'متزامن لحظياً مع مهاراتك ونبذتك المهنية في صفحة Profile.'
+                    : 'Synced in real-time with your verified skills and AI Bio in Profile.'
+                  : isAr
+                  ? 'ارفع سيرتك الذاتية في صفحة Profile لاستخراج مهاراتك وإعادة صياغتها بمعايير ATS.'
+                  : 'Upload your resume in Profile to extract skills and generate a clean ATS CV.'}
+              </span>
+            </div>
+          </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {activeJobInterview && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('interviews')}
-                  style={{
-                    background: '#6847F5',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: 10,
-                    padding: '8px 14px',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6
-                  }}
-                >
-                  <Video size={14} />
-                  <span>{isAr ? 'أكمل المقابلة بالصوت والصورة' : 'Resume Video Interview'}</span>
-                </button>
-              )}
+          <div className="pulse-strip-actions">
+            {activeJobInterview && (
               <button
                 type="button"
-                onClick={() => onNavigate?.('jobs')}
-                style={{
-                  background: '#F8FAFC',
-                  color: '#1E293B',
-                  border: '1px solid #CBD5E1',
-                  borderRadius: 10,
-                  padding: '8px 14px',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
+                className="pulse-btn-primary"
+                onClick={() => onNavigate?.('interviews')}
               >
-                {isAr ? 'متابعة التقديمات والـ CV' : 'View Job Tracker & CV'}
+                <Video size={14} />
+                <span>{isAr ? 'أكمل المقابلة النشطة' : 'Resume Video Interview'}</span>
               </button>
-            </div>
-          </section>
-        )}
-
-        {/* Smart LinkedIn Career Advisor Card */}
-        {!portfolioPrefs.linkedinUrl && (
-          <section
-            style={{
-              background: 'linear-gradient(135deg, #EFF6FF 0%, #F5F3FF 100%)',
-              border: '1.5px solid #BFDBFE',
-              borderRadius: 16,
-              padding: '15px 20px',
-              marginBottom: 20,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 14
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 260 }}>
-              <div
-                style={{
-                  background: '#0A66C2',
-                  color: '#fff',
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  fontWeight: 800,
-                  fontSize: '1rem'
-                }}
-              >
-                in
-              </div>
-              <div>
-                <strong style={{ color: '#1E3A8A', fontSize: '0.94rem', display: 'block' }}>
-                  {isAr
-                    ? 'توصية المستشار المهني: أنشئ أو اربط حسابك على LinkedIn!'
-                    : 'AI Career Advisor: Create or Link Your LinkedIn Profile!'}
-                </strong>
-                <span style={{ color: '#475569', fontSize: '0.82rem' }}>
-                  {isAr
-                    ? 'إضافة رابط LinkedIn ترفع فرص استدعائك للمقابلات بنسبة 87% وتُدرج تلقائياً في سيرتك الذاتية المولّدة.'
-                    : 'Linking LinkedIn boosts recruiter callbacks by 87% and automatically embeds your profile URL on every tailored CV.'}
-                </span>
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleSaveLinkedinDashboard}
-              style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
+            )}
+            <button
+              type="button"
+              className="pulse-btn-outline"
+              onClick={() => onNavigate?.('profile')}
             >
-              <input
-                type="text"
-                dir="ltr"
-                value={linkedinInput}
-                onChange={(e) => setLinkedinInput(e.target.value)}
-                placeholder="https://linkedin.com/in/your-name"
-                style={{
-                  padding: '9px 12px',
-                  borderRadius: 10,
-                  border: '1.5px solid #93C5FD',
-                  fontSize: '0.84rem',
-                  minWidth: 215
-                }}
-              />
-              <button
-                type="submit"
-                style={{
-                  background: '#0A66C2',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 10,
-                  padding: '9px 14px',
-                  fontWeight: 700,
-                  fontSize: '0.83rem',
-                  cursor: 'pointer'
-                }}
-              >
-                {isAr ? 'حفظ وربط بالـ CV' : 'Save & Link to CV'}
-              </button>
-              <a
-                href="https://www.linkedin.com/signup"
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  color: '#0A66C2',
-                  fontSize: '0.81rem',
-                  fontWeight: 700,
-                  textDecoration: 'underline',
-                  padding: '0 6px'
-                }}
-              >
-                {isAr ? 'إنشاء حساب LinkedIn ↗' : 'Create LinkedIn ↗'}
-              </a>
-            </form>
-          </section>
-        )}
+              <span>
+                {latestCvAudit
+                  ? isAr
+                    ? 'تحديث أو إعادة صياغة الـ CV'
+                    : 'Enhance / Rewrite ATS CV'
+                  : isAr
+                  ? 'تدقيق الـ CV الآن'
+                  : 'Audit CV in Profile'}
+              </span>
+            </button>
+          </div>
+        </section>
 
         <section className="dashboard-stats-grid four-cols">
           <div className="stat-card">
@@ -697,7 +685,7 @@ function Dashboard({ onNavigate }) {
                 <Target size={22} />
               </div>
               <div>
-                <div className="stat-big-value">{aiInsights.readinessScore}%</div>
+                <div className="stat-big-value">{liveReadinessScore}%</div>
                 <div className="stat-label">
                   {isAr ? 'الجاهزية المهنية بالذكاء الاصطناعي' : 'AI Career Readiness'}
                 </div>
@@ -706,7 +694,7 @@ function Dashboard({ onNavigate }) {
             <div className="stat-progress-track">
               <div
                 className="stat-progress-fill"
-                style={{ width: `${aiInsights.readinessScore}%` }}
+                style={{ width: `${liveReadinessScore}%` }}
               ></div>
             </div>
           </div>
@@ -728,15 +716,15 @@ function Dashboard({ onNavigate }) {
                 </div>
                 <div className="stat-label">
                   {isAr
-                    ? `درجة الموثوقية: ${aiInsights.credibility.score}%`
-                    : `Trust Score: ${aiInsights.credibility.score}%`}
+                    ? `مؤشر الموثوقية: ${unifiedTrustIndex}%`
+                    : `Evidence Trust Index: ${unifiedTrustIndex}%`}
                 </div>
               </div>
             </div>
             <p className="stat-hint-text">
               {isAr
-                ? translateDynamicTextAr(aiInsights.credibility.advice)
-                : aiInsights.credibility.advice}
+                ? `${totalVerifiedProofs} وثائق إثبات مرفقة • اضغط لإضافة المزيد في البروفايل`
+                : `${totalVerifiedProofs} verified proof(s) attached • Click to manage in Profile`}
             </p>
           </div>
 
@@ -774,18 +762,127 @@ function Dashboard({ onNavigate }) {
                 <Briefcase size={22} />
               </div>
               <div>
-                <div className="stat-next-title">{aiInsights.coPilot.metricValue}</div>
+                <div className="stat-next-title">
+                  {liveRoleMatches[0]?.matchPct || aiInsights.coPilot.metricValue}%
+                </div>
                 <div className="stat-label">
-                  {isAr
-                    ? translateDynamicTextAr(aiInsights.coPilot.metricLabel)
-                    : aiInsights.coPilot.metricLabel}
+                  {isAr ? 'أعلى تطابق وظيفي لملفك' : 'Top Live Role Match'}
                 </div>
               </div>
             </div>
             <p className="stat-hint-text">
-              {isAr ? 'الوظيفة المستهدفة:' : 'Target:'}{' '}
-              <strong>{aiInsights.coPilot.matchedRole}</strong>
+              {isAr ? 'المسار:' : 'Role:'}{' '}
+              <strong>{liveRoleMatches[0]?.title || aiInsights.coPilot.matchedRole}</strong>
+              {trackedJobs.length > 0 ? ` (${trackedJobs.length})` : ''}
             </p>
+          </div>
+        </section>
+
+        {/* Live Role Match Radar & AI Next-Best-Action */}
+        <section className="dashboard-bottom-grid">
+          <div className="journey-card">
+            <div className="card-header-row">
+              <div>
+                <h2 className="section-card-title">
+                  {isAr
+                    ? 'رادار تطابق المسارات المهنية (Live Role Match)'
+                    : 'Live Career Role Match Radar'}
+                </h2>
+                <p className="chart-subtext">
+                  {isAr
+                    ? `محسوب مباشرة من مهاراتك الـ ${userSkills.length} المخزّنة في MySQL`
+                    : `Computed directly from your ${userSkills.length} verified skills in MySQL`}
+                </p>
+              </div>
+              <span className="in-progress-badge">
+                <Layers size={12} style={{ marginInlineEnd: 4 }} />
+                {isAr ? 'تحليل فوري' : 'Real-Time'}
+              </span>
+            </div>
+
+            <div className="role-radar-list">
+              {liveRoleMatches.map((role, idx) => (
+                <div key={idx} className="role-radar-card">
+                  <div className="role-radar-top">
+                    <strong>{role.title}</strong>
+                    <span className="role-radar-pct">{role.matchPct}%</span>
+                  </div>
+                  <div className="stat-progress-track">
+                    <div
+                      className="stat-progress-fill"
+                      style={{ width: `${role.matchPct}%` }}
+                    />
+                  </div>
+                  <div className="role-radar-meta">
+                    <span className="matched-pill">
+                      {isAr
+                        ? `مطابق (${role.matched.length}): ${role.matched.slice(0, 3).join('، ') || 'أساسي'}`
+                        : `Matched (${role.matched.length}): ${role.matched.slice(0, 3).join(', ') || 'Core'}`}
+                    </span>
+                    {role.missing.length > 0 && (
+                      <span className="missing-pill">
+                        {isAr
+                          ? `ينقصك: ${role.missing.slice(0, 2).join('، ')}`
+                          : `Gap: ${role.missing.slice(0, 2).join(', ')}`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="weekly-chart-card">
+            <div className="card-header-row">
+              <div>
+                <h2 className="section-card-title">
+                  {isAr ? 'الخطوة الذكية التالية وسجل الموثوقية' : 'AI Next-Best-Action & Proofs'}
+                </h2>
+                <p className="chart-subtext">
+                  {isAr
+                    ? 'توصية مخصصة لرفع جاهزيتك بناءً على حالة قاعدة البيانات'
+                    : 'Personalized recommendation based on your live database state'}
+                </p>
+              </div>
+              <span className="total-hours-tag">
+                {isAr ? `اكتمال ${unifiedProfileStrength}%` : `${unifiedProfileStrength}% Complete`}
+              </span>
+            </div>
+
+            <div className="next-action-highlight-box">
+              <div className="next-action-head">
+                <Sparkles size={17} color="#6847F5" />
+                <strong>{smartAction.title}</strong>
+              </div>
+              <p>{smartAction.desc}</p>
+              <button
+                type="button"
+                className="btn-continue-journey"
+                onClick={() => onNavigate?.(smartAction.target)}
+              >
+                <span>{smartAction.btnLabel}</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+
+            <div className="credentials-mini-summary">
+              <div className="cred-mini-item">
+                <GraduationCap size={16} color="#6847F5" />
+                <span>
+                  {isAr
+                    ? `${userEducations.length} مؤهلات جامعية مسجّلة`
+                    : `${userEducations.length} Academic Degree(s)`}
+                </span>
+              </div>
+              <div className="cred-mini-item">
+                <Award size={16} color="#16A34A" />
+                <span>
+                  {isAr
+                    ? `${userCredentials.length} شهادات ومشاريع (${totalVerifiedProofs} موثقة)`
+                    : `${userCredentials.length} Credentials (${totalVerifiedProofs} Verified)`}
+                </span>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -800,7 +897,7 @@ function Dashboard({ onNavigate }) {
                 </h2>
                 <p className="chart-subtext">
                   {isAr ? 'الموضوع:' : 'Topic:'}{' '}
-                  <strong>{activeMissionTopic}</strong>
+                  <strong>{aiInsights.dailyMission.topic}</strong>
                 </p>
               </div>
               <span className="in-progress-badge">
@@ -812,11 +909,11 @@ function Dashboard({ onNavigate }) {
 
             <div className="mission-question-box">
               <p className="mission-question-text">
-                {activeMissionQuestion}
+                {aiInsights.dailyMission.question}
               </p>
 
               <div className="mission-options-list">
-                {activeMissionOptions.map((opt, idx) => (
+                {aiInsights.dailyMission.options.map((opt, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -992,10 +1089,7 @@ function Dashboard({ onNavigate }) {
                     : `Live Session Timer: ${formatTimer(sessionSeconds)} (syncs every 1m to MySQL)`}
                 </p>
               </div>
-              <span
-                className="total-hours-tag"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-              >
+              <span className="total-hours-tag inline-clock-tag">
                 <Clock size={13} />
                 <span>
                   {isAr
@@ -1033,9 +1127,16 @@ function Dashboard({ onNavigate }) {
 
           <div className="journey-card">
             <div className="card-header-row">
-              <h2 className="section-card-title">
-                {isAr ? 'شجرة مهاراتك المتتبعة' : 'Your Tracked Skill Tree'}
-              </h2>
+              <div>
+                <h2 className="section-card-title">
+                  {isAr ? 'شجرة مهاراتك المتتبعة' : 'Your Tracked Skill Tree'}
+                </h2>
+                <p className="chart-subtext">
+                  {isAr
+                    ? `${userSkills.length} مهارة مسجّلة في MySQL (${advSkillsCount} متقدم)`
+                    : `${userSkills.length} skills synced from MySQL (${advSkillsCount} Advanced)`}
+                </p>
+              </div>
               <button
                 type="button"
                 className="shortcut-pill-btn"
@@ -1045,14 +1146,18 @@ function Dashboard({ onNavigate }) {
               </button>
             </div>
 
-            {userSkills.length > 0 ? (
+            {sortedTrackedSkills.length > 0 ? (
               <div className="skills-chips-list">
-                {userSkills.map((skill) => (
+                {sortedTrackedSkills.map((skill) => (
                   <span
                     key={skill.id || skill.name}
-                    className="dashboard-skill-chip"
+                    className={`dashboard-skill-chip ${skill.pinned ? 'is-pinned' : ''}`}
                   >
-                    <CheckCircle2 size={13} color="#16A34A" />
+                    {skill.pinned ? (
+                      <Pin size={12} color="#6847F5" />
+                    ) : (
+                      <CheckCircle2 size={13} color="#16A34A" />
+                    )}
                     <span>{skill.name}</span> •{' '}
                     <strong>
                       {isAr ? LEVEL_LABELS_AR[skill.level] || skill.level : skill.level}

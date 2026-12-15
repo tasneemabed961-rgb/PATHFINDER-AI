@@ -30,7 +30,9 @@ import {
   updateProfileApi,
   getAssessmentsApi,
   getInterviewsApi,
-  getRoadmapApi
+  getRoadmapApi,
+  getPortfolioApi,
+  savePortfolioApi
 } from '../../utils/api';
 import { useLanguage } from '../../utils/i18n';
 import './Settings.css';
@@ -105,7 +107,7 @@ function Settings({ onNavigate }) {
         };
       }
     } catch {
-      // ignore
+      // Fallback defaults
     }
     return {
       shareAssessmentResults: false,
@@ -157,8 +159,9 @@ function Settings({ onNavigate }) {
       getProfileApi(),
       getAssessmentsApi(),
       getInterviewsApi(),
-      getRoadmapApi()
-    ]).then(([profRes, assessRes, intRes, roadRes]) => {
+      getRoadmapApi(),
+      getPortfolioApi()
+    ]).then(([profRes, assessRes, intRes, roadRes, portRes]) => {
       if (profRes.status === 'fulfilled' && profRes.value?.user) {
         const u = profRes.value.user;
         setUserProfile(u);
@@ -171,6 +174,14 @@ function Settings({ onNavigate }) {
           bio: u.bio || ''
         });
       }
+      if (portRes.status === 'fulfilled' && portRes.value?.portfolio) {
+        setPortfolioPrefs((prev) => {
+          const merged = { ...prev, ...portRes.value.portfolio };
+          localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        });
+      }
+
       const examsPassed =
         assessRes.status === 'fulfilled' ? Number(assessRes.value?.summary?.totalPassed || 0) : 0;
       const examAvg =
@@ -193,7 +204,7 @@ function Settings({ onNavigate }) {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
-      // ignore
+      // Ignore storage error
     }
   }, [settings]);
 
@@ -201,13 +212,36 @@ function Settings({ onNavigate }) {
     try {
       localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioPrefs));
     } catch {
-      // ignore
+      // Ignore storage error
     }
   }, [portfolioPrefs]);
 
   const triggerToast = (msg) => {
     setSaveBanner(msg);
     setTimeout(() => setSaveBanner(''), 3000);
+  };
+
+  const handleTogglePortfolioPublic = async (checked) => {
+    const updatedPortfolio = { ...portfolioPrefs, isPublic: checked };
+    setPortfolioPrefs(updatedPortfolio);
+    localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(updatedPortfolio));
+
+    triggerToast(
+      checked
+        ? isAr
+          ? 'الملف المهني الرقمي أصبح عاماً الآن!'
+          : 'Digital Portfolio is now Public!'
+        : isAr
+        ? 'تم ضبط الملف المهني الرقمي كخاص.'
+        : 'Digital Portfolio set to Private.'
+    );
+
+    const token = localStorage.getItem('pathfinder_token');
+    if (token) {
+      savePortfolioApi(updatedPortfolio).catch((err) =>
+        console.error('MySQL portfolio visibility sync warning:', err)
+      );
+    }
   };
 
   const securityScore = useMemo(() => {
@@ -919,18 +953,7 @@ function Settings({ onNavigate }) {
                       <input
                         type="checkbox"
                         checked={portfolioPrefs.isPublic}
-                        onChange={(e) => {
-                          setPortfolioPrefs({ ...portfolioPrefs, isPublic: e.target.checked });
-                          triggerToast(
-                            e.target.checked
-                              ? isAr
-                                ? 'الملف المهني الرقمي أصبح عاماً الآن!'
-                                : 'Digital Portfolio is now Public!'
-                              : isAr
-                              ? 'تم ضبط الملف المهني الرقمي كخاص.'
-                              : 'Digital Portfolio set to Private.'
-                          );
-                        }}
+                        onChange={(e) => handleTogglePortfolioPublic(e.target.checked)}
                       />
                       <span className="st-slider" />
                     </label>

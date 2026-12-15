@@ -66,6 +66,52 @@ const DOMAIN_BENCHMARKS = {
       }
     ]
   },
+  'Software Engineering': {
+    topRole: 'Full-Stack Software Engineer',
+    inDemandSkills: [
+      { name: 'Docker & CI/CD', impact: 12, tag: 'High Demand' },
+      { name: 'Automated Testing (Jest)', impact: 10, tag: 'Code Quality' },
+      { name: 'System Architecture', impact: 11, tag: 'Core Edge' },
+      { name: 'TypeScript', impact: 11, tag: 'Industry Standard' }
+    ],
+    missions: [
+      {
+        topic: 'Software Architecture',
+        question:
+          'Why is separating route definitions, business controllers, and database queries (MVC/Layered pattern) essential in Node.js?',
+        options: [
+          'It improves maintainability, unit testing, and code reuse across endpoints',
+          'It forces MySQL to run without primary keys',
+          'It disables CORS headers automatically'
+        ],
+        correctIndex: 0,
+        xpReward: 15
+      }
+    ]
+  },
+  Cybersecurity: {
+    topRole: 'SOC & Network Security Analyst',
+    inDemandSkills: [
+      { name: 'SIEM & Log Analysis', impact: 13, tag: 'High Demand' },
+      { name: 'Penetration Testing', impact: 12, tag: 'Security Core' },
+      { name: 'Linux Hardening', impact: 10, tag: 'Infrastructure' },
+      { name: 'Zero-Trust Networking', impact: 11, tag: 'Enterprise' }
+    ],
+    missions: [
+      {
+        topic: 'Application Security',
+        question:
+          'Which HTTP security practice protects JWT tokens from Cross-Site Scripting (XSS) theft in web applications?',
+        options: [
+          'Storing session tokens in HttpOnly, Secure cookies and sanitizing user inputs',
+          'Logging tokens inside console.log on every page load',
+          'Sending passwords inside URL query strings'
+        ],
+        correctIndex: 0,
+        xpReward: 15
+      }
+    ]
+  },
   'Data Science & AI': {
     topRole: 'Applied Machine Learning Engineer',
     inDemandSkills: [
@@ -139,7 +185,7 @@ const DOMAIN_BENCHMARKS = {
 };
 
 // ★ Compute 100% dynamic AI Career Intelligence from actual MySQL tables
-const buildAiCareerInsights = (userProfile, weeklyActivity) => {
+const buildAiCareerInsights = (userProfile, weeklyActivity, latestCvAudit = null) => {
   const skills = userProfile.skills || [];
   const credentials = userProfile.credentials || [];
   const educations = userProfile.educations || [];
@@ -151,32 +197,39 @@ const buildAiCareerInsights = (userProfile, weeklyActivity) => {
   const levelWeights = { Beginner: 7, Intermediate: 13, Advanced: 19 };
   const skillPoints = skills.reduce((acc, s) => acc + (levelWeights[s.level] || 8), 0);
   const proofPoints = credentials.length * 9 + educations.length * 8;
+  const cvBonus = latestCvAudit ? 8 : 0;
   const totalXp = weeklyActivity.reduce((sum, item) => sum + (item.xp || 0), 0);
   const totalTasksCompleted = weeklyActivity.reduce((sum, item) => sum + (item.tasks || 0), 0);
   const xpPoints = Math.min(15, Math.floor(totalXp / 10));
 
-  const readinessScore = Math.min(100, skillPoints + proofPoints + xpPoints);
+  const readinessScore = Math.min(100, skillPoints + proofPoints + xpPoints + cvBonus);
   const percentileBeat = Math.min(98, Math.round(readinessScore * 0.92));
   const topBracket = Math.max(2, 100 - percentileBeat);
 
-  const totalProofs = credentials.length + educations.length;
-  const credibilityRatio =
-    skills.length === 0
-      ? totalProofs > 0
-        ? 50
-        : 0
-      : Math.min(100, Math.round(((totalProofs * 1.5) / skills.length) * 100));
+  const credProofCount = credentials.filter((c) => Boolean(c.proofFile)).length;
+  const eduProofCount = educations.filter((e) => Boolean(e.proofFile)).length;
+  const totalVerifiedFiles = credProofCount + eduProofCount;
+  const totalProofs = totalVerifiedFiles > 0 ? totalVerifiedFiles : credentials.length + educations.length;
 
-  let trustBadge = 'Unverified Starter';
+  const credibilityRatio = Math.min(
+    100,
+    20 +
+      credProofCount * 22 +
+      eduProofCount * 15 +
+      skills.filter((s) => s.verifiedBy).length * 8 +
+      (latestCvAudit ? 12 : 0)
+  );
+
+  let trustBadge = 'Rising Talent';
   let trustAdvice =
     skills.length === 0
       ? 'Add your skills and academic/work proofs in Profile to activate your Trust Score.'
-      : `You have ${skills.length} listed skills and ${totalProofs} proofs. Add certificates or projects in Profile to boost recruiter trust.`;
+      : `You have ${skills.length} listed skills and ${totalProofs} proofs. Attach certificates in Profile to boost recruiter trust.`;
 
   if (credibilityRatio >= 75 && totalProofs > 0) {
     trustBadge = 'Verified Builder';
     trustAdvice = `All ${totalProofs} verified credentials strongly back your ${skills.length} tracked skills.`;
-  } else if (credibilityRatio >= 35 && totalProofs > 0) {
+  } else if (credibilityRatio >= 40 && totalProofs > 0) {
     trustBadge = 'Rising Talent';
     trustAdvice = `${totalProofs} proof(s) verified—add 1 more certification to reach Verified Builder status.`;
   }
@@ -268,6 +321,17 @@ export const getDashboardSummary = async (req, res) => {
       [userId]
     );
 
+    let latestCvAudit = null;
+    try {
+      const [cvRows] = await pool.query(
+        'SELECT id, file_name, ats_score, created_at FROM cv_audits WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+        [userId]
+      );
+      if (cvRows.length > 0) latestCvAudit = cvRows[0];
+    } catch {
+      // Safe fallback if cv_audits has no rows yet
+    }
+
     const dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const sortedActivity = dayOrder.map((d) => {
       const found = activityRows.find((r) => r.day === d);
@@ -296,10 +360,11 @@ export const getDashboardSummary = async (req, res) => {
     const achievementsCount =
       (userProfile.credentials?.length || 0) + (userProfile.educations?.length || 0);
 
-    const aiInsights = buildAiCareerInsights(userProfile, weeklyActivity);
+    const aiInsights = buildAiCareerInsights(userProfile, weeklyActivity, latestCvAudit);
 
     res.status(200).json({
       user: userProfile,
+      latestCvAudit,
       stats: {
         skillProgress: aiInsights.readinessScore,
         learningStreak: activeDaysCount,
@@ -317,7 +382,6 @@ export const getDashboardSummary = async (req, res) => {
 
 // ==========================================
 // 3. COMPLETE MICRO-MISSION (POST /api/dashboard/mission)
-//    ★ Logs ONLY real XP & task count (no fake minutes)
 // ==========================================
 export const completeDailyMission = async (req, res) => {
   const userId = req.user.id;
@@ -344,7 +408,6 @@ export const completeDailyMission = async (req, res) => {
 
 // ==========================================
 // 4. REAL-TIME ACTIVE STUDY TIME TRACKER (POST /api/dashboard/track-time)
-//    ★ Records exact real minutes spent on the platform per weekday
 // ==========================================
 export const trackActiveTime = async (req, res) => {
   const userId = req.user.id;
@@ -381,7 +444,6 @@ export const addSimulatedSkill = async (req, res) => {
   }
 
   try {
-    // ★ Inspect actual columns of user_skills table
     const [columns] = await pool.query('SHOW COLUMNS FROM user_skills');
     const colNames = columns.map((c) => c.Field);
 

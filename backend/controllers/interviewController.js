@@ -3,7 +3,6 @@
 // ==========================================
 import pool from '../config/db.js';
 
-// Helper: Fetch all saved interview sessions & stats for user
 const fetchUserInterviews = async (userId) => {
   const [rows] = await pool.query(
     `SELECT specialization, interview_type, mode, question_index, question_text,
@@ -93,6 +92,7 @@ export const submitInterviewAnswer = async (req, res) => {
   const {
     specialization,
     interviewType,
+    isVideoMode,
     mode,
     questionIndex,
     questionText,
@@ -110,6 +110,7 @@ export const submitInterviewAnswer = async (req, res) => {
     return res.status(400).json({ message: 'Missing required interview fields.' });
   }
 
+  const dbInterviewType = interviewType === 'video' ? 'voice' : interviewType;
   const passedFlag = passed ? 1 : 0;
 
   try {
@@ -132,7 +133,7 @@ export const submitInterviewAnswer = async (req, res) => {
       [
         userId,
         specialization,
-        interviewType,
+        dbInterviewType,
         mode,
         Number(questionIndex),
         questionText || '',
@@ -150,7 +151,7 @@ export const submitInterviewAnswer = async (req, res) => {
     let xpAwarded = 0;
 
     if (passed) {
-      xpAwarded = interviewType === 'voice' ? 20 : 15;
+      xpAwarded = isVideoMode || interviewType === 'video' ? 25 : dbInterviewType === 'voice' ? 20 : 15;
       const daysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const todayName = daysMap[new Date().getDay()];
 

@@ -5,7 +5,6 @@ import pool from '../config/db.js';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'];
 
-// Helper: Fetch structured assessment progress from MySQL
 const fetchUserAssessments = async (userId) => {
   const [rows] = await pool.query(
     `SELECT specialization, level_name, challenge_title, score, passed, attempts, updated_at
@@ -77,7 +76,7 @@ export const getAssessmentProgress = async (req, res) => {
 };
 
 // ==========================================
-// 3. SUBMIT EXAM RESULT & AUTO-UPGRADE SKILLS (POST /api/assessments/submit)
+// 3. SUBMIT EXAM RESULT & VERIFY SPECIFIC SKILL (POST /api/assessments/submit)
 // ==========================================
 export const submitAssessmentResult = async (req, res) => {
   const userId = req.user.id;
@@ -89,6 +88,7 @@ export const submitAssessmentResult = async (req, res) => {
     score,
     success,
     submittedAnswer,
+    targetSkillName,
     relatedSkills
   } = req.body;
 
@@ -100,7 +100,6 @@ export const submitAssessmentResult = async (req, res) => {
   const passedFlag = success ? 1 : 0;
 
   try {
-    // 1. Save or update level attempt & keep highest score in MySQL
     await pool.query(
       `INSERT INTO user_assessments
          (user_id, specialization, level_name, challenge_title, score, passed, attempts, submitted_answer)
@@ -124,9 +123,9 @@ export const submitAssessmentResult = async (req, res) => {
 
     let xpAwarded = 0;
     let upgradedSkills = [];
+    let issuedBadge = null;
 
     if (success) {
-      // 2. Reward XP & log completed task in Dashboard activity log
       xpAwarded = levelName === 'Expert' ? 50 : levelName === 'Advanced' ? 35 : 25;
       const daysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const todayName = daysMap[new Date().getDay()];
@@ -140,50 +139,101 @@ export const submitAssessmentResult = async (req, res) => {
         [userId, todayName, xpAwarded]
       );
 
-      // 3. Auto-upgrade user's skill proficiency in MySQL user_skills table
-      const boostAmount = levelName === 'Expert' ? 15 : levelName === 'Advanced' ? 12 : 8;
-      const targetSkills = Array.isArray(relatedSkills) && relatedSkills.length > 0
-        ? relatedSkills.slice(0, 2)
-        : [displayTitle || specialization];
+      const [skillCols] = await pool.query('SHOW COLUMNS FROM user_skills');
+      const skillColNames = skillCols.map((c) => c.Field);
+      const nameCol = skillColNames.includes('skill_name') ? 'skill_name' : 'name';
+      const levelCol = skillColNames.find((c) => ['level', 'skill_level'].includes(c));
+      const verifiedCol = skillColNames.includes('verified_by') ? 'verified_by' : null;
+
+      const targetTier =
+        levelName === 'Expert' || levelName === 'Advanced'
+          ? 'Advanced'
+          : levelName === 'Intermediate'
+            ? 'Intermediate'
+            : 'Beginner';
+
+      const tierRank = { Beginner: 1, Intermediate: 2, Advanced: 3 };
+
+      const targetSkills = targetSkillName
+        ? [targetSkillName]
+        : Array.isArray(relatedSkills) && relatedSkills.length > 0
+          ? relatedSkills.slice(0, 2)
+          : [displayTitle || specialization];
 
       for (const skillName of targetSkills) {
         if (!skillName) continue;
         const [existingSkill] = await pool.query(
-          'SELECT id, proficiency_level FROM user_skills WHERE user_id = ? AND LOWER(skill_name) = LOWER(?)',
+          `SELECT id${levelCol ? `, ${levelCol} AS currentLevel` : ''} FROM user_skills WHERE user_id = ? AND LOWER(${nameCol}) = LOWER(?)`,
           [userId, skillName]
         );
 
         if (existingSkill.length > 0) {
-          const newLevel = Math.min(100, Number(existingSkill[0].proficiency_level || 50) + boostAmount);
-          await pool.query(
-            'UPDATE user_skills SET proficiency_level = ? WHERE id = ?',
-            [newLevel, existingSkill[0].id]
-          );
-          upgradedSkills.push({ name: skillName, level: newLevel });
+          const currentTier = existingSkill[0].currentLevel || 'Beginner';
+          const nextTier =
+            (tierRank[targetTier] || 1) > (tierRank[currentTier] || 1) ? targetTier : currentTier;
+
+          if (levelCol && verifiedCol) {
+            await pool.query(
+              `UPDATE user_skills SET ${levelCol} = ?, ${verifiedCol} = 'PATHFINDER Assessment' WHERE id = ?`,
+              [nextTier, existingSkill[0].id]
+            );
+          } else if (levelCol) {
+            await pool.query(
+              `UPDATE user_skills SET ${levelCol} = ? WHERE id = ?`,
+              [nextTier, existingSkill[0].id]
+            );
+          }
+          upgradedSkills.push({ name: skillName, level: nextTier, verified: true });
         } else {
-          const initialProficiency = Math.min(100, Math.max(65, numericScore));
-          await pool.query(
-            'INSERT INTO user_skills (user_id, skill_name, proficiency_level) VALUES (?, ?, ?)',
-            [userId, skillName, initialProficiency]
-          );
-          upgradedSkills.push({ name: skillName, level: initialProficiency });
+          if (levelCol && verifiedCol) {
+            await pool.query(
+              `INSERT INTO user_skills (user_id, ${nameCol}, ${levelCol}, ${verifiedCol}) VALUES (?, ?, ?, 'PATHFINDER Assessment')`,
+              [userId, skillName, targetTier]
+            );
+          } else if (levelCol) {
+            await pool.query(
+              `INSERT INTO user_skills (user_id, ${nameCol}, ${levelCol}) VALUES (?, ?, ?)`,
+              [userId, skillName, targetTier]
+            );
+          } else {
+            await pool.query(
+              `INSERT INTO user_skills (user_id, ${nameCol}) VALUES (?, ?)`,
+              [userId, skillName]
+            );
+          }
+          upgradedSkills.push({ name: skillName, level: targetTier, verified: true });
         }
       }
 
-      // 4. Auto-issue verified credential badge when passing Advanced or Expert
       if (levelName === 'Advanced' || levelName === 'Expert') {
-        const badgeTitle = `${displayTitle || specialization} — ${levelName} Verified`;
+        const subjectLabel = targetSkillName || displayTitle || specialization;
+        const badgeTitle = `${subjectLabel} — ${levelName} Verified`;
+        const [credCols] = await pool.query('SHOW COLUMNS FROM user_credentials');
+        const credColNames = credCols.map((c) => c.Field);
+        const typeCol = credColNames.includes('credential_type') ? 'credential_type' : 'type';
+        const dateCol = credColNames.includes('issue_date') ? 'issue_date' : 'date';
+        const proofCol = credColNames.includes('proof_file') ? 'proof_file' : null;
+
         const [existingCred] = await pool.query(
           'SELECT id FROM user_credentials WHERE user_id = ? AND title = ?',
           [userId, badgeTitle]
         );
 
         if (existingCred.length === 0) {
-          await pool.query(
-            `INSERT INTO user_credentials (user_id, title, issuer, credential_type, issue_date)
-             VALUES (?, ?, 'PATHFINDER AI Assessment Engine', 'Certification', CURDATE())`,
-            [userId, badgeTitle]
-          );
+          if (proofCol) {
+            await pool.query(
+              `INSERT INTO user_credentials (user_id, title, issuer, ${typeCol}, ${dateCol}, ${proofCol})
+               VALUES (?, ?, 'PATHFINDER AI Assessment Engine', 'Certification', CURDATE(), 'verified://assessment-badge')`,
+              [userId, badgeTitle]
+            );
+          } else {
+            await pool.query(
+              `INSERT INTO user_credentials (user_id, title, issuer, ${typeCol}, ${dateCol})
+               VALUES (?, ?, 'PATHFINDER AI Assessment Engine', 'Certification', CURDATE())`,
+              [userId, badgeTitle]
+            );
+          }
+          issuedBadge = badgeTitle;
         }
       }
     }
@@ -193,7 +243,8 @@ export const submitAssessmentResult = async (req, res) => {
     res.status(200).json({
       ...updatedProgress,
       xpAwarded,
-      upgradedSkills
+      upgradedSkills,
+      issuedBadge
     });
   } catch (error) {
     res.status(500).json({

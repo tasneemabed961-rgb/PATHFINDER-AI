@@ -33,29 +33,6 @@ import './LearningRoadmap.css';
 
 const REQUIRED_WATCH_SECONDS = 30;
 
-async function translateRoadmapTextAr(text) {
-  if (!text) return '';
-  const key = `pf_rm_ar_${text}`;
-  const cached = sessionStorage.getItem(key);
-  if (cached) return cached;
-
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const translated = Array.isArray(data?.[0])
-      ? data[0].map((part) => part[0]).join('')
-      : text;
-    if (translated) {
-      sessionStorage.setItem(key, translated);
-      return translated;
-    }
-  } catch {
-    // Fallback to original text
-  }
-  return text;
-}
-
 const STATIC_ROADMAP_TRACKS = {
   sql: {
     id: 'sql',
@@ -691,7 +668,7 @@ function LearningRoadmap({ onNavigate }) {
   const [openedResources, setOpenedResources] = useState({});
   const [activeWatchKey, setActiveWatchKey] = useState(null);
   const [validationAlert, setValidationAlert] = useState('');
-  const [translatedTrackContent, setTranslatedTrackContent] = useState(null);
+  const [syncNotice, setSyncNotice] = useState('');
 
   useEffect(() => {
     if (!activeWatchKey) return;
@@ -790,47 +767,6 @@ function LearningRoadmap({ onNavigate }) {
   const activeDayObj =
     currentTrack.days.find((d) => d.day === selectedDayNum) || currentTrack.days[0];
 
-  // Auto-translate active track & day content when Arabic is active
-  useEffect(() => {
-    if (!isAr || !currentTrack || !activeDayObj) {
-      setTranslatedTrackContent(null);
-      return;
-    }
-
-    let cancelled = false;
-    Promise.all([
-      translateRoadmapTextAr(currentTrack.title),
-      translateRoadmapTextAr(currentTrack.description),
-      Promise.all(currentTrack.days.map((d) => translateRoadmapTextAr(d.title))),
-      translateRoadmapTextAr(activeDayObj.summary),
-      translateRoadmapTextAr(activeDayObj.task),
-      activeDayObj.checkpoint
-        ? translateRoadmapTextAr(activeDayObj.checkpoint.question)
-        : Promise.resolve(''),
-      activeDayObj.checkpoint
-        ? Promise.all(activeDayObj.checkpoint.options.map((o) => translateRoadmapTextAr(o)))
-        : Promise.resolve([]),
-      aiGapInsight.reason ? translateRoadmapTextAr(aiGapInsight.reason) : Promise.resolve('')
-    ]).then(([trackTitleAr, trackDescAr, dayTitlesAr, summaryAr, taskAr, cpQAr, cpOptsAr, reasonAr]) => {
-      if (!cancelled) {
-        setTranslatedTrackContent({
-          trackTitle: trackTitleAr,
-          trackDesc: trackDescAr,
-          dayTitles: dayTitlesAr,
-          summary: summaryAr,
-          task: taskAr,
-          checkpointQuestion: cpQAr,
-          checkpointOptions: cpOptsAr,
-          reason: reasonAr
-        });
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAr, currentTrack.id, selectedDayNum, aiGapInsight.reason]);
-
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
@@ -841,6 +777,7 @@ function LearningRoadmap({ onNavigate }) {
 
   const handleSelectTrack = (trackId) => {
     setValidationAlert('');
+    setSyncNotice('');
     setActiveWatchKey(null);
     setSavedState((prev) => ({
       ...prev,
@@ -850,6 +787,7 @@ function LearningRoadmap({ onNavigate }) {
 
   const handleSelectDay = (dayNum) => {
     setValidationAlert('');
+    setSyncNotice('');
     setActiveWatchKey(null);
     setSavedState((prev) => ({
       ...prev,
@@ -890,7 +828,7 @@ function LearningRoadmap({ onNavigate }) {
     }));
   };
 
-  const handleToggleDayComplete = (dayNum, event) => {
+  const handleToggleDayComplete = async (dayNum, event) => {
     if (event) event.stopPropagation();
 
     const exists = completedDays.includes(dayNum);
@@ -907,7 +845,7 @@ function LearningRoadmap({ onNavigate }) {
         handleSelectDay(dayNum);
         setValidationAlert(
           isAr
-            ? `الخطوة 1 مطلوبة: افتح أي درس أو مصدر تعليمي على اليسار وادرس لمدة ${REQUIRED_WATCH_SECONDS} ثانية على الأقل (${secondsSpent}ث / ${REQUIRED_WATCH_SECONDS}ث مكتملة).`
+            ? `الخطوة 1 مطلوبة: افتح أي درس أو مصدر تعليمي وادرس لمدة ${REQUIRED_WATCH_SECONDS} ثانية على الأقل (${secondsSpent}ث / ${REQUIRED_WATCH_SECONDS}ث مكتملة).`
             : `Step 1 Required: Open any lesson/video on the right and study for at least ${REQUIRED_WATCH_SECONDS}s (${secondsSpent}s / ${REQUIRED_WATCH_SECONDS}s completed).`
         );
         return;
@@ -958,17 +896,29 @@ function LearningRoadmap({ onNavigate }) {
 
     const token = localStorage.getItem('pathfinder_token');
     if (token) {
-      saveRoadmapApi({
-        trackId: activeTrackId,
-        completedDays: updatedCompleted,
-        selectedDay: nextSelected,
-        dayCompletedJustNow: !exists
-      }).catch(() => {});
+      try {
+        const res = await saveRoadmapApi({
+          trackId: activeTrackId,
+          completedDays: updatedCompleted,
+          selectedDay: nextSelected,
+          dayCompletedJustNow: !exists
+        });
+        if (!exists && res?.xpAwarded > 0) {
+          setSyncNotice(
+            isAr
+              ? `تم إتمام اليوم ${dayNum} ومزامنة +${res.xpAwarded} XP و 15 دقيقة دراسة مع MySQL!`
+              : `Day ${dayNum} verified & synced (+${res.xpAwarded} XP + 15 study mins saved to MySQL)!`
+          );
+        }
+      } catch {
+        // silent fallback
+      }
     }
   };
 
   const handleResetTrack = () => {
     setValidationAlert('');
+    setSyncNotice('');
     setActiveWatchKey(null);
     setSavedState((prev) => ({
       ...prev,
@@ -1033,27 +983,6 @@ function LearningRoadmap({ onNavigate }) {
     }
   };
 
-  const activeTrackTitle =
-    isAr && translatedTrackContent ? translatedTrackContent.trackTitle : currentTrack.title;
-  const activeTrackDesc =
-    isAr && translatedTrackContent ? translatedTrackContent.trackDesc : currentTrack.description;
-  const activeDayTitle =
-    isAr && translatedTrackContent?.dayTitles?.[activeDayObj.day - 1]
-      ? translatedTrackContent.dayTitles[activeDayObj.day - 1]
-      : activeDayObj.title;
-  const activeDaySummary =
-    isAr && translatedTrackContent ? translatedTrackContent.summary : activeDayObj.summary;
-  const activeDayTask =
-    isAr && translatedTrackContent ? translatedTrackContent.task : activeDayObj.task;
-  const activeCpQuestion =
-    isAr && translatedTrackContent?.checkpointQuestion
-      ? translatedTrackContent.checkpointQuestion
-      : activeDayObj.checkpoint?.question;
-  const activeCpOptions =
-    isAr && translatedTrackContent?.checkpointOptions?.length
-      ? translatedTrackContent.checkpointOptions
-      : activeDayObj.checkpoint?.options || [];
-
   return (
     <div className="roadmap-page-wrapper" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="rm-bg-glow rm-glow-1" />
@@ -1088,11 +1017,8 @@ function LearningRoadmap({ onNavigate }) {
                   )}
                 </h1>
                 <p className="rm-page-subtitle">
-                  {isAr
-                    ? translatedTrackContent?.reason ||
-                      `خطط دراسية مخصصة لمدة 7 أيام لتخصص ${domain.displayTitle || domain.title} مع مساقات معتمدة.`
-                    : aiGapInsight.reason ||
-                      `Personalized 7-day study sprints tailored to ${domain.displayTitle || domain.title} with verified courses.`}
+                  {aiGapInsight.reason ||
+                    `Personalized 7-day study sprints tailored to ${domain.displayTitle || domain.title} with verified courses.`}
                 </p>
               </div>
             </div>
@@ -1175,10 +1101,10 @@ function LearningRoadmap({ onNavigate }) {
               <span className="rm-plan-tag">{currentTrack.tag}</span>
               <h2 className="rm-plan-heading">
                 {isAr
-                  ? `خطتك الدراسية لـ 7 أيام – ${activeTrackTitle}`
+                  ? `خطتك الدراسية لـ 7 أيام – ${currentTrack.title}`
                   : `Your 7-Day Learning Plan – ${currentTrack.title}`}
               </h2>
-              <p className="rm-plan-desc">{activeTrackDesc}</p>
+              <p className="rm-plan-desc">{currentTrack.description}</p>
             </div>
 
             <div className="rm-plan-meta-pill">
@@ -1190,13 +1116,9 @@ function LearningRoadmap({ onNavigate }) {
           <div className="rm-main-grid">
             <div className="rm-days-column">
               <div className="rm-days-list">
-                {currentTrack.days.map((item, idx) => {
+                {currentTrack.days.map((item) => {
                   const isDone = completedDays.includes(item.day);
                   const isSelected = item.day === selectedDayNum;
-                  const itemTitle =
-                    isAr && translatedTrackContent?.dayTitles?.[idx]
-                      ? translatedTrackContent.dayTitles[idx]
-                      : item.title;
 
                   return (
                     <div
@@ -1227,7 +1149,7 @@ function LearningRoadmap({ onNavigate }) {
                         <span className="rm-day-number">
                           {isAr ? `اليوم ${item.day}` : `Day ${item.day}`}
                         </span>
-                        <strong className="rm-day-title">{itemTitle}</strong>
+                        <strong className="rm-day-title">{item.title}</strong>
                       </div>
 
                       <div className="rm-day-right">
@@ -1252,7 +1174,7 @@ function LearningRoadmap({ onNavigate }) {
                         ? `تركيز اليوم ${activeDayObj.day} · ${activeDayObj.duration}`
                         : `DAY ${activeDayObj.day} FOCUS · ${activeDayObj.duration}`}
                     </span>
-                    <h3>{activeDayTitle}</h3>
+                    <h3>{activeDayObj.title}</h3>
                   </div>
 
                   <button
@@ -1296,11 +1218,28 @@ function LearningRoadmap({ onNavigate }) {
                   </div>
                 )}
 
-                <p className="rm-detail-summary">{activeDaySummary}</p>
+                {syncNotice && (
+                  <div
+                    style={{
+                      background: '#ECFDF5',
+                      border: '1px solid #10B981',
+                      color: '#065F46',
+                      padding: '10px 13px',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      marginBottom: '12px'
+                    }}
+                  >
+                    {syncNotice}
+                  </div>
+                )}
+
+                <p className="rm-detail-summary">{activeDayObj.summary}</p>
 
                 <div className="rm-daily-task-box">
                   <strong>{isAr ? 'مهمة اليوم العملية:' : "Today's Action Task:"}</strong>
-                  <span>{activeDayTask}</span>
+                  <span>{activeDayObj.task}</span>
                 </div>
 
                 <div
@@ -1374,7 +1313,7 @@ function LearningRoadmap({ onNavigate }) {
                       onChange={(e) => handleNoteChange(e.target.value)}
                       placeholder={
                         isAr
-                          ? `اشرح باختصار الفكرة الرئيسية التي تعلمتها في "${activeDayTitle}"...`
+                          ? `اشرح باختصار الفكرة الرئيسية التي تعلمتها في "${activeDayObj.title}"...`
                           : `Briefly explain the main concept you learned in "${activeDayObj.title}"...`
                       }
                       style={{
@@ -1424,10 +1363,10 @@ function LearningRoadmap({ onNavigate }) {
                         </span>
                       </div>
                       <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: '#475569', fontWeight: 600 }}>
-                        {activeCpQuestion}
+                        {activeDayObj.checkpoint.question}
                       </p>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {activeCpOptions.map((opt, oIdx) => {
+                        {activeDayObj.checkpoint.options.map((opt, oIdx) => {
                           const isPicked = selectedQuizAnswer === oIdx;
                           const isRight = oIdx === activeDayObj.checkpoint.correctIndex;
                           let bg = '#FFFFFF';

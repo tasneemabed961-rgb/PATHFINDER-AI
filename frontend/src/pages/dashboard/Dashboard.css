@@ -9,7 +9,7 @@
   align-items: flex-start;
   font-family: 'Poppins', sans-serif;
   color: #101F55;
-  text-align: left;
+  text-align: start;
 }
 
 .dashboard-main-container {
@@ -22,124 +22,17 @@
   border: 1px solid rgba(139, 108, 255, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
 }
 
-/* 1. Top Navigation Bar */
-.dashboard-navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #ECE9FE;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.dashboard-brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  cursor: pointer;
-}
-
-.dashboard-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.dashboard-brand-title {
-  display: block;
-  font-size: 15px;
-  font-weight: 800;
-  color: #101F55;
-}
-
-.dashboard-brand-sub {
-  display: block;
-  font-size: 11px;
-  color: #6847F5;
-  font-weight: 500;
-}
-
-.dashboard-top-nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #F8F7FF;
-  padding: 5px;
-  border-radius: 12px;
-  border: 1px solid #ECE9FE;
-}
-
-.dashboard-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 14px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
+.dashboard-loading-text {
+  text-align: center;
+  padding: 40px;
   color: #64748b;
-  font-family: 'Poppins', sans-serif;
-  font-size: 13px;
   font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.dashboard-nav-link:hover {
-  color: #6847F5;
-  background: rgba(104, 71, 245, 0.06);
-}
-
-.dashboard-nav-link.active {
-  background: linear-gradient(135deg, #6847F5, #8B6CFF);
-  color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(104, 71, 245, 0.28);
-}
-
-.dashboard-user-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 5px 12px 5px 6px;
-  border-radius: 24px;
-  background: #F2F0FF;
-  border: 1px solid #D8D2FE;
-  cursor: pointer;
-  font-family: 'Poppins', sans-serif;
-  transition: background 0.2s;
-}
-
-.dashboard-user-pill:hover {
-  background: #E7E2FF;
-}
-
-.pill-avatar-img,
-.pill-avatar-fallback {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #6847F5;
-  color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pill-user-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #101F55;
-}
-
-/* 2. Welcome Banner */
+/* Welcome Banner */
 .dashboard-welcome-banner {
   display: flex;
   justify-content: space-between;
@@ -209,11 +102,104 @@
   border: 1px solid #D8D2FE;
 }
 
-/* 3. Stats Cards Grid */
+.info-chip.xp {
+  background: #EEF2FF;
+  color: #4338CA;
+  border: 1px solid #C7D2FE;
+}
+
+/* ATS & Profile Sync Pulse Strip */
+.dashboard-pulse-strip {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F7FF 100%);
+  border: 1.5px solid #DDD6FE;
+  border-radius: 16px;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pulse-strip-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pulse-icon-box {
+  background: #EDE9FE;
+  color: #6847F5;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pulse-title {
+  color: #101F55;
+  font-size: 13.5px;
+  display: block;
+}
+
+.pulse-sub {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.pulse-strip-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pulse-btn-primary {
+  background: #6847F5;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pulse-btn-outline {
+  background: #FFFFFF;
+  color: #101F55;
+  border: 1.5px solid #D8D2FE;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pulse-btn-outline:hover {
+  background: #F2F0FF;
+  color: #6847F5;
+  border-color: #6847F5;
+}
+
+/* Stats Cards Grid */
 .dashboard-stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
+}
+
+.dashboard-stats-grid.four-cols {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .stat-card {
@@ -258,6 +244,11 @@
 .stat-icon-circle.purple {
   background: #F2F0FF;
   color: #6847F5;
+}
+
+.stat-icon-circle.green {
+  background: #ECFDF5;
+  color: #16A34A;
 }
 
 .stat-icon-circle.orange {
@@ -312,19 +303,14 @@
   color: #64748b;
 }
 
-.stat-action-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #6847F5;
+.co-pilot-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F7FF 100%);
 }
 
-/* 4. Bottom Grid: Continue Your Journey & Weekly Progress */
+/* Bottom Grids */
 .dashboard-bottom-grid {
   display: grid;
-  grid-template-columns: 1.25fr 0.95fr;
+  grid-template-columns: 1.15fr 0.95fr;
   gap: 20px;
 }
 
@@ -345,94 +331,124 @@
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 16px;
+  gap: 10px;
 }
 
 .section-card-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 800;
   color: #101F55;
 }
 
 .in-progress-badge {
+  display: inline-flex;
+  align-items: center;
   background: #F2F0FF;
   color: #6847F5;
   font-size: 11.5px;
   font-weight: 700;
   padding: 4px 11px;
   border-radius: 20px;
+  white-space: nowrap;
 }
 
-.journey-task-box {
+/* Live Role Match Radar */
+.role-radar-list {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.role-radar-card {
   background: #FAFAFC;
   border: 1px solid #ECE9FE;
+  border-radius: 13px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.role-radar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: #101F55;
+}
+
+.role-radar-pct {
+  font-weight: 800;
+  color: #6847F5;
+  background: #F2F0FF;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.role-radar-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.matched-pill {
+  color: #15803D;
+  font-weight: 600;
+}
+
+.missing-pill {
+  color: #B45309;
+  font-weight: 600;
+}
+
+/* AI Next-Best-Action Card */
+.next-action-highlight-box {
+  background: linear-gradient(135deg, #F8F7FF 0%, #F2F0FF 100%);
+  border: 1px solid #D8D2FE;
   border-radius: 14px;
   padding: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
-.journey-laptop-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
-  background: #F2F0FF;
-  color: #6847F5;
+.next-action-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.journey-task-details {
-  flex: 1;
-}
-
-.journey-task-title {
-  margin: 0 0 4px 0;
-  font-size: 15px;
-  font-weight: 700;
+  gap: 8px;
+  font-size: 14px;
   color: #101F55;
-  text-transform: capitalize;
+  margin-bottom: 6px;
 }
 
-.journey-task-meta {
+.next-action-highlight-box p {
+  margin: 0 0 14px 0;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.credentials-mini-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #ECE9FE;
+}
+
+.cred-mini-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 10px 0;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.journey-mini-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.mini-progress-bar {
-  flex: 1;
-  height: 7px;
-  background: #E2E8F0;
-  border-radius: 99px;
-  overflow: hidden;
-}
-
-.mini-progress-fill {
-  height: 100%;
-  background: #16A34A;
-  border-radius: 99px;
-}
-
-.mini-progress-text {
-  font-size: 11px;
+  gap: 8px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #16A34A;
+  color: #334155;
 }
 
+/* Footer & Shortcuts */
 .journey-footer-row {
   display: flex;
   justify-content: space-between;
@@ -472,22 +488,27 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 22px;
+  padding: 10px 20px;
   border-radius: 11px;
   border: none;
   background: linear-gradient(135deg, #6847F5, #8B6CFF);
   color: #FFFFFF;
   font-family: 'Poppins', sans-serif;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(104, 71, 245, 0.35);
+  box-shadow: 0 6px 18px rgba(104, 71, 245, 0.32);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.btn-continue-journey:hover {
+.btn-continue-journey:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(104, 71, 245, 0.48);
+  box-shadow: 0 8px 22px rgba(104, 71, 245, 0.45);
+}
+
+.btn-continue-journey:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Weekly Progress Chart */
@@ -504,6 +525,14 @@
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.inline-clock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .weekly-bars-container {
@@ -578,28 +607,7 @@
   color: #475569;
 }
 
-/* 5. Skills Summary Strip */
-.dashboard-skills-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  background: #FAFAFC;
-  border: 1px solid #ECE9FE;
-  border-radius: 14px;
-  padding: 12px 18px;
-}
-
-.skills-strip-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #101F55;
-}
-
+/* Skills Tree Chips */
 .skills-chips-list {
   display: flex;
   gap: 8px;
@@ -607,10 +615,13 @@
 }
 
 .dashboard-skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: #FFFFFF;
   border: 1px solid #D8D2FE;
   color: #101F55;
-  padding: 5px 12px;
+  padding: 6px 12px;
   border-radius: 20px;
   font-size: 12px;
 }
@@ -619,15 +630,12 @@
   color: #6847F5;
 }
 
-@media (max-width: 960px) {
-  .dashboard-stats-grid,
-  .dashboard-bottom-grid {
-    grid-template-columns: 1fr;
-  }
+.dashboard-skill-chip.is-pinned {
+  border-color: #8B6CFF;
+  background: #F5F3FF;
 }
-/* ==========================================
-   AI CAREER COMMAND CENTER ENHANCEMENTS
-   ========================================== */
+
+/* Toast & Tags */
 .ai-live-toast {
   position: fixed;
   bottom: 24px;
@@ -661,25 +669,6 @@
   color: #6847F5;
 }
 
-.info-chip.xp {
-  background: #EEF2FF;
-  color: #4338CA;
-  border: 1px solid #C7D2FE;
-}
-
-.dashboard-stats-grid.four-cols {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.stat-icon-circle.green {
-  background: #ECFDF5;
-  color: #16A34A;
-}
-
-.co-pilot-card {
-  background: linear-gradient(135deg, #FFFFFF 0%, #F8F7FF 100%);
-}
-
 /* Daily Micro-Mission */
 .mission-question-box {
   background: #FAFAFC;
@@ -708,7 +697,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  text-align: left;
+  text-align: start;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1.5px solid #E2E8F0;
@@ -730,12 +719,6 @@
   background: #F2F0FF;
   color: #101F55;
   font-weight: 600;
-}
-
-.mission-option-btn.correct-opt {
-  border-color: #16A34A;
-  background: #ECFDF5;
-  color: #14532D;
 }
 
 .opt-letter {
@@ -760,10 +743,6 @@
 
 .mission-feedback.error {
   color: #DC2626;
-}
-
-.mission-feedback.success {
-  color: #16A34A;
 }
 
 /* What-If Skill Simulator */
@@ -817,6 +796,15 @@
   color: #FFFFFF;
 }
 
+.simulator-complete-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: #ECFDF5;
+  color: #166534;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .copilot-insight-box {
   background: #F8F7FF;
   border: 1px dashed #8B6CFF;
@@ -841,15 +829,12 @@
   line-height: 1.45;
 }
 
-.dashboard-skill-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 @media (max-width: 1080px) {
   .dashboard-stats-grid.four-cols {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .dashboard-bottom-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -857,8 +842,4 @@
   .dashboard-stats-grid.four-cols {
     grid-template-columns: 1fr;
   }
-}
-.total-hours-tag {
-  white-space: nowrap;
-  flex-shrink: 0;
 }
