@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   Briefcase,
+  Building2,
   Activity,
   History,
   LogOut,
@@ -69,6 +70,47 @@ async function patchUserRoleDirect(userId, role) {
   return data;
 }
 
+async function fetchAdminEmployerListingsDirect() {
+  const token = localStorage.getItem('pathfinder_token');
+  const rawApiUrl =
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+    'http://localhost:5000/api';
+  const cleanBase = rawApiUrl.replace(/\/+$/, '');
+  const apiBase = cleanBase.endsWith('/api') ? cleanBase : `${cleanBase}/api`;
+
+  const res = await fetch(`${apiBase}/employer/admin/listings`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Failed to fetch employer listings');
+  }
+  return data;
+}
+
+async function updateEmployerListingStatusDirect(listingId, status) {
+  const token = localStorage.getItem('pathfinder_token');
+  const rawApiUrl =
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+    'http://localhost:5000/api';
+  const cleanBase = rawApiUrl.replace(/\/+$/, '');
+  const apiBase = cleanBase.endsWith('/api') ? cleanBase : `${cleanBase}/api`;
+
+  const res = await fetch(`${apiBase}/employer/admin/listings/${listingId}/status`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    body: JSON.stringify({ status })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Failed to update listing status');
+  }
+  return data;
+}
+
 function AdminDashboard({ onNavigate, onLogout }) {
   const { isAr } = useLanguage();
 
@@ -116,6 +158,10 @@ function AdminDashboard({ onNavigate, onLogout }) {
   const [activeTab, setActiveTab] = useState('command');
   const [toast, setToast] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+
+  const [employerListings, setEmployerListings] = useState([]);
+  const [employerRevenue, setEmployerRevenue] = useState(0);
+  const [updatingListingId, setUpdatingListingId] = useState(null);
 
   const [auditLogs, setAuditLogs] = useState(() => {
     try {
@@ -174,6 +220,17 @@ function AdminDashboard({ onNavigate, onLogout }) {
       ]
     }));
   }, []);
+
+  const loadEmployerListings = useCallback(async () => {
+    if (!isAuthorizedMariam) return;
+    try {
+      const data = await fetchAdminEmployerListingsDirect();
+      setEmployerListings(Array.isArray(data?.listings) ? data.listings : []);
+      setEmployerRevenue(Number(data?.totalRevenue || 0));
+    } catch (err) {
+      recordError('GET /api/employer/admin/listings', err.message);
+    }
+  }, [isAuthorizedMariam, recordError]);
 
   const loadOverview = useCallback(
     async (isManual = false) => {
@@ -242,8 +299,36 @@ function AdminDashboard({ onNavigate, onLogout }) {
   useEffect(() => {
     if (isAuthorizedMariam) {
       loadOverview(false);
+      loadEmployerListings();
     }
   }, [isAuthorizedMariam]);
+
+  const handleEmployerListingDecision = async (listing, nextStatus) => {
+    setUpdatingListingId(listing.id);
+    try {
+      await updateEmployerListingStatusDirect(listing.id, nextStatus);
+      setEmployerListings((prev) =>
+        prev.map((item) => (item.id === listing.id ? { ...item, status: nextStatus } : item))
+      );
+      recordAudit(
+        'employer_listing',
+        `${nextStatus === 'approved' ? 'Approved' : 'Rejected'} listing: ${listing.title}`,
+        `${nextStatus === 'approved' ? 'تمت الموافقة على' : 'تم رفض'} إعلان: ${listing.title}`,
+        listing.company_name
+      );
+      showFeedback(
+        'success',
+        isAr
+          ? `تم تحديث حالة إعلان "${listing.title}" إلى ${nextStatus}`
+          : `Listing "${listing.title}" marked as ${nextStatus}`
+      );
+    } catch (err) {
+      recordError(`PUT /api/employer/admin/listings/${listing.id}/status`, err.message);
+      showFeedback('error', err.message);
+    } finally {
+      setUpdatingListingId(null);
+    }
+  };
 
   const derivedAnalytics = useMemo(() => {
     const users = overview.users;
@@ -684,6 +769,7 @@ function AdminDashboard({ onNavigate, onLogout }) {
     { id: 'notifications', label: isAr ? 'مركز الإشعارات' : 'Notification Center', icon: Bell },
     { id: 'content', label: isAr ? 'المحتوى والتقييمات' : 'Content & Assessments', icon: BookOpen },
     { id: 'jobs', label: isAr ? 'الفرص الوظيفية' : 'Career Opportunities', icon: Briefcase },
+    { id: 'employers', label: isAr ? 'إعلانات الشركات' : 'Employer Listings', icon: Building2 },
     { id: 'health', label: isAr ? 'مراقبة النظام' : 'Platform Health', icon: Activity },
     { id: 'audit', label: isAr ? 'سجل النشاطات' : 'Activity & Audit Log', icon: History }
   ];
@@ -876,7 +962,10 @@ function AdminDashboard({ onNavigate, onLogout }) {
             <button
               type="button"
               className="pf-refresh-btn"
-              onClick={() => loadOverview(true)}
+              onClick={() => {
+                loadOverview(true);
+                loadEmployerListings();
+              }}
               disabled={refreshing}
             >
               <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
@@ -1840,7 +1929,141 @@ function AdminDashboard({ onNavigate, onLogout }) {
               </div>
             )}
 
-            {/* 6. PLATFORM HEALTH MONITOR */}
+            {/* 6. EMPLOYER LISTINGS & REVENUE REVIEW */}
+            {activeTab === 'employers' && (
+              <div className="pf-section-stack">
+                <div className="pf-kpi-grid">
+                  <div className="pf-kpi-card">
+                    <div className="pf-kpi-top">
+                      <span>{isAr ? 'إجمالي إعلانات الشركات' : 'Total Employer Listings'}</span>
+                      <Building2 size={19} className="c-purple" />
+                    </div>
+                    <strong>{employerListings.length}</strong>
+                    <small>
+                      {isAr
+                        ? `${employerListings.filter((l) => l.status === 'pending').length} بانتظار الموافقة`
+                        : `${employerListings.filter((l) => l.status === 'pending').length} pending approval`}
+                    </small>
+                  </div>
+
+                  <div className="pf-kpi-card">
+                    <div className="pf-kpi-top">
+                      <span>{isAr ? 'إجمالي الإيرادات المحققة' : 'Total Revenue (USD)'}</span>
+                      <TrendingUp size={19} className="c-emerald" />
+                    </div>
+                    <strong>${employerRevenue}</strong>
+                    <small>
+                      {isAr ? 'من الفواتير المدفوعة للشركات' : 'From paid 30-day contracts'}
+                    </small>
+                  </div>
+                </div>
+
+                <section className="pf-panel">
+                  <div className="pf-panel-head">
+                    <div className="pf-title-with-icon">
+                      <Building2 size={18} className="c-purple" />
+                      <h2>
+                        {isAr
+                          ? `مراجعة واعتماد إعلانات الشركات (${employerListings.length})`
+                          : `Employer Listings Review (${employerListings.length})`}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      className="pf-btn-ghost-sm"
+                      onClick={loadEmployerListings}
+                    >
+                      <RefreshCw size={14} /> {isAr ? 'تحديث' : 'Refresh'}
+                    </button>
+                  </div>
+
+                  {employerListings.length === 0 ? (
+                    <div className="pf-empty-box">
+                      {isAr
+                        ? 'لا توجد إعلانات شركات مرسلة حالياً.'
+                        : 'No employer listings submitted yet.'}
+                    </div>
+                  ) : (
+                    <div className="pf-table-wrap">
+                      <table className="pf-table">
+                        <thead>
+                          <tr>
+                            <th>{isAr ? 'الإعلان والشركة' : 'Listing & Company'}</th>
+                            <th>{isAr ? 'النوع / المدة' : 'Type / Days Left'}</th>
+                            <th>{isAr ? 'السعر والدفع' : 'Pricing & Payment'}</th>
+                            <th>{isAr ? 'الحالة' : 'Status'}</th>
+                            <th>{isAr ? 'الإجراء' : 'Action'}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {employerListings.map((item) => (
+                            <tr key={item.id}>
+                              <td>
+                                <div className="pf-user-cell">
+                                  <strong>{item.title}</strong>
+                                  <small>{item.company_name} · {item.employer_email}</small>
+                                </div>
+                              </td>
+                              <td>
+                                <div className="pf-user-cell">
+                                  <span className="pf-tag">{item.type}</span>
+                                  <small>{item.days_remaining} {isAr ? 'يوم متبقي' : 'days left'}</small>
+                                </div>
+                              </td>
+                              <td>
+                                <div className="pf-user-cell">
+                                  <strong>{item.is_free_trial ? (isAr ? 'مجاني' : 'Free Trial') : `$${item.price_usd}`}</strong>
+                                  <small>{item.payment_status}</small>
+                                </div>
+                              </td>
+                              <td>
+                                <span
+                                  className={`pf-pill ${
+                                    item.status === 'approved'
+                                      ? 'ok'
+                                      : item.status === 'pending'
+                                      ? 'warn'
+                                      : ''
+                                  }`}
+                                >
+                                  {item.status}
+                                </span>
+                              </td>
+                              <td>
+                                <div className="pf-badges-inline">
+                                  {item.status !== 'approved' && item.status !== 'closed' && (
+                                    <button
+                                      type="button"
+                                      className="pf-btn-primary-sm"
+                                      disabled={updatingListingId === item.id}
+                                      onClick={() => handleEmployerListingDecision(item, 'approved')}
+                                    >
+                                      {isAr ? 'موافقة' : 'Approve'}
+                                    </button>
+                                  )}
+                                  {item.status !== 'rejected' && item.status !== 'closed' && (
+                                    <button
+                                      type="button"
+                                      className="pf-btn-ghost-sm"
+                                      disabled={updatingListingId === item.id}
+                                      onClick={() => handleEmployerListingDecision(item, 'rejected')}
+                                    >
+                                      {isAr ? 'رفض' : 'Reject'}
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {/* 7. PLATFORM HEALTH MONITOR */}
             {activeTab === 'health' && (
               <div className="pf-section-stack">
                 <div className="pf-kpi-grid">
@@ -1940,7 +2163,7 @@ function AdminDashboard({ onNavigate, onLogout }) {
               </div>
             )}
 
-            {/* 7. ADMIN ACTIVITY & AUDIT LOG */}
+            {/* 8. ADMIN ACTIVITY & AUDIT LOG */}
             {activeTab === 'audit' && (
               <section className="pf-panel">
                 <div className="pf-panel-head">

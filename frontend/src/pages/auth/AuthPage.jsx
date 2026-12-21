@@ -23,7 +23,9 @@ import {
   Search,
   X,
   Cpu,
-  Globe
+  Globe,
+  Megaphone,
+  Users
 } from 'lucide-react';
 import logoImg from '../../assets/logo.jpg';
 import './AuthPage.css';
@@ -33,6 +35,7 @@ import { useLanguage } from '../../utils/i18n';
 const STATUS_OPTIONS = [
   {
     value: 'University Student',
+    role: 'student',
     labelEn: 'University Student',
     labelAr: 'طالب جامعي',
     descEn: 'Building skills alongside academic courses',
@@ -42,6 +45,7 @@ const STATUS_OPTIONS = [
   },
   {
     value: 'Fresh Graduate',
+    role: 'student',
     labelEn: 'Fresh Graduate',
     labelAr: 'خريج جديد',
     descEn: 'Ready to land a first full-time role',
@@ -51,6 +55,7 @@ const STATUS_OPTIONS = [
   },
   {
     value: 'Employed / Professional',
+    role: 'student',
     labelEn: 'Employed / Professional',
     labelAr: 'موظف / محترف',
     descEn: 'Upskilling or pivoting into a new domain',
@@ -60,16 +65,27 @@ const STATUS_OPTIONS = [
   },
   {
     value: 'Job Seeker',
+    role: 'student',
     labelEn: 'Job Seeker',
     labelAr: 'باحث عن عمل',
     descEn: 'Actively preparing for technical & HR interviews',
     descAr: 'الاستعداد المكثف للمقابلات التقنية والشخصية',
     icon: Search,
     suggestedGoal: 'Find a Job'
+  },
+  {
+    value: 'Employer / Company',
+    role: 'employer',
+    labelEn: 'Employer / Company',
+    labelAr: 'شركة / صاحب عمل',
+    descEn: 'Post jobs, internships & review AI-verified candidates',
+    descAr: 'نشر إعلانات التوظيف والتدريب ومراجعة المرشحين الموثقين',
+    icon: Briefcase,
+    suggestedGoal: 'Post a Job'
   }
 ];
 
-const GOALS_LIST = [
+const STUDENT_GOALS_LIST = [
   {
     id: 'Find an Internship',
     labelEn: 'Find an Internship',
@@ -139,6 +155,65 @@ const GOALS_LIST = [
     timelineAr: 'مسار استكشاف 5 أيام',
     focusTagsEn: ['Strength Scan', 'Market Fit', 'Role Explorer'],
     focusTagsAr: ['فحص نقاط القوة', 'ملاءمة السوق', 'مستكشف الأدوار']
+  }
+];
+
+const EMPLOYER_GOALS_LIST = [
+  {
+    id: 'Post a Job',
+    labelEn: 'Post a Job Vacancy',
+    labelAr: 'نشر إعلان وظيفة شاغرة',
+    tagEn: 'Hire Verified Talent',
+    tagAr: 'توظيف كفاءات موثّقة',
+    icon: Briefcase,
+    aiModuleEn: 'Smart Candidate Matching + Verified Skill Scores',
+    aiModuleAr: 'مطابقة ذكية للمرشحين + درجات مهارات موثّقة',
+    timelineEn: '30-Day Active Listing',
+    timelineAr: 'إعلان نشط لمدة 30 يوماً',
+    focusTagsEn: ['Post Listings', 'Smart Shortlist', 'ROI Analytics'],
+    focusTagsAr: ['نشر الإعلانات', 'فرز ذكي', 'تحليلات الأداء']
+  },
+  {
+    id: 'Post an Internship',
+    labelEn: 'Post an Internship',
+    labelAr: 'نشر فرصة تدريب عملي',
+    tagEn: 'Recruit Top Students',
+    tagAr: 'استقطاب أفضل الطلاب',
+    icon: GraduationCap,
+    aiModuleEn: 'Campus Talent Radar + Project Portfolio Review',
+    aiModuleAr: 'رادار مواهب الجامعات + مراجعة ملفات الإنجاز',
+    timelineEn: '30-Day Free Trial',
+    timelineAr: 'أول إعلان مجاني 30 يوماً',
+    focusTagsEn: ['Student Reach', 'Skill Badges', 'Fast Apply'],
+    focusTagsAr: ['وصول للطلاب', 'شارات المهارات', 'تقديم سريع']
+  },
+  {
+    id: 'Build Talent Pipeline',
+    labelEn: 'Build a Talent Pipeline',
+    labelAr: 'بناء قاعدة مرشحين مستقبليين',
+    tagEn: 'AI Shortlisting',
+    tagAr: 'فرز ذكي بالذكاء الاصطناعي',
+    icon: Users,
+    aiModuleEn: 'Automated Ranking + Verified Match Scoreboard',
+    aiModuleAr: 'ترتيب تلقائي للمتقدمين + لوحة درجات التوافق',
+    timelineEn: 'Ongoing Talent Access',
+    timelineAr: 'وصول مستمر للمواهب',
+    focusTagsEn: ['Match Scores', 'Top Ranked', 'Verified Profiles'],
+    focusTagsAr: ['نسب التطابق', 'الأعلى تقييماً', 'ملفات موثقة']
+  },
+  {
+    id: 'Promote Brand',
+    labelEn: 'Promote Company & Ads',
+    labelAr: 'الترويج للشركة ونشر الإعلانات',
+    tagEn: 'Brand Visibility',
+    tagAr: 'تعزيز حضور الشركة',
+    icon: Megaphone,
+    aiModuleEn: 'Featured Employer Listings + Applicant Insights',
+    aiModuleAr: 'إعلانات مميزة للشركة + إحصائيات المتقدمين',
+    timelineEn: 'Dynamic Reach Plan',
+    timelineAr: 'خطة وصول ديناميكية',
+    focusTagsEn: ['Brand Boost', 'Views Tracking', 'Feedback Loop'],
+    focusTagsAr: ['تعزيز العلامة', 'تتبع المشاهدات', 'تقييم المنصة']
   }
 ];
 
@@ -285,8 +360,10 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
     : nameValid && emailCheck.valid && passwordCheck.valid && statusValid;
   const goalStepCompleted = Boolean(selectedGoal);
 
-  const activeGoalObj = GOALS_LIST.find((g) => g.id === selectedGoal) || null;
   const activeStatusObj = STATUS_OPTIONS.find((s) => s.value === currentStatus) || null;
+  const selectedRole = activeStatusObj?.role || 'student';
+  const currentGoalsList = selectedRole === 'employer' ? EMPLOYER_GOALS_LIST : STUDENT_GOALS_LIST;
+  const activeGoalObj = currentGoalsList.find((g) => g.id === selectedGoal) || null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -341,13 +418,13 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
       return;
     }
 
-    if (!isLogin && !goalStepCompleted) {
+    if (!isLogin && selectedRole !== 'employer' && !goalStepCompleted) {
       setShakeForm(true);
       setTimeout(() => setShakeForm(false), 450);
       triggerToast(
         'error',
         isAr ? 'اختر هدفك الرئيسي' : 'Choose Your Main Goal',
-        isAr ? 'اختر أحد المسارات الخمسة في اللوحة الجانبية.' : 'Select one of the 5 career paths on the right panel.'
+        isAr ? 'اختر أحد المسارات في اللوحة الجانبية.' : 'Select one of the career paths on the right panel.'
       );
       return;
     }
@@ -376,26 +453,39 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             email: email.trim(),
             password,
             currentStatus,
-            goal: selectedGoal || 'Improve My Skills',
+            role: selectedRole,
+            goal: selectedGoal || (selectedRole === 'employer' ? 'Post a Job' : 'Improve My Skills'),
             skills: seedSkills
           });
 
       localStorage.setItem('pathfinder_token', response.token);
       localStorage.setItem('pathfinder_user', JSON.stringify(response.user));
 
+      const userRole = response.user?.role || selectedRole;
+
       triggerToast(
         'success',
         isLogin
           ? (isAr ? 'أهلاً بعودتك!' : 'Welcome Back!')
           : (isAr ? 'تم إنشاء الحساب بنجاح!' : 'Workspace Calibrated!'),
-        isLogin
+        userRole === 'employer'
+          ? (isAr ? 'جارٍ نقلك إلى بوابة الشركات...' : 'Redirecting to your Employer Portal...')
+          : isLogin
           ? (isAr ? 'جارٍ نقلك إلى لوحة التحكم...' : 'Signing you into your Dashboard...')
           : (isAr
               ? 'تم حفظ حسابك في قاعدة البيانات! أكمل ملفك الشخصي الآن...'
               : 'Account saved to MySQL! Complete your profile to calibrate your AI score...')
       );
 
-      const nextDestination = isLogin ? 'dashboard' : 'profile';
+      let nextDestination = 'dashboard';
+      if (userRole === 'admin') {
+        nextDestination = 'admin';
+      } else if (userRole === 'employer') {
+        nextDestination = 'employer';
+      } else {
+        nextDestination = isLogin ? 'dashboard' : 'profile';
+      }
+
       if (onComplete) {
         setTimeout(() => onComplete(nextDestination), 850);
       }
@@ -526,7 +616,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 <div className={`step-line ${goalStepCompleted ? 'filled' : ''}`}></div>
                 <div className="step-item" title={isAr ? 'يفتح بعد إنشاء الحساب' : 'Unlocks after account creation'}>
                   <div className="step-circle">3</div>
-                  <span>{isAr ? 'الملف الشخصي' : 'Profile'}</span>
+                  <span>{selectedRole === 'employer' ? (isAr ? 'الشركة' : 'Portal') : (isAr ? 'الملف الشخصي' : 'Profile')}</span>
                 </div>
               </div>
             )}
@@ -542,7 +632,11 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                     <User size={18} className="input-icon" />
                     <input
                       type="text"
-                      placeholder={isAr ? 'الاسم الكامل' : 'Full Name'}
+                      placeholder={
+                        selectedRole === 'employer'
+                          ? (isAr ? 'اسم الشركة أو المسؤول' : 'Company or Full Name')
+                          : (isAr ? 'الاسم الكامل' : 'Full Name')
+                      }
                       value={fullName}
                       onBlur={() => setTouched((prev) => ({ ...prev, fullName: true }))}
                       onChange={(e) => {
@@ -589,7 +683,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                     <AlertCircle size={12} /> {emailCheck.msg}
                   </span>
                 )}
-                {isAcademicEmail && !isLogin && (
+                {isAcademicEmail && !isLogin && selectedRole !== 'employer' && (
                   <span className="field-smart-hint">
                     <Sparkles size={12} />{' '}
                     {isAr
@@ -709,9 +803,10 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                               key={opt.value}
                               className={`status-menu-item ${isChosen ? 'chosen' : ''}`}
                               onClick={() => {
+                                const prevRole = activeStatusObj?.role || 'student';
                                 setCurrentStatus(opt.value);
                                 setStatusMenuOpen(false);
-                                if (!selectedGoal) {
+                                if (opt.role !== prevRole || !selectedGoal) {
                                   setSelectedGoal(opt.suggestedGoal);
                                 }
                               }}
@@ -753,6 +848,8 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 <span>
                   {isLogin
                     ? (isAr ? 'تسجيل الدخول إلى لوحة التحكم' : 'Log In to Dashboard')
+                    : selectedRole === 'employer'
+                    ? (isAr ? 'إنشاء حساب الشركة والدخول للبوابة' : 'Create Employer Account')
                     : selectedGoal
                     ? (isAr ? 'إنشاء الحساب والمتابعة' : 'Create Account & Continue')
                     : (isAr ? 'إنشاء الحساب والتالي' : 'Create Account & Next')}
@@ -790,12 +887,18 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             <div className="goals-header-row">
               <div>
                 <h2 className="goals-heading">
-                  {isAr ? 'ما هو هدفك الرئيسي؟' : 'What is your main goal?'}
+                  {selectedRole === 'employer'
+                    ? (isAr ? 'ما هو هدف شركتك الرئيسي؟' : 'What is your hiring goal?')
+                    : (isAr ? 'ما هو هدفك الرئيسي؟' : 'What is your main goal?')}
                 </h2>
                 <p className="goals-subtext">
-                  {isAr
-                    ? 'اختر المسار الذي يتوافق مع طموحك الحالي.'
-                    : 'Select the path that best matches your current ambition.'}
+                  {selectedRole === 'employer'
+                    ? (isAr
+                        ? 'اختر نوع الإعلان أو الخدمة التي تريد البدء بها.'
+                        : 'Select what you want to publish or manage on the platform.')
+                    : (isAr
+                        ? 'اختر المسار الذي يتوافق مع طموحك الحالي.'
+                        : 'Select the path that best matches your current ambition.')}
                 </p>
               </div>
               {selectedGoal && (
@@ -806,7 +909,7 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             </div>
 
             <div className="goals-list">
-              {GOALS_LIST.map((goal) => {
+              {currentGoalsList.map((goal) => {
                 const IconComponent = goal.icon;
                 const isSelected = selectedGoal === goal.id;
                 const isRecommended =
@@ -849,7 +952,10 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
             <div className={`ai-calibration-card ${activeGoalObj ? 'active' : ''}`}>
               <div className="ai-cal-top">
                 <span className="ai-cal-badge">
-                  <Cpu size={13} /> {isAr ? 'معايرة مساحة العمل الذكية' : 'AI WORKSPACE CALIBRATION'}
+                  <Cpu size={13} />{' '}
+                  {selectedRole === 'employer'
+                    ? (isAr ? 'إعداد بوابة الشركات' : 'B2B HIRING ENGINE')
+                    : (isAr ? 'معايرة مساحة العمل الذكية' : 'AI WORKSPACE CALIBRATION')}
                 </span>
                 {activeGoalObj && (
                   <span className="ai-cal-time">
@@ -871,9 +977,13 @@ function AuthPage({ initialMode = 'signup', onBackToWelcome, onComplete }) {
                 </div>
               ) : (
                 <p className="ai-cal-placeholder">
-                  {isAr
-                    ? 'اختر أي هدف أعلاه لمعاينة مسار التدريب الذكي المخصص لك.'
-                    : 'Pick any goal above to preview your personalized AI training track.'}
+                  {selectedRole === 'employer'
+                    ? (isAr
+                        ? 'اختر أي هدف أعلاه لمعاينة خدمات التوظيف المخصصة لشركتك.'
+                        : 'Pick any goal above to preview your company hiring engine.')
+                    : (isAr
+                        ? 'اختر أي هدف أعلاه لمعاينة مسار التدريب الذكي المخصص لك.'
+                        : 'Pick any goal above to preview your personalized AI training track.')}
                 </p>
               )}
             </div>

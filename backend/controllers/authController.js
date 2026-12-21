@@ -24,7 +24,7 @@ const generateToken = (user) => {
 // 3. REGISTER NEW USER (POST /api/auth/register)
 // ==========================================
 export const registerUser = async (req, res) => {
-  const { fullName, email, password, currentStatus, goal, skills } = req.body;
+  const { fullName, email, password, currentStatus, role, goal, skills } = req.body;
 
   // Validate required fields
   if (!fullName || !email || !password) {
@@ -32,7 +32,14 @@ export const registerUser = async (req, res) => {
   }
 
   const normalizedEmail = email.trim().toLowerCase();
-  const assignedRole = normalizedEmail === AUTHORIZED_ADMIN_EMAIL ? 'admin' : 'student';
+
+  // Assign role properly (admin, employer, or student)
+  let assignedRole = 'student';
+  if (normalizedEmail === AUTHORIZED_ADMIN_EMAIL) {
+    assignedRole = 'admin';
+  } else if (role === 'employer' || currentStatus === 'Employer / Company') {
+    assignedRole = 'employer';
+  }
 
   const connection = await pool.getConnection();
 
@@ -59,15 +66,15 @@ export const registerUser = async (req, res) => {
         normalizedEmail,
         passwordHash,
         assignedRole,
-        currentStatus || 'University Student',
-        goal || 'Improve My Skills'
+        currentStatus || (assignedRole === 'employer' ? 'Employer / Company' : 'University Student'),
+        goal || (assignedRole === 'employer' ? 'Post a Job' : 'Improve My Skills')
       ]
     );
 
     const newUserId = result.insertId;
 
-    // Insert initial suggested skills if provided
-    if (Array.isArray(skills) && skills.length > 0) {
+    // Insert initial suggested skills if provided (for students)
+    if (assignedRole !== 'employer' && Array.isArray(skills) && skills.length > 0) {
       for (const sk of skills) {
         const skillName = typeof sk === 'string' ? sk : sk.name;
         const skillLevel = typeof sk === 'object' && sk.level ? sk.level : 'Beginner';
@@ -93,9 +100,9 @@ export const registerUser = async (req, res) => {
         fullName: fullName.trim(),
         email: normalizedEmail,
         role: assignedRole,
-        currentStatus: currentStatus || 'University Student',
-        goal: goal || 'Improve My Skills',
-        skills: Array.isArray(skills) ? skills : []
+        currentStatus: currentStatus || (assignedRole === 'employer' ? 'Employer / Company' : 'University Student'),
+        goal: goal || (assignedRole === 'employer' ? 'Post a Job' : 'Improve My Skills'),
+        skills: assignedRole !== 'employer' && Array.isArray(skills) ? skills : []
       }
     });
   } catch (error) {

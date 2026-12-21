@@ -13,6 +13,7 @@ import notificationRoutes, { ensureNotificationTables } from './routes/notificat
 import adminRoutes from './routes/adminRoutes.js';
 import careerSyncRoutes, { ensureCareerSyncTables } from './routes/careerSyncRoutes.js';
 import aiEngineRoutes, { ensureAiEngineTables } from './routes/aiEngineRoutes.js';
+import employerRoutes from './routes/employerRoutes.js';
 
 dotenv.config();
 
@@ -32,6 +33,7 @@ app.use('/api/roadmap', roadmapRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiEngineRoutes);
+app.use('/api/employer', employerRoutes);
 app.use('/api', careerSyncRoutes);
 
 app.get('/api/health', async (req, res) => {

@@ -12,9 +12,11 @@ import CareerSimulator from './pages/career/CareerSimulator';
 import JobMatching from './pages/career/JobMatching';
 import DigitalPortfolio from './pages/career/DigitalPortfolio';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import EmployerPortal from './pages/employer/EmployerPortal';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ScreenStepperBar from './components/ScreenStepperBar';
+import logoImg from './assets/logo.jpg';
 import { getProfileApi, trackActiveTimeApi } from './utils/api';
 import { useLanguage } from './utils/i18n';
 
@@ -33,7 +35,7 @@ const STUDENT_SCREENS = [
   'settings'
 ];
 
-const PROTECTED_SCREENS = [...STUDENT_SCREENS, 'admin'];
+const PROTECTED_SCREENS = [...STUDENT_SCREENS, 'admin', 'employer'];
 
 function getStoredUser() {
   try {
@@ -49,6 +51,94 @@ export function isAuthorizedAdmin(user) {
   return user.role === 'admin' && email === AUTHORIZED_ADMIN_EMAIL;
 }
 
+export function isEmployerUser(user) {
+  if (!user) return false;
+  return user.role === 'employer' || user.currentStatus === 'Employer / Company';
+}
+
+function EmployerNavbar({ user, onLogout }) {
+  const { isAr, toggleLang } = useLanguage();
+  return (
+    <header
+      dir={isAr ? 'rtl' : 'ltr'}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '12px 28px',
+        background: '#ffffff',
+        borderBottom: '1px solid #e5e7eb',
+        boxShadow: '0 2px 10px rgba(79, 70, 229, 0.06)',
+        position: 'sticky',
+        top: 0,
+        zIndex: 100
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <img
+          src={logoImg}
+          alt="PATHFINDER AI"
+          style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '10px',
+            objectFit: 'cover',
+            boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)'
+          }}
+        />
+        <div>
+          <div style={{ fontWeight: 800, fontSize: '16px', color: '#1e1b4b', lineHeight: 1.1 }}>
+            PATHFINDER AI
+          </div>
+          <div style={{ fontSize: '12px', color: '#6366f1', fontWeight: 600 }}>
+            {isAr ? 'بوابة الشركات والتوظيف' : 'Employer Portal'}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        {user?.fullName && (
+          <span style={{ fontSize: '14px', fontWeight: 600, color: '#374151' }}>
+            {user.fullName}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={toggleLang}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '8px',
+            border: '1px solid #e5e7eb',
+            background: '#f9fafb',
+            color: '#374151',
+            fontWeight: 600,
+            fontSize: '13px',
+            cursor: 'pointer'
+          }}
+        >
+          {isAr ? 'EN' : 'AR'}
+        </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            border: 'none',
+            background: '#ef4444',
+            color: '#ffffff',
+            fontWeight: 600,
+            fontSize: '13px',
+            cursor: 'pointer'
+          }}
+        >
+          {isAr ? 'تسجيل الخروج' : 'Log Out'}
+        </button>
+      </div>
+    </header>
+  );
+}
+
 function App() {
   useLanguage();
 
@@ -58,21 +148,26 @@ function App() {
 
   const [currentUser, setCurrentUser] = useState(getStoredUser);
   const isAdmin = isAuthorizedAdmin(currentUser);
+  const isEmployer = isEmployerUser(currentUser);
 
-  // Route directly to 'admin' for authorized admin accounts, or 'dashboard' for students
+  const getHomeScreen = (userObj) => {
+    if (isAuthorizedAdmin(userObj)) return 'admin';
+    if (isEmployerUser(userObj)) return 'employer';
+    return 'dashboard';
+  };
+
   const [currentScreen, setCurrentScreen] = useState(() => {
     const hasToken = Boolean(localStorage.getItem('pathfinder_token'));
     if (!hasToken) return 'welcome';
-    const userObj = getStoredUser();
-    return isAuthorizedAdmin(userObj) ? 'admin' : 'dashboard';
+    return getHomeScreen(getStoredUser());
   });
 
-  // Global Active Time Tracker: tracks active screen time in MySQL for student accounts only
+  // Global Active Time Tracker: student accounts only
   useEffect(() => {
     const timer = setInterval(() => {
       const token = localStorage.getItem('pathfinder_token');
       const userObj = getStoredUser();
-      if (!token || isAuthorizedAdmin(userObj)) return;
+      if (!token || isAuthorizedAdmin(userObj) || isEmployerUser(userObj)) return;
 
       if (document.visibilityState === 'visible') {
         const prev = Number(localStorage.getItem('pathfinder_global_secs') || 0);
@@ -97,10 +192,16 @@ function App() {
         if (res?.user) {
           setCurrentUser(res.user);
           localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
-          const adminCheck = isAuthorizedAdmin(res.user);
-          if (adminCheck && currentScreen !== 'admin') {
+
+          if (isAuthorizedAdmin(res.user) && currentScreen !== 'admin') {
             setCurrentScreen('admin');
-          } else if (!adminCheck && currentScreen === 'admin') {
+          } else if (isEmployerUser(res.user) && currentScreen !== 'employer') {
+            setCurrentScreen('employer');
+          } else if (
+            !isAuthorizedAdmin(res.user) &&
+            !isEmployerUser(res.user) &&
+            ['admin', 'employer'].includes(currentScreen)
+          ) {
             setCurrentScreen('dashboard');
           }
         }
@@ -120,10 +221,16 @@ function App() {
         return;
       }
 
-      const adminCheck = isAuthorizedAdmin(userObj);
-      if (hasToken && adminCheck && currentScreen !== 'admin') {
+      if (hasToken && isAuthorizedAdmin(userObj) && currentScreen !== 'admin') {
         setCurrentScreen('admin');
-      } else if (hasToken && !adminCheck && currentScreen === 'admin') {
+      } else if (hasToken && isEmployerUser(userObj) && currentScreen !== 'employer') {
+        setCurrentScreen('employer');
+      } else if (
+        hasToken &&
+        !isAuthorizedAdmin(userObj) &&
+        !isEmployerUser(userObj) &&
+        ['admin', 'employer'].includes(currentScreen)
+      ) {
         setCurrentScreen('dashboard');
       }
     };
@@ -135,11 +242,12 @@ function App() {
     const hasToken = Boolean(localStorage.getItem('pathfinder_token'));
     const userObj = getStoredUser();
     const adminCheck = isAuthorizedAdmin(userObj);
+    const employerCheck = isEmployerUser(userObj);
 
     setIsAuthenticated(hasToken);
     setCurrentUser(userObj);
 
-    let target = screen === 'home' ? (adminCheck ? 'admin' : 'dashboard') : screen;
+    let target = screen === 'home' ? getHomeScreen(userObj) : screen;
     if (target === 'auth') target = 'signup';
 
     if (PROTECTED_SCREENS.includes(target) && !hasToken) {
@@ -148,22 +256,26 @@ function App() {
       return;
     }
 
-    // Strict Admin Isolation: admins stay exclusively inside the Admin Control Center
     if (hasToken && adminCheck) {
       setCurrentScreen('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    // Strict Student Isolation: non-admin users cannot access the admin screen
-    if (target === 'admin' && !adminCheck) {
+    if (hasToken && employerCheck) {
+      setCurrentScreen('employer');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if ((target === 'admin' && !adminCheck) || (target === 'employer' && !employerCheck)) {
       setCurrentScreen('dashboard');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
     if (hasToken && ['welcome', 'login', 'signup'].includes(target)) {
-      setCurrentScreen('dashboard');
+      setCurrentScreen(getHomeScreen(userObj));
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -184,10 +296,10 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Student Navbar and StepperBar render only for students, completely hidden in Admin view
   const showStudentChrome =
     isAuthenticated &&
     !isAdmin &&
+    !isEmployer &&
     STUDENT_SCREENS.includes(currentScreen);
 
   return (
@@ -198,6 +310,10 @@ function App() {
           onNavigate={navigateTo}
           onLogout={handleLogout}
         />
+      )}
+
+      {isAuthenticated && !isAdmin && isEmployer && (
+        <EmployerNavbar user={currentUser} onLogout={handleLogout} />
       )}
 
       <main style={{ flex: 1 }}>
@@ -221,6 +337,8 @@ function App() {
               setCurrentUser(userObj);
               if (isAuthorizedAdmin(userObj)) {
                 setCurrentScreen('admin');
+              } else if (isEmployerUser(userObj) || nextTarget === 'employer') {
+                setCurrentScreen('employer');
               } else {
                 setCurrentScreen(nextTarget === 'profile' ? 'profile' : 'dashboard');
               }
@@ -234,44 +352,49 @@ function App() {
           <AdminDashboard onNavigate={navigateTo} onLogout={handleLogout} />
         )}
 
+        {/* Dedicated Standalone Employer Portal */}
+        {isAuthenticated && !isAdmin && isEmployer && (
+          <EmployerPortal onNavigate={navigateTo} onLogout={handleLogout} />
+        )}
+
         {/* Dedicated Student Workspace */}
-        {isAuthenticated && !isAdmin && currentScreen === 'profile' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'profile' && (
           <Profile onNavigate={navigateTo} onLogout={handleLogout} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'dashboard' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'dashboard' && (
           <Dashboard onNavigate={navigateTo} onLogout={handleLogout} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'assessments' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'assessments' && (
           <SkillTesting onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'interviews' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'interviews' && (
           <InterviewSimulator onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'skilltree' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'skilltree' && (
           <SkillTree onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'learning' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'learning' && (
           <LearningRoadmap onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'careers' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'careers' && (
           <CareerSimulator onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'jobs' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'jobs' && (
           <JobMatching onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'portfolio' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'portfolio' && (
           <DigitalPortfolio onNavigate={navigateTo} />
         )}
 
-        {isAuthenticated && !isAdmin && currentScreen === 'settings' && (
+        {isAuthenticated && !isAdmin && !isEmployer && currentScreen === 'settings' && (
           <Settings onNavigate={navigateTo} onLogout={handleLogout} />
         )}
 
@@ -280,7 +403,7 @@ function App() {
         )}
       </main>
 
-      {!isAdmin && (
+      {!isAdmin && !isEmployer && (
         <Footer onNavigate={isAuthenticated ? navigateTo : null} />
       )}
     </div>

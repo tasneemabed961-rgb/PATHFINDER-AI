@@ -9,6 +9,7 @@ const AUTHORIZED_ADMIN_EMAIL = 'mariamzmoussa2003@gmail.com';
 
 router.use(protect, requireAdmin);
 
+// 1. Admin overview (users, catalog, and platform metrics)
 router.get('/overview', async (req, res) => {
   try {
     await ensureNotificationTables();
@@ -35,6 +36,8 @@ router.get('/overview', async (req, res) => {
       catalog,
       metrics: {
         totalUsers: users.length,
+        totalStudents: users.filter((u) => u.role === 'student').length,
+        totalEmployers: users.filter((u) => u.role === 'employer').length,
         totalAssessmentsTaken: assessmentCountRows[0]?.total || 0,
         totalInterviewsTaken: interviewCountRows[0]?.total || 0,
         activeJobs: catalog.filter((c) => c.item_type === 'job').length,
@@ -46,10 +49,11 @@ router.get('/overview', async (req, res) => {
   }
 });
 
+// 2. Update user role (student / employer / admin)
 router.patch('/users/:id/role', async (req, res) => {
   try {
     const { role } = req.body;
-    if (!['student', 'admin'].includes(role)) {
+    if (!['student', 'employer', 'admin'].includes(role)) {
       return res.status(400).json({ message: 'Invalid role' });
     }
 
@@ -68,6 +72,7 @@ router.patch('/users/:id/role', async (req, res) => {
   }
 });
 
+// 3. Publish catalog item and notify matching users
 router.post('/catalog', async (req, res) => {
   try {
     await ensureNotificationTables();
@@ -84,7 +89,7 @@ router.post('/catalog', async (req, res) => {
     );
 
     const [allUsers] = await pool.query(
-      "SELECT id, field_of_study FROM users WHERE role != 'admin'"
+      "SELECT id, field_of_study FROM users WHERE role = 'student'"
     );
 
     let notifiedCount = 0;
@@ -142,6 +147,7 @@ router.post('/catalog', async (req, res) => {
   }
 });
 
+// 4. Delete catalog item
 router.delete('/catalog/:id', async (req, res) => {
   try {
     await pool.query('DELETE FROM platform_catalog WHERE id = ?', [req.params.id]);

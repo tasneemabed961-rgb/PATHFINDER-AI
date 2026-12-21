@@ -347,6 +347,9 @@ function JobMatching({ onNavigate }) {
   const [dbAssessments, setDbAssessments] = useState(null);
   const [dbInterviews, setDbInterviews] = useState(null);
   const [liveJobs, setLiveJobs] = useState([]);
+  const [employerJobs, setEmployerJobs] = useState([]);
+  const [oneClickApplyingId, setOneClickApplyingId] = useState(null);
+  const [oneClickMessage, setOneClickMessage] = useState('');
   const [loadingLiveJobs, setLoadingLiveJobs] = useState(true);
   const [liveApiConnected, setLiveApiConnected] = useState(false);
 
@@ -487,6 +490,113 @@ function JobMatching({ onNavigate }) {
     fetchRealJobsFromInternet();
   }, []);
 
+  const fetchApprovedEmployerListings = async () => {
+    try {
+      const rawApiUrl =
+        (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+        'http://localhost:5000/api';
+      const cleanBase = rawApiUrl.replace(/\/+$/, '');
+      const apiBase = cleanBase.endsWith('/api') ? cleanBase : `${cleanBase}/api`;
+
+      const res = await fetch(`${apiBase}/employer/listings/approved`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = Array.isArray(data?.listings) ? data.listings : [];
+
+      const mapped = rows.map((row) => {
+        const skillsArr = String(row.required_skills || '')
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+
+        return {
+          id: `employer-listing-${row.id}`,
+          employerListingId: row.id,
+          isEmployerVerified: true,
+          title: row.title,
+          titleAr: row.title,
+          company: row.company_name || 'Verified Partner Company',
+          type: row.type === 'internship' ? 'Internship' : 'Full-Time',
+          workMode: 'Hybrid',
+          location: 'Partner Employer',
+          locationAr: 'شريك توظيف معتمد',
+          salary: row.type === 'internship' ? 'Paid Internship' : 'Competitive Package',
+          posted: row.created_at ? String(row.created_at).slice(0, 10) : 'Active',
+          postedAr: row.created_at ? String(row.created_at).slice(0, 10) : 'نشط',
+          domain: mapCategoryToDomain(row.title, row.required_skills),
+          requiredSkills: skillsArr.length > 0 ? skillsArr : ['problem solving', 'communication'],
+          growthSkills: ['Verified Portfolio Evidence', 'Role-Specific Mock Interview'],
+          growthSkillsAr: ['ملف إنجاز موثق بـ QR', 'محاكاة مقابلة مخصصة للدور'],
+          preferredExamTrack: mapCategoryToDomain(row.title, row.required_skills),
+          description: row.description || '',
+          descriptionAr: row.description || '',
+          responsibilities: [
+            `Collaborate with ${row.company_name} team on real deliverables.`,
+            `Apply ${skillsArr.slice(0, 3).join(', ') || 'core domain skills'} effectively.`
+          ],
+          responsibilitiesAr: [
+            `التعاون مع فريق ${row.company_name} لتنفيذ مشاريع حقيقية.`,
+            `تطبيق مهارات ${skillsArr.slice(0, 3).join('، ') || 'التخصص'} بكفاءة.`
+          ],
+          applyUrl: '',
+          isLiveApi: false
+        };
+      });
+
+      setEmployerJobs(mapped);
+    } catch (err) {
+      console.error('Failed to fetch approved employer listings:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchApprovedEmployerListings();
+  }, []);
+
+  const handleOneClickEmployerApply = async (job) => {
+    const token = localStorage.getItem('pathfinder_token');
+    if (!token) {
+      setOneClickMessage(
+        isAr ? 'يرجى تسجيل الدخول أولاً للتقديم.' : 'Please log in first to apply.'
+      );
+      return;
+    }
+
+    setOneClickApplyingId(job.id);
+    setOneClickMessage('');
+    try {
+      const rawApiUrl =
+        (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+        'http://localhost:5000/api';
+      const cleanBase = rawApiUrl.replace(/\/+$/, '');
+      const apiBase = cleanBase.endsWith('/api') ? cleanBase : `${cleanBase}/api`;
+
+      const res = await fetch(`${apiBase}/employer/listings/${job.employerListingId}/apply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ match_score: job.matchPercent })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Application failed');
+      }
+
+      handleSetApplicationStatus(job.id, 'Applied');
+      setOneClickMessage(
+        isAr
+          ? `تم إرسال طلبك الموثق بنجاح إلى ${job.company} بنسبة تطابق ${job.matchPercent}%!`
+          : `One-Click verified application sent to ${job.company} (${job.matchPercent}% match)!`
+      );
+    } catch (err) {
+      setOneClickMessage(err.message);
+    } finally {
+      setOneClickApplyingId(null);
+    }
+  };
+
   const domain = useMemo(() => resolveUserDomain(userProfile), [userProfile]);
 
   const handleSaveQuickLinkedin = async (e) => {
@@ -581,7 +691,11 @@ function JobMatching({ onNavigate }) {
       ...JOBS_CATALOG
     ];
 
-    const combinedCatalog = liveJobs.length > 0 ? [...liveJobs, ...baseCatalog] : baseCatalog;
+    const combinedCatalog = [
+      ...employerJobs,
+      ...(liveJobs.length > 0 ? liveJobs : []),
+      ...baseCatalog
+    ];
 
     return combinedCatalog.map((job) => {
       const matchedUserSkills = [];
@@ -696,7 +810,7 @@ function JobMatching({ onNavigate }) {
         matchedUserSkills
       };
     }).sort((a, b) => b.matchPercent - a.matchPercent);
-  }, [userProfile, domain, dbAssessments, dbInterviews, liveJobs, isAr]);
+  }, [userProfile, domain, dbAssessments, dbInterviews, liveJobs, employerJobs, isAr]);
 
   const filteredJobs = useMemo(() => {
     return matchedJobs.filter((job) => {
@@ -1256,6 +1370,23 @@ ${generatedTailoredCv.fieldName} — ${generatedTailoredCv.university}`;
             </button>
           </div>
 
+          {oneClickMessage && (
+            <div
+              style={{
+                background: '#F6FEF9',
+                border: '1.5px solid #A7F3D0',
+                color: '#059669',
+                borderRadius: 12,
+                padding: '11px 16px',
+                marginBottom: 16,
+                fontSize: '0.86rem',
+                fontWeight: 700
+              }}
+            >
+              {oneClickMessage}
+            </div>
+          )}
+
           {filteredJobs.length === 0 ? (
             <div className="jm-empty-state">
               <Briefcase size={34} />
@@ -1298,6 +1429,25 @@ ${generatedTailoredCv.fieldName} — ${generatedTailoredCv.university}`;
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                             <h3 className="jm-job-title">{job.displayTitle}</h3>
+                            {job.isEmployerVerified && (
+                              <span
+                                style={{
+                                  background: '#F2F0FF',
+                                  color: '#6847F5',
+                                  border: '1px solid #C4B5FD',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 800,
+                                  padding: '2px 8px',
+                                  borderRadius: 999,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4
+                                }}
+                              >
+                                <CheckCircle2 size={11} />{' '}
+                                {isAr ? 'شركة معتمدة' : 'VERIFIED EMPLOYER'}
+                              </span>
+                            )}
                             {job.isLiveApi && (
                               <span
                                 style={{
@@ -1361,6 +1511,31 @@ ${generatedTailoredCv.fieldName} — ${generatedTailoredCv.university}`;
                     </div>
 
                     <div className="jm-job-card-footer">
+                      {job.isEmployerVerified && (
+                        <button
+                          type="button"
+                          className="jm-view-details-btn"
+                          style={{
+                            background: 'linear-gradient(135deg, #6847F5, #8B6CFF)',
+                            color: '#FFFFFF',
+                            border: 'none'
+                          }}
+                          disabled={oneClickApplyingId === job.id}
+                          onClick={() => handleOneClickEmployerApply(job)}
+                        >
+                          <Sparkles size={15} style={{ marginInlineEnd: 5, verticalAlign: 'middle' }} />
+                          <span>
+                            {oneClickApplyingId === job.id
+                              ? isAr
+                                ? 'جارٍ الإرسال...'
+                                : 'Applying...'
+                              : isAr
+                              ? 'تقديم موثق بنقرة واحدة'
+                              : 'One-Click Verified Apply'}
+                          </span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         className="jm-view-details-btn"
