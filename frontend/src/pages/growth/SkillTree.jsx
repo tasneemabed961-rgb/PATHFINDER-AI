@@ -14,7 +14,6 @@ import {
   Zap,
   Compass,
   Play,
-  RotateCcw,
   Brain,
   Mic,
   Trophy,
@@ -24,7 +23,6 @@ import {
 import { resolveUserDomain } from '../../utils/domainEngine';
 import {
   getProfileApi,
-  updateProfileApi,
   getAssessmentsApi,
   getInterviewsApi,
   getDashboardApi
@@ -201,6 +199,7 @@ function buildDomainTreeNodes(domain, axes, isAr) {
       title: isAr ? `معايرة الملف الشخصي لتخصص ${fieldLabel}` : `${fieldLabel} Profile Calibration`,
       axisId: 'technicalKnowledge',
       source: 'profile',
+      targetRoute: 'profile',
       boost: 6
     },
     {
@@ -209,6 +208,7 @@ function buildDomainTreeNodes(domain, axes, isAr) {
       title: isAr ? `اختبار ${fieldLabel} (مبتدئ ومتوسط)` : `Beginner & Intermediate ${fieldLabel} Exam`,
       axisId: axes[0].id,
       source: 'assessment',
+      targetRoute: 'assessments',
       boost: 9
     },
     {
@@ -216,7 +216,8 @@ function buildDomainTreeNodes(domain, axes, isAr) {
       tier: isAr ? 'المرحلة 03 · التطبيق العملي' : 'STAGE 03 · APPLIED CORE',
       title: isAr ? `إتقان ${domain.skills[1] || fieldLabel}` : `${domain.skills[1] || fieldLabel} Mastery`,
       axisId: axes[1].id,
-      source: 'manual',
+      source: 'skill-verify',
+      targetRoute: 'assessments',
       boost: 8
     },
     {
@@ -225,6 +226,7 @@ function buildDomainTreeNodes(domain, axes, isAr) {
       title: isAr ? `محاكاة مقابلة ${fieldLabel} و HR` : `${fieldLabel} & HR Mock Simulation`,
       axisId: 'communication',
       source: 'interview',
+      targetRoute: 'interviews',
       boost: 10
     },
     {
@@ -233,6 +235,7 @@ function buildDomainTreeNodes(domain, axes, isAr) {
       title: isAr ? `مستويات ${fieldLabel} المتقدمة والخبيرة` : `Advanced & Expert ${fieldLabel} Levels`,
       axisId: 'problemSolving',
       source: 'assessment-adv',
+      targetRoute: 'assessments',
       boost: 9
     },
     {
@@ -240,7 +243,8 @@ function buildDomainTreeNodes(domain, axes, isAr) {
       tier: isAr ? 'المرحلة 06 · الجاهزية المهنية' : 'STAGE 06 · CAREER READY',
       title: isAr ? `الجاهزية المهنية الكاملة في ${fieldLabel}` : `Professional ${fieldLabel} Readiness`,
       axisId: 'adaptability',
-      source: 'manual',
+      source: 'career-ready',
+      targetRoute: 'interviews',
       boost: 10
     }
   ];
@@ -260,7 +264,6 @@ function SkillTree({ onNavigate }) {
   const [dbAssessments, setDbAssessments] = useState(null);
   const [dbInterviews, setDbInterviews] = useState(null);
   const [dbXp, setDbXp] = useState(null);
-  const [syncingSkill, setSyncingSkill] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
@@ -387,16 +390,11 @@ function SkillTree({ onNavigate }) {
 
   const [selectedAxisId, setSelectedAxisId] = useState(baseAxes[0].id);
   const [showTargetOverlay, setShowTargetOverlay] = useState(true);
-  const [manualNodeOverrides, setManualNodeOverrides] = useState({});
   const [selectedBadgeId, setSelectedBadgeId] = useState('first-assessment');
-  const [simulatedBoosts, setSimulatedBoosts] = useState({});
 
+  // Strict DB-backed node status (no fake manual click-to-complete!)
   const treeNodes = useMemo(() => {
     return initialTreeNodes.map((node) => {
-      if (manualNodeOverrides[node.id]) {
-        return { ...node, status: manualNodeOverrides[node.id] };
-      }
-
       if (node.source === 'profile') {
         return {
           ...node,
@@ -409,11 +407,11 @@ function SkillTree({ onNavigate }) {
           status: liveMetrics.totalPassedLevels >= 1 ? 'completed' : 'in-progress'
         };
       }
-      if (node.source === 'assessment-adv') {
+      if (node.source === 'skill-verify') {
         return {
           ...node,
           status:
-            liveMetrics.totalPassedLevels >= 3
+            liveMetrics.verifiedSkillsCount >= 1
               ? 'completed'
               : liveMetrics.totalPassedLevels >= 1
               ? 'in-progress'
@@ -431,10 +429,32 @@ function SkillTree({ onNavigate }) {
               : 'locked'
         };
       }
+      if (node.source === 'assessment-adv') {
+        return {
+          ...node,
+          status:
+            liveMetrics.totalPassedLevels >= 3
+              ? 'completed'
+              : liveMetrics.totalPassedLevels >= 1
+              ? 'in-progress'
+              : 'locked'
+        };
+      }
+      if (node.source === 'career-ready') {
+        return {
+          ...node,
+          status:
+            liveMetrics.totalPassedLevels >= 3 && liveMetrics.passedInterviewsCount >= 2
+              ? 'completed'
+              : liveMetrics.totalPassedLevels >= 2 || liveMetrics.passedInterviewsCount >= 1
+              ? 'in-progress'
+              : 'locked'
+        };
+      }
 
       return { ...node, status: 'in-progress' };
     });
-  }, [initialTreeNodes, liveMetrics, manualNodeOverrides]);
+  }, [initialTreeNodes, liveMetrics]);
 
   const computedAxes = useMemo(() => {
     const fieldLower = String(userProfile.fieldOfStudy || '').toLowerCase();
@@ -476,16 +496,13 @@ function SkillTree({ onNavigate }) {
         .filter((n) => n.axisId === axis.id && n.status === 'completed')
         .reduce((acc, n) => acc + n.boost, 0);
 
-      const simBonus = simulatedBoosts[axis.id] || 0;
-
       const finalScore = Math.min(
         99,
         axis.baseScore +
           profileBonus +
           assessmentBonus +
           interviewBonus +
-          nodeBonus +
-          simBonus
+          nodeBonus
       );
       const gap = Math.max(0, axis.target - finalScore);
 
@@ -495,7 +512,7 @@ function SkillTree({ onNavigate }) {
         gap
       };
     });
-  }, [baseAxes, userProfile, userSkillsArray, liveMetrics, treeNodes, simulatedBoosts]);
+  }, [baseAxes, userProfile, userSkillsArray, liveMetrics, treeNodes]);
 
   const badgesList = useMemo(() => {
     const hasAssessment = liveMetrics.totalPassedLevels > 0 || liveMetrics.highestExamScore >= 70;
@@ -619,73 +636,6 @@ function SkillTree({ onNavigate }) {
 
   const selectedBadge =
     badgesList.find((b) => b.id === selectedBadgeId) || badgesList[0];
-
-  const handleToggleNodeStatus = (node) => {
-    const nextStatus =
-      node.status === 'locked'
-        ? 'in-progress'
-        : node.status === 'in-progress'
-        ? 'completed'
-        : 'in-progress';
-    setManualNodeOverrides((prev) => ({
-      ...prev,
-      [node.id]: nextStatus
-    }));
-  };
-
-  const handlePracticeBoost = async (axis) => {
-    setSimulatedBoosts((prev) => ({
-      ...prev,
-      [axis.id]: Math.min(18, (prev[axis.id] || 0) + 5)
-    }));
-
-    const token = localStorage.getItem('pathfinder_token');
-    if (!token || userSkillsArray.length === 0) return;
-
-    const updatedSkills = userSkillsArray.map((sk) => {
-      const name = typeof sk === 'string' ? sk : sk.name;
-      const currentTier = typeof sk === 'object' ? String(sk.level || 'Beginner') : 'Beginner';
-      const matchesAxis = axis.keywords.some((kw) =>
-        String(name).toLowerCase().includes(kw) || kw.includes(String(name).toLowerCase())
-      );
-      if (matchesAxis) {
-        const nextTier =
-          currentTier === 'Beginner'
-            ? 'Intermediate'
-            : 'Advanced';
-        return {
-          ...(typeof sk === 'object' ? sk : { name }),
-          name,
-          level: nextTier
-        };
-      }
-      return typeof sk === 'string' ? { name: sk, level: 'Beginner' } : sk;
-    });
-
-    setSyncingSkill(true);
-    try {
-      const res = await updateProfileApi({
-        fullName: userProfile.fullName,
-        headline: userProfile.headline,
-        location: userProfile.location,
-        fieldOfStudy: userProfile.fieldOfStudy,
-        skills: updatedSkills
-      });
-      if (res?.user) {
-        setUserProfile(res.user);
-        localStorage.setItem('pathfinder_user', JSON.stringify(res.user));
-      }
-    } catch {
-      // silent fallback
-    } finally {
-      setSyncingSkill(false);
-    }
-  };
-
-  const handleResetSimulation = () => {
-    setSimulatedBoosts({});
-    setManualNodeOverrides({});
-  };
 
   const size = 340;
   const center = size / 2;
@@ -868,18 +818,6 @@ function SkillTree({ onNavigate }) {
                       : 'Compare Role Target'}
                   </span>
                 </button>
-
-                {(Object.keys(simulatedBoosts).length > 0 ||
-                  Object.keys(manualNodeOverrides).length > 0) && (
-                  <button
-                    type="button"
-                    className="st-reset-btn"
-                    onClick={handleResetSimulation}
-                    title={isAr ? 'إعادة ضبط المحاكاة' : 'Reset simulated progress'}
-                  >
-                    <RotateCcw size={13} />
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1023,33 +961,17 @@ function SkillTree({ onNavigate }) {
               </p>
 
               <div className="st-inspector-actions">
-                <button
-                  type="button"
-                  className="st-sim-boost-btn"
-                  onClick={() => handlePracticeBoost(selectedAxis)}
-                  disabled={syncingSkill}
-                >
-                  <Zap size={14} />
-                  <span>
-                    {syncingSkill
-                      ? isAr
-                        ? 'جارٍ المزامنة...'
-                        : 'Syncing...'
-                      : isAr
-                      ? '+5% تعزيز المهارة (MySQL)'
-                      : '+5% Skill Boost (MySQL)'}
-                  </span>
-                </button>
-
                 {onNavigate && (
                   <>
                     <button
                       type="button"
-                      className="st-link-test-btn"
+                      className="st-sim-boost-btn"
                       onClick={() => onNavigate('assessments')}
                     >
-                      <span>{isAr ? 'اختبار المهارات' : 'Skill Testing'}</span>
-                      <ArrowRight size={14} />
+                      <Zap size={14} />
+                      <span>
+                        {isAr ? 'امتحن لرفع المستوى (موثّق)' : 'Take Skill Exam to Boost'}
+                      </span>
                     </button>
 
                     <button
@@ -1176,8 +1098,8 @@ function SkillTree({ onNavigate }) {
               </div>
               <p className="st-card-hint">
                 {isAr
-                  ? 'متزامنة مع اختبارات ومقابلات MySQL — انقر على أي مرحلة لتبديل حالتها.'
-                  : 'Synced with MySQL exams and interviews — click any milestone node to toggle status.'}
+                  ? 'متزامنة تلقائياً مع اختبارات ومقابلات MySQL — انقر على أي مرحلة غير مكتملة للانتقال وإتمامها.'
+                  : 'Auto-synced with MySQL exams and interviews — click any incomplete stage to go complete it.'}
               </p>
             </div>
 
@@ -1221,7 +1143,12 @@ function SkillTree({ onNavigate }) {
                 <div
                   key={node.id}
                   className={`st-tree-node-card status-${node.status}`}
-                  onClick={() => handleToggleNodeStatus(node)}
+                  style={{ cursor: onNavigate && !isCompleted ? 'pointer' : 'default' }}
+                  onClick={() => {
+                    if (onNavigate && !isCompleted && node.targetRoute) {
+                      onNavigate(node.targetRoute);
+                    }
+                  }}
                 >
                   <div className="st-node-top">
                     <span className="st-node-tier">{node.tier}</span>
@@ -1236,17 +1163,17 @@ function SkillTree({ onNavigate }) {
                     <span className="st-node-status-pill">
                       {isCompleted ? (
                         <>
-                          <CheckCircle2 size={13} /> {isAr ? 'مكتمل' : 'Completed'}
+                          <CheckCircle2 size={13} /> {isAr ? 'مكتمل (موثّق)' : 'Completed (Verified)'}
                         </>
                       ) : isInProgress ? (
                         <>
                           <Zap size={13} />{' '}
-                          {isAr ? 'قيد التنفيذ (انقر للإتمام)' : 'In Progress (Click to Complete)'}
+                          {isAr ? 'قيد التنفيذ (انقر للمتابعة)' : 'In Progress (Click to Continue)'}
                         </>
                       ) : (
                         <>
                           <Lock size={13} />{' '}
-                          {isAr ? 'مغلق (انقر للفتح)' : 'Locked (Click to Unlock)'}
+                          {isAr ? 'مغلق (أكمل المرحلة السابقة)' : 'Locked (Pass Prior Stage)'}
                         </>
                       )}
                     </span>

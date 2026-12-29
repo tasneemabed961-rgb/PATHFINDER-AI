@@ -746,6 +746,7 @@ function LearningRoadmap({ onNavigate }) {
         }));
       }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const activeTrackId =
@@ -917,6 +918,13 @@ function LearningRoadmap({ onNavigate }) {
   };
 
   const handleResetTrack = () => {
+    const confirmed = window.confirm(
+      isAr
+        ? 'هل أنت متأكد أنك تريد إعادة ضبط تقدم خطة الـ 7 أيام لهذا المسار؟'
+        : 'Are you sure you want to reset your 7-day progress for this track?'
+    );
+    if (!confirmed) return;
+
     setValidationAlert('');
     setSyncNotice('');
     setActiveWatchKey(null);

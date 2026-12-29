@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   BookOpen,
   User,
@@ -206,6 +206,48 @@ function translateDynamicTextAr(text) {
   return text;
 }
 
+// Smart, time-aware greeting phrasing instead of a generic "Good Morning"
+function getSmartGreeting(name, isAr) {
+  const hour = new Date().getHours();
+  if (isAr) {
+    if (hour < 12) return `بداية جديدة اليوم، ${name} — خطوتك نحو مستقبلك تبدأ هنا.`;
+    if (hour < 18) return `واصل الزخم، ${name} — كل خطوة تقرّبك من فرصتك المثالية.`;
+    return `ختامها إنجاز، ${name} — خطوة سريعة اليوم تضعك في المقدمة.`;
+  }
+  if (hour < 12) return `Fresh start, ${name} — let's make today count.`;
+  if (hour < 18) return `Keep the momentum going, ${name}. Your path is taking shape.`;
+  return `One focused step tonight puts you ahead tomorrow, ${name}.`;
+}
+
+// Deterministic shuffle per mission so option A is not always correct
+function shuffleMissionOptions(mission) {
+  if (!mission || !Array.isArray(mission.options) || mission.options.length === 0) {
+    return { options: [], correctIndex: 0 };
+  }
+
+  const items = mission.options.map((text, idx) => ({
+    text,
+    isCorrect: idx === Number(mission.correctIndex ?? 0)
+  }));
+
+  // Simple seeded Fisher-Yates shuffle based on missionNumber + question length
+  let seed = (Number(mission.missionNumber) || 1) * 9301 + (mission.question?.length || 17) * 49297;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+
+  return {
+    options: items.map((item) => item.text),
+    correctIndex: items.findIndex((item) => item.isCorrect)
+  };
+}
+
 const EMPTY_WEEKLY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => ({
   day,
   minutes: 0,
@@ -363,6 +405,12 @@ function Dashboard({ onNavigate }) {
     return () => clearInterval(syncTimer);
   }, []);
 
+  // Shuffled daily mission options (prevents answer from always being A)
+  const shuffledMission = useMemo(
+    () => shuffleMissionOptions(aiInsights?.dailyMission),
+    [aiInsights?.dailyMission?.missionNumber, aiInsights?.dailyMission?.question]
+  );
+
   const formatTimer = (secs) => {
     const mins = Math.floor(secs / 60);
     const remSecs = secs % 60;
@@ -380,7 +428,6 @@ function Dashboard({ onNavigate }) {
   const userCredentials = Array.isArray(userData.credentials) ? userData.credentials : [];
   const userInterests = Array.isArray(userData.interests) ? userData.interests : [];
 
-  // Unified metrics calculation synchronized with Profile.jsx
   const advSkillsCount = userSkills.filter((s) => s.level === 'Advanced').length;
   const credProofCount = userCredentials.filter((c) => Boolean(c.proofFile)).length;
   const eduProofCount = userEducations.filter((e) => Boolean(e.proofFile)).length;
@@ -419,7 +466,6 @@ function Dashboard({ onNavigate }) {
     (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
   );
 
-  // Real-time role match radar computed from user's MySQL skills
   const userSkillLowerSet = new Set(userSkills.map((s) => s.name.toLowerCase()));
   const roleBenchmarks = ROLE_BENCHMARKS_BY_FIELD[rawField] || ROLE_BENCHMARKS_BY_FIELD.default;
   const liveRoleMatches = roleBenchmarks.map((role) => {
@@ -440,7 +486,6 @@ function Dashboard({ onNavigate }) {
     };
   });
 
-  // Smart next-best-action derived from current MySQL database state
   const getSmartNextAction = () => {
     if (!latestCvAudit) {
       return {
@@ -486,7 +531,7 @@ function Dashboard({ onNavigate }) {
 
   const handleVerifyMission = async () => {
     if (selectedOption === null || !aiInsights?.dailyMission) return;
-    const isCorrect = selectedOption === aiInsights.dailyMission.correctIndex;
+    const isCorrect = selectedOption === shuffledMission.correctIndex;
 
     if (!isCorrect) {
       setMissionStatus('wrong');
@@ -570,7 +615,7 @@ function Dashboard({ onNavigate }) {
                 <span>{isAr ? 'مركز القيادة المهني الذكي' : 'AI CAREER COMMAND CENTER'}</span>
               </div>
               <h1 className="welcome-greeting">
-                {isAr ? `أهلاً بك، ${userName}!` : `Good Morning, ${userName}!`}
+                {getSmartGreeting(userName, isAr)}
               </h1>
               <p className="welcome-subtext">
                 <strong>{userField}</strong> • {isAr ? 'الهدف:' : 'Goal:'} {userGoal} •{' '}
@@ -913,7 +958,7 @@ function Dashboard({ onNavigate }) {
               </p>
 
               <div className="mission-options-list">
-                {aiInsights.dailyMission.options.map((opt, idx) => (
+                {shuffledMission.options.map((opt, idx) => (
                   <button
                     key={idx}
                     type="button"

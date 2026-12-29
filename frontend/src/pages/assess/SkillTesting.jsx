@@ -59,6 +59,7 @@ function normalizeText(value) {
 function buildSkillChallengeBank(skillName) {
   const s = String(skillName || 'Core Skill').trim();
   const sLow = s.toLowerCase();
+  const baseKey = sLow.split(' ')[0];
   const isCodingSkill = [
     'python',
     'javascript',
@@ -84,10 +85,21 @@ function buildSkillChallengeBank(skillName) {
         language: isCodingSkill ? 'TECHNICAL' : 'WRITTEN',
         starterCode: 'Write your answer here...',
         description: `Explain the core purpose of ${s}, its primary components or commands, and a practical beginner use case where ${s} solves a real problem.`,
-        keywords: [sLow.split(' ')[0], 'configure', 'component', 'system', 'data', 'command', 'workflow', 'example'],
+        keywords: [baseKey, 'configure', 'component', 'system', 'data', 'command', 'workflow', 'example'],
         suggestions: [
           `Define what ${s} does and mention at least two core features or commands.`,
           'Provide a clear step-by-step example of how it is used in practice.'
+        ]
+      },
+      {
+        title: `${s}: Real-World Usage & Common Pitfalls`,
+        language: isCodingSkill ? 'TECHNICAL' : 'WRITTEN',
+        starterCode: 'Write your answer here...',
+        description: `Describe a common beginner mistake when using ${s} in a project and explain how to avoid it with proper setup or best practices.`,
+        keywords: [baseKey, 'mistake', 'error', 'setup', 'practice', 'debug', 'test', 'solution'],
+        suggestions: [
+          'Name a specific error or misconfiguration beginners face.',
+          'Explain the preventive step or validation check that avoids it.'
         ]
       }
     ],
@@ -97,10 +109,21 @@ function buildSkillChallengeBank(skillName) {
         language: 'TECHNICAL',
         starterCode: 'Write your answer here...',
         description: `Describe a common real-world issue or bottleneck encountered when working with ${s} in a team environment, and explain step-by-step how you diagnose, fix, and verify the solution.`,
-        keywords: [sLow.split(' ')[0], 'debug', 'error', 'log', 'performance', 'verify', 'test', 'configuration'],
+        keywords: [baseKey, 'debug', 'error', 'log', 'performance', 'verify', 'test', 'configuration'],
         suggestions: [
           `Include diagnostic steps (logs, status checks, or testing) specific to ${s}.`,
           'Explain how you validate that the fix works without breaking existing workflows.'
+        ]
+      },
+      {
+        title: `${s}: Team Integration & Workflow Optimization`,
+        language: 'TECHNICAL',
+        starterCode: 'Write your answer here...',
+        description: `How would you integrate ${s} into an existing multi-person project so teammates can collaborate reliably and avoid conflicts or downtime?`,
+        keywords: [baseKey, 'team', 'integration', 'workflow', 'version', 'review', 'documentation', 'deploy'],
+        suggestions: [
+          'Address version control, documentation, and standardized conventions.',
+          'Mention how you test changes before merging into the main environment.'
         ]
       }
     ],
@@ -110,7 +133,7 @@ function buildSkillChallengeBank(skillName) {
         language: 'ARCHITECTURE',
         starterCode: 'Write your answer here...',
         description: `How do you harden security, optimize performance, and enforce production best practices when deploying or scaling ${s} for enterprise workloads?`,
-        keywords: [sLow.split(' ')[0], 'security', 'access', 'scalability', 'optimization', 'monitoring', 'backup', 'production'],
+        keywords: [baseKey, 'security', 'access', 'scalability', 'optimization', 'monitoring', 'backup', 'production'],
         suggestions: [
           'Address access control/least privilege, monitoring, and fault tolerance.',
           'Explain trade-offs between performance optimization and maintainability.'
@@ -123,7 +146,7 @@ function buildSkillChallengeBank(skillName) {
         language: 'ARCHITECTURE',
         starterCode: 'Write your answer here...',
         description: `Design an end-to-end automated workflow integrating ${s} with CI/CD, observability, and disaster recovery. Detail your architectural decisions and failure-handling strategy.`,
-        keywords: [sLow.split(' ')[0], 'automation', 'pipeline', 'architecture', 'recovery', 'monitoring', 'high availability', 'scale'],
+        keywords: [baseKey, 'automation', 'pipeline', 'architecture', 'recovery', 'monitoring', 'high availability', 'scale'],
         suggestions: [
           'Cover automation, zero-downtime updates, and automated rollback/recovery.',
           'Detail how metrics and alerts detect anomalies before users are impacted.'
@@ -139,7 +162,7 @@ function getSavedProgress(user, trackKey) {
 
   return {
     passedLevels: Array.isArray(specializationProgress.passedLevels)
-      ? specializationProgress.passedLevels.filter(level => LEVELS.includes(level))
+      ? specializationProgress.passedLevels.filter((level) => LEVELS.includes(level))
       : [],
     attemptsByLevel: specializationProgress.attemptsByLevel || {},
     scoresByLevel: specializationProgress.scoresByLevel || {}
@@ -147,7 +170,7 @@ function getSavedProgress(user, trackKey) {
 }
 
 function getUnlockedLevel(passedLevels) {
-  const nextLevel = LEVELS.find(level => !passedLevels.includes(level));
+  const nextLevel = LEVELS.find((level) => !passedLevels.includes(level));
   return nextLevel || 'Expert';
 }
 
@@ -169,44 +192,22 @@ function evaluateAnswer(answer, challenge, isAr) {
   }
 
   let answerToEvaluate = cleanAnswer;
-  let hasRealWork = true;
 
   if (isPython) {
-    const originalLines = String(answer || '').split('\n');
-
-    const meaningfulLines = originalLines
-      .map(line => line.trim())
-      .filter(line => {
-        if (!line) return false;
-        if (line.startsWith('#')) return false;
-        if (line === 'pass') return false;
-        if (line.includes('# Write your code here')) return false;
-        if (line.includes('# Calculate')) return false;
-        if (line.includes('# Find')) return false;
-        if (line.includes('# Filter')) return false;
-        if (line.includes('# Analyze')) return false;
-        if (line.includes('# Group')) return false;
-        return true;
-      });
+    const meaningfulLines = String(answer || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#') && line !== 'pass');
 
     const starterLines = String(challenge.starterCode || '')
       .split('\n')
-      .map(line => line.trim())
-      .filter(line => {
-        if (!line) return false;
-        if (line.startsWith('#')) return false;
-        if (line === 'pass') return false;
-        return true;
-      });
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#') && line !== 'pass');
 
-    const userLines = meaningfulLines.filter(line => {
-      return !starterLines.includes(line);
-    });
-
-    hasRealWork = userLines.length > 0;
+    const userLines = meaningfulLines.filter((line) => !starterLines.includes(line));
     answerToEvaluate = normalizeText(userLines.join('\n'));
 
-    if (!hasRealWork) {
+    if (userLines.length === 0) {
       return {
         score: 0,
         success: false,
@@ -217,49 +218,39 @@ function evaluateAnswer(answer, challenge, isAr) {
           : 'You submitted only the starter template. Please write your own solution.'
       };
     }
-  } else {
-    if (
-      cleanAnswer === 'write your answer here...' ||
-      cleanAnswer.length < 25
-    ) {
-      return {
-        score: 0,
-        success: false,
-        matchedConcepts: [],
-        missingConcepts: keywords.slice(0, 4),
-        message: isAr
-          ? 'يرجى كتابة شرح تقني واضح ومفصّل.'
-          : 'Please write a clear and detailed explanation.'
-      };
-    }
+  } else if (cleanAnswer === 'write your answer here...' || cleanAnswer.length < 25) {
+    return {
+      score: 0,
+      success: false,
+      matchedConcepts: [],
+      missingConcepts: keywords.slice(0, 4),
+      message: isAr
+        ? 'يرجى كتابة شرح تقني واضح ومفصّل.'
+        : 'Please write a clear and detailed explanation.'
+    };
   }
 
-  const matchedKeywords = keywords.filter(keyword =>
-    answerToEvaluate.includes(normalizeText(keyword))
+  const matchedKeywords = keywords.filter((kw) =>
+    answerToEvaluate.includes(normalizeText(kw))
+  );
+  const missingKeywords = keywords.filter(
+    (kw) => !answerToEvaluate.includes(normalizeText(kw))
   );
 
-  const missingKeywords = keywords.filter(keyword =>
-    !answerToEvaluate.includes(normalizeText(keyword))
-  );
+  // Dynamic scoring: Concepts (55%) + Structure & Reasoning (25%) + Technical Depth (20%)
+  const keywordScore = keywords.length
+    ? (matchedKeywords.length / keywords.length) * 55
+    : 20;
 
-  const keywordRatio = keywords.length
-    ? matchedKeywords.length / keywords.length
-    : 0;
+  const words = answerToEvaluate.split(/\s+/).filter(Boolean);
+  const uniqueWords = new Set(words.map((w) => w.replace(/[^a-z0-9\u0600-\u06ff]/gi, ''))).size;
+  const sentences = answerToEvaluate.split(/[.!?\n]+/).filter((s) => s.trim().length > 10).length;
 
-  const lengthBonus =
-    answerToEvaluate.length >= 140
-      ? 25
-      : answerToEvaluate.length >= 80
-        ? 18
-        : answerToEvaluate.length >= 40
-          ? 12
-          : 5;
+  const structureScore = Math.min(25, sentences * 6 + (uniqueWords >= 25 ? 7 : 2));
+  const depthScore =
+    words.length >= 45 ? 20 : words.length >= 30 ? 15 : words.length >= 18 ? 10 : 5;
 
-  const score = Math.min(
-    100,
-    Math.round(keywordRatio * 75 + lengthBonus)
-  );
-
+  const score = Math.min(100, Math.max(15, Math.round(keywordScore + structureScore + depthScore)));
   const success = score >= PASS_SCORE;
 
   return {
@@ -438,10 +429,11 @@ function SkillTesting({ onNavigate }) {
   const isTimeLow = timeLeft <= 60;
   const isPythonExam = challenge.language === 'PYTHON';
 
-  const recordedScores = Object.values(scoresByLevel).map(Number).filter(n => n > 0);
-  const averageScore = recordedScores.length > 0
-    ? Math.round(recordedScores.reduce((a, b) => a + b, 0) / recordedScores.length)
-    : 0;
+  const recordedScores = Object.values(scoresByLevel).map(Number).filter((n) => n > 0);
+  const averageScore =
+    recordedScores.length > 0
+      ? Math.round(recordedScores.reduce((a, b) => a + b, 0) / recordedScores.length)
+      : 0;
   const earnedTrackXp = passedLevels.reduce((sum, lvl) => sum + (LEVEL_XP[lvl] || 25), 0);
 
   const verifiedSkillsCount = userSkillObjects.filter((s) => Boolean(s.verifiedBy)).length;
@@ -449,18 +441,26 @@ function SkillTesting({ onNavigate }) {
   const cleanLength = answer.replace(/write your answer here\.\.\./gi, '').trim().length;
   const readinessLabel =
     cleanLength === 0
-      ? isAr ? 'بانتظار الإدخال' : 'Waiting for input'
+      ? isAr
+        ? 'بانتظار الإدخال'
+        : 'Waiting for input'
       : cleanLength < 45
-        ? isAr ? 'مسودة أولية' : 'Brief draft'
-        : cleanLength < 110
-          ? isAr ? 'بنية جيدة' : 'Good structure'
-          : isAr ? 'شامل وجاهز للتقييم' : 'Comprehensive & exam-ready';
+      ? isAr
+        ? 'مسودة أولية'
+        : 'Brief draft'
+      : cleanLength < 110
+      ? isAr
+        ? 'بنية جيدة'
+        : 'Good structure'
+      : isAr
+      ? 'شامل وجاهز للتقييم'
+      : 'Comprehensive & exam-ready';
 
   useEffect(() => {
     if (!isStarted || timeLeft <= 0 || submitted) return;
 
     const timer = setInterval(() => {
-      setTimeLeft(previous => (previous <= 1 ? 0 : previous - 1));
+      setTimeLeft((previous) => (previous <= 1 ? 0 : previous - 1));
     }, 1000);
 
     return () => clearInterval(timer);
@@ -472,7 +472,7 @@ function SkillTesting({ onNavigate }) {
     }
   }, [timeLeft]);
 
-  const formatTime = seconds => {
+  const formatTime = (seconds) => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
@@ -552,7 +552,7 @@ function SkillTesting({ onNavigate }) {
         }
 
         if (serverRes?.xpAwarded > 0) {
-          setFeedback(prev =>
+          setFeedback((prev) =>
             prev
               ? {
                   ...prev,
@@ -604,7 +604,7 @@ function SkillTesting({ onNavigate }) {
     setIsStarted(true);
   };
 
-  const handleSelectLevel = level => {
+  const handleSelectLevel = (level) => {
     const levelIndex = LEVELS.indexOf(level);
     const unlockedIndex = LEVELS.indexOf(unlockedLevel);
 
@@ -633,7 +633,7 @@ function SkillTesting({ onNavigate }) {
       return;
     }
 
-    const matched = challenge.keywords.filter(keyword =>
+    const matched = challenge.keywords.filter((keyword) =>
       normalizeText(answer).includes(normalizeText(keyword))
     );
 
@@ -803,23 +803,34 @@ function SkillTesting({ onNavigate }) {
                   ? 'يبدأ العداد عند الضغط على بدء الاختبار'
                   : 'Starts when you click Begin'
                 : timeLeft === 0
-                  ? isAr
-                    ? 'انتهى الوقت'
-                    : 'Time expired'
-                  : isTimeLow
-                    ? isAr
-                      ? 'الدقيقة الأخيرة!'
-                      : 'Final minute!'
-                    : isAr
-                    ? 'الجلسة المباشرة نشطة الآن'
-                    : 'Live session active'}
+                ? isAr
+                  ? 'انتهى الوقت'
+                  : 'Time expired'
+                : isTimeLow
+                ? isAr
+                  ? 'الدقيقة الأخيرة!'
+                  : 'Final minute!'
+                : isAr
+                ? 'الجلسة المباشرة نشطة الآن'
+                : 'Live session active'}
             </small>
           </div>
         </header>
 
         <section className="st-selection-section">
-          <div className="st-skills-strip" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '14px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div
+            className="st-skills-strip"
+            style={{ flexDirection: 'column', alignItems: 'stretch', gap: '14px' }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '10px'
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div className="st-skills-icon">
                   <ShieldCheck size={20} />
@@ -956,12 +967,12 @@ function SkillTesting({ onNavigate }) {
                         ? `ناجح · ${bestScore || 70}%`
                         : `Passed · ${bestScore || 70}%`
                       : isUnlocked
-                        ? isAr
-                          ? `جاهز · +${LEVEL_XP[level]} XP`
-                          : `Ready · +${LEVEL_XP[level]} XP`
-                        : isAr
-                        ? `مغلق · +${LEVEL_XP[level]} XP`
-                        : `Locked · +${LEVEL_XP[level]} XP`}
+                      ? isAr
+                        ? `جاهز · +${LEVEL_XP[level]} XP`
+                        : `Ready · +${LEVEL_XP[level]} XP`
+                      : isAr
+                      ? `مغلق · +${LEVEL_XP[level]} XP`
+                      : `Locked · +${LEVEL_XP[level]} XP`}
                   </span>
 
                   {attempts > 0 && (
@@ -1009,7 +1020,7 @@ function SkillTesting({ onNavigate }) {
                 <button
                   type="button"
                   className="st-hint-toggle-btn"
-                  onClick={() => setShowHint(prev => !prev)}
+                  onClick={() => setShowHint((prev) => !prev)}
                 >
                   <Lightbulb size={13} />{' '}
                   {showHint
@@ -1055,7 +1066,9 @@ function SkillTesting({ onNavigate }) {
               <div className="st-editor-window" dir="ltr">
                 <div className="st-editor-topbar">
                   <div className="st-window-dots">
-                    <i /><i /><i />
+                    <i />
+                    <i />
+                    <i />
                   </div>
 
                   <span>{isPythonExam ? 'solution.py' : 'response.txt'}</span>
@@ -1076,7 +1089,7 @@ function SkillTesting({ onNavigate }) {
                 <textarea
                   className="st-code-editor"
                   value={answer}
-                  onChange={event => setAnswer(event.target.value)}
+                  onChange={(event) => setAnswer(event.target.value)}
                   placeholder={
                     isPythonExam
                       ? 'Write your Python solution here...'
@@ -1174,10 +1187,14 @@ function SkillTesting({ onNavigate }) {
 
             {submitted && (
               <div className="st-submitted-note">
-                <CheckCircle2 size={17} />
-                {isAr
-                  ? 'تمت مزامنة النتيجة مع MySQL وترقية مهاراتك وتوثيقها في البروفايل!'
-                  : 'Result synced with MySQL — skill tier upgraded & marked Verified in Profile!'}
+                {feedback?.success ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+                {feedback?.success
+                  ? isAr
+                    ? 'تمت مزامنة النتيجة مع MySQL وترقية مهاراتك وتوثيقها في البروفايل!'
+                    : 'Result synced with MySQL — skill tier upgraded & marked Verified in Profile!'
+                  : isAr
+                  ? 'تم تسجيل محاولتك في MySQL. راجع المفاهيم الناقصة وحاول تحدياً جديداً لترقية مهارتك.'
+                  : 'Attempt recorded in MySQL. Review missing concepts and try a new challenge to upgrade your skill.'}
               </div>
             )}
           </section>
@@ -1200,7 +1217,7 @@ function SkillTesting({ onNavigate }) {
               <div className="st-empty-feedback">
                 <div className="st-rubric st-scoreboard-box">
                   <h4>{isAr ? 'لوحة درجات المسار (MySQL)' : 'MySQL Track Scoreboard'}</h4>
-                  {LEVELS.map(lvl => {
+                  {LEVELS.map((lvl) => {
                     const sc = scoresByLevel[lvl];
                     const isDone = passedLevels.includes(lvl);
                     return (
@@ -1224,20 +1241,20 @@ function SkillTesting({ onNavigate }) {
                   <span>
                     <CheckCircle2 size={15} />{' '}
                     {isAr
-                      ? 'المفاهيم الأساسية والدقة (75%)'
-                      : 'Core concepts & accuracy (75%)'}
+                      ? 'المفاهيم الأساسية والدقة (55%)'
+                      : 'Core concepts & accuracy (55%)'}
                   </span>
                   <span>
                     <CheckCircle2 size={15} />{' '}
                     {isAr
-                      ? 'عمق الشرح ووضوح البنية (25%)'
-                      : 'Explanation depth & clarity (25%)'}
+                      ? 'بنية الشرح وتنوّع المفردات (25%)'
+                      : 'Structure & clarity (25%)'}
                   </span>
                   <span>
                     <Award size={15} />{' '}
                     {isAr
-                      ? `عتبة النجاح: ${PASS_SCORE}%`
-                      : `Passing threshold: ${PASS_SCORE}%`}
+                      ? 'العمق التقني (20%)'
+                      : 'Technical depth (20%)'}
                   </span>
                 </div>
 
@@ -1246,11 +1263,13 @@ function SkillTesting({ onNavigate }) {
                   <span>
                     {isAr ? (
                       <>
-                        اجتياز أي مهارة يرفع مستواها في قاعدة البيانات ويضع عليها شارة <strong>Verified</strong> في ملفك الشخصي!
+                        اجتياز أي مهارة يرفع مستواها في قاعدة البيانات ويضع عليها شارة{' '}
+                        <strong>Verified</strong> في ملفك الشخصي!
                       </>
                     ) : (
                       <>
-                        Passing any skill exam upgrades its tier in MySQL and marks it <strong>Verified</strong> on your Profile!
+                        Passing any skill exam upgrades its tier in MySQL and marks it{' '}
+                        <strong>Verified</strong> on your Profile!
                       </>
                     )}
                   </span>
@@ -1265,7 +1284,9 @@ function SkillTesting({ onNavigate }) {
                 <div
                   className={`st-score-circle ${feedback.success ? 'pass-ring' : 'fail-ring'}`}
                   style={{
-                    background: `conic-gradient(${feedback.success ? '#10B981' : '#E11D48'} 0deg ${Math.round((feedback.score / 100) * 360)}deg, #EDE8FF ${Math.round((feedback.score / 100) * 360)}deg 360deg)`
+                    background: `conic-gradient(${feedback.success ? '#10B981' : '#E11D48'} 0deg ${Math.round(
+                      (feedback.score / 100) * 360
+                    )}deg, #EDE8FF ${Math.round((feedback.score / 100) * 360)}deg 360deg)`
                   }}
                 >
                   <div className="st-score-inner">
@@ -1305,7 +1326,7 @@ function SkillTesting({ onNavigate }) {
                     <span>
                       {isAr ? 'تم توثيق وترقية المهارات:' : 'Verified & Upgraded Skills:'}{' '}
                       <strong>
-                        {upgradedSkillsList.map(s => `${s.name} (${s.level} ✓)`).join(', ')}
+                        {upgradedSkillsList.map((s) => `${s.name} (${s.level} ✓)`).join(', ')}
                       </strong>
                     </span>
                   </div>

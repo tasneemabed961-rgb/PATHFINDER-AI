@@ -20,7 +20,8 @@ import {
   BookOpen,
   FileCheck2,
   Brain,
-  Mic
+  Mic,
+  Info
 } from 'lucide-react';
 import { resolveUserDomain } from '../../utils/domainEngine';
 import {
@@ -556,6 +557,14 @@ function CareerSimulator({ onNavigate }) {
   const [simulatedCerts, setSimulatedCerts] = useState({});
   const [simulateRoadmapDone, setSimulateRoadmapDone] = useState(false);
   const [compareAllMode, setCompareAllMode] = useState(false);
+  const [simToast, setSimToast] = useState('');
+
+  const showToast = (msg) => {
+    setSimToast(msg);
+    setTimeout(() => {
+      setSimToast((prev) => (prev === msg ? '' : prev));
+    }, 3000);
+  };
 
   const rankedCareers = useMemo(() => {
     return analyzeUserCareerEvidence(
@@ -582,16 +591,45 @@ function CareerSimulator({ onNavigate }) {
     return topRecommendedCareers[0];
   }, [selectedCareerId, rankedCareers, topRecommendedCareers]);
 
-  const handleToggleCertSim = (careerId) => {
+  const handleToggleCertSim = (career) => {
+    const isNowOn = !simulatedCerts[career.id];
     setSimulatedCerts((prev) => ({
       ...prev,
-      [careerId]: !prev[careerId]
+      [career.id]: isNowOn
     }));
+    showToast(
+      isNowOn
+        ? isAr
+          ? `تمت محاكاة شهادة ${career.recommendedCert} (+${career.certBoost}% ملاءمة).`
+          : `Simulated ${career.recommendedCert} (+${career.certBoost}% fit boost).`
+        : isAr
+        ? 'تم إلغاء محاكاة الشهادة.'
+        : 'Credential simulation removed.'
+    );
+  };
+
+  const handleToggleRoadmapSim = () => {
+    const isNowOn = !simulateRoadmapDone;
+    setSimulateRoadmapDone(isNowOn);
+    showToast(
+      isNowOn
+        ? isAr
+          ? 'تم تطبيق محاكاة خطة التعلم لـ 7 أيام (+5% ملاءمة).'
+          : 'Simulated 7-Day Roadmap completion (+5% fit boost).'
+        : isAr
+        ? 'تم إلغاء محاكاة خطة الـ 7 أيام.'
+        : '7-Day Roadmap simulation removed.'
+    );
   };
 
   const handleResetSimulations = () => {
     setSimulatedCerts({});
     setSimulateRoadmapDone(false);
+    showToast(
+      isAr
+        ? 'تمت إعادة ضبط جميع النسب للأرقام الحقيقية من MySQL.'
+        : 'Reset all scores back to your live MySQL evidence.'
+    );
   };
 
   const handleOpenTargetedRoadmap = (career) => {
@@ -690,6 +728,69 @@ function CareerSimulator({ onNavigate }) {
           </div>
         </header>
 
+        {hasActiveSimulations && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              background: '#F5F3FF',
+              border: '1.5px solid #C4B5FD',
+              borderRadius: '14px',
+              padding: '11px 16px',
+              fontSize: '12px',
+              color: '#4C1D95',
+              fontWeight: 600
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <Info size={16} color="#6847F5" />
+              {isAr
+                ? 'أنت الآن في وضع المحاكاة المؤقت (What-If) — النسب المعروضة تقديرية ولا تعدّل بياناتك الحقيقية في MySQL.'
+                : 'What-If Simulation Active — Displayed fit scores are temporary previews and do not modify your real MySQL records.'}
+            </span>
+            <button
+              type="button"
+              onClick={handleResetSimulations}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                border: '1px solid #A78BFA',
+                background: '#FFFFFF',
+                color: '#5B21B6',
+                padding: '5px 12px',
+                borderRadius: '8px',
+                fontFamily: 'inherit',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              <RotateCcw size={13} />
+              {isAr ? 'العودة للأرقام الحقيقية' : 'Reset to Live Data'}
+            </button>
+          </div>
+        )}
+
+        {simToast && (
+          <div
+            style={{
+              background: '#ECFDF5',
+              border: '1px solid #6EE7B7',
+              color: '#065F46',
+              padding: '9px 14px',
+              borderRadius: '10px',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            ✓ {simToast}
+          </div>
+        )}
+
         <section className="cs-main-shell">
           <div className="cs-section-top">
             <div>
@@ -713,7 +814,7 @@ function CareerSimulator({ onNavigate }) {
               <button
                 type="button"
                 className={`cs-whatif-pill ${simulateRoadmapDone ? 'active' : ''}`}
-                onClick={() => setSimulateRoadmapDone(!simulateRoadmapDone)}
+                onClick={handleToggleRoadmapSim}
               >
                 <TrendingUp size={13} />
                 <span>
@@ -797,6 +898,59 @@ function CareerSimulator({ onNavigate }) {
                   ))}
                 </ul>
 
+                {/* Evidence Score Breakdown Pills */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                    gap: '8px',
+                    marginTop: '14px',
+                    marginBottom: '14px'
+                  }}
+                >
+                  {[
+                    {
+                      label: isAr ? 'المهارات' : 'Skills',
+                      val: `+${selectedCareer.evidenceBreakdown.skillsScore}`,
+                      max: '34'
+                    },
+                    {
+                      label: isAr ? 'التخصص' : 'Domain',
+                      val: `+${selectedCareer.evidenceBreakdown.domainScore}`,
+                      max: '22'
+                    },
+                    {
+                      label: isAr ? 'الاختبارات' : 'Exams',
+                      val: `+${selectedCareer.evidenceBreakdown.examScore}`,
+                      max: '20'
+                    },
+                    {
+                      label: isAr ? 'المقابلات' : 'Interviews',
+                      val: `+${selectedCareer.evidenceBreakdown.interviewScore}`,
+                      max: '14'
+                    }
+                  ].map((item, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        background: '#F8F7FF',
+                        border: '1px solid #E9E5FF',
+                        borderRadius: '10px',
+                        padding: '8px 10px',
+                        textAlign: 'center'
+                      }}
+                    >
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b' }}>
+                        {item.label}
+                      </div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#6847F5' }}>
+                        {item.val}
+                        <span style={{ fontSize: '10px', color: '#94a3b8' }}>/{item.max}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="cs-gaps-chips-row">
                   <span className="cs-gaps-label">
                     <FileCheck2 size={13} style={{ verticalAlign: 'middle', marginInlineEnd: 4 }} />
@@ -844,7 +998,7 @@ function CareerSimulator({ onNavigate }) {
                     className={`cs-sim-cert-btn ${
                       simulatedCerts[selectedCareer.id] ? 'active' : ''
                     }`}
-                    onClick={() => handleToggleCertSim(selectedCareer.id)}
+                    onClick={() => handleToggleCertSim(selectedCareer)}
                   >
                     {simulatedCerts[selectedCareer.id]
                       ? isAr
