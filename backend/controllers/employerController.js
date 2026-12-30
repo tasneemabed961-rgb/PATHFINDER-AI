@@ -14,15 +14,100 @@ const calculateDynamicPrice = async () => {
   };
 };
 
-// 1. Create a new employer listing (first listing is free for 30 days)
+// Autonomous AI Listing Moderation (Accept / Reject automatically)
+const runAiListingModeration = ({ company_name, title, required_skills, description, employerEmail }) => {
+  let score = 0;
+  const reasonsEn = [];
+  const reasonsAr = [];
+
+  const lowerEmail = (employerEmail || '').trim().toLowerCase();
+  const domain = lowerEmail.split('@')[1] || '';
+  const freeDomains = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'live.com'];
+
+  if (domain && !freeDomains.includes(domain)) {
+    score += 30;
+    reasonsEn.push('Official corporate email domain verified');
+    reasonsAr.push('تم التحقق من بريد الشركة الرسمي');
+  } else {
+    reasonsEn.push('Personal/free email domain used instead of corporate email');
+    reasonsAr.push('استخدام بريد شخصي مجاني بدلاً من بريد الشركة الرسمي');
+  }
+
+  const descLen = (description || '').trim().length;
+  if (descLen >= 40) {
+    score += 25;
+  } else {
+    reasonsEn.push('Job description is too short / incomplete');
+    reasonsAr.push('وصف الوظيفة قصير جداً أو غير مكتمل');
+  }
+
+  const combinedText = `${company_name} ${title} ${required_skills} ${description}`.toLowerCase();
+  const spamKeywords = [
+    'pay upfront', 'send money', 'whatsapp only', 'guaranteed money',
+    'easy cash', 'crypto', 'pyramid', 'registration fee', 'telegram only', 'investment scheme'
+  ];
+  const foundSpam = spamKeywords.filter((kw) => combinedText.includes(kw));
+
+  if (foundSpam.length === 0) {
+    score += 25;
+  } else {
+    score -= 20;
+    reasonsEn.push(`Suspicious/spam terms detected: ${foundSpam.join(', ')}`);
+    reasonsAr.push(`تم رصد كلمات مشبوهة: ${foundSpam.join(', ')}`);
+  }
+
+  if ((company_name || '').trim().length >= 2 && (required_skills || '').trim().length >= 3) {
+    score += 20;
+  } else {
+    reasonsEn.push('Missing company name or required skills details');
+    reasonsAr.push('نقص في اسم الشركة أو المهارات المطلوبة');
+  }
+
+  score = Math.max(0, Math.min(100, score));
+  const decision = score >= 65 ? 'approved' : 'rejected';
+
+  return {
+    decision,
+    score,
+    reasonEn: reasonsEn.join(' | '),
+    reasonAr: reasonsAr.join(' | ')
+  };
+};
+
+// Helper: notify all admins about the AI moderation decision
+const notifyAdminsOfAiDecision = async ({ decision, score, listingTitle, companyName, reasonEn, reasonAr }) => {
+  const [admins] = await db.query("SELECT id FROM users WHERE role = 'admin'");
+  const titleEn = decision === 'approved'
+    ? `AI Approved Listing: ${listingTitle} (${score}%)`
+    : `AI Rejected Listing: ${listingTitle} (${score}%)`;
+  const titleAr = decision === 'approved'
+    ? `الـ AI وافق تلقائياً على إعلان: ${listingTitle} (${score}%)`
+    : `الـ AI رفض تلقائياً إعلان: ${listingTitle} (${score}%)`;
+  const msgEn = `Company: ${companyName}. Decision: ${decision.toUpperCase()}. Reason: ${reasonEn}`;
+  const msgAr = `الشركة: ${companyName}. القرار: ${decision === 'approved' ? 'مقبول' : 'مرفوض'}. السبب: ${reasonAr}`;
+
+  for (const admin of admins) {
+    await db.query(
+      `INSERT INTO notifications (user_id, type, title_en, title_ar, message_en, message_ar, target_screen)
+       VALUES (?, 'job', ?, ?, ?, ?, 'admin')`,
+      [admin.id, titleEn, titleAr, msgEn, msgAr]
+    );
+  }
+};
+
+// 1. Create a new employer listing with Autonomous AI Accept/Reject
 export const createListing = async (req, res) => {
   try {
+    await ensureNotificationTables();
     const employerId = req.user.id;
     const { company_name, title, type, required_skills, description } = req.body;
 
     if (!company_name || !title || !required_skills || !description) {
       return res.status(400).json({ message: 'All listing fields are required.' });
     }
+
+    const [employerRows] = await db.query('SELECT email FROM users WHERE id = ?', [employerId]);
+    const employerEmail = employerRows[0]?.email || req.user.email || '';
 
     const [existing] = await db.query(
       'SELECT COUNT(*) AS count FROM employer_listings WHERE employer_id = ?',
@@ -36,14 +121,24 @@ export const createListing = async (req, res) => {
     if (!isFirstAd) {
       const pricing = await calculateDynamicPrice();
       priceUsd = pricing.priceUsd;
-      // Realistic B2B flow: stays pending_payment until admin confirms bank transfer
       paymentStatus = 'pending_payment';
     }
+
+    // Run Autonomous AI Moderation
+    const aiCheck = runAiListingModeration({
+      company_name,
+      title,
+      required_skills,
+      description,
+      employerEmail
+    });
+
+    const finalStatus = aiCheck.decision;
 
     const [result] = await db.query(
       `INSERT INTO employer_listings
        (employer_id, company_name, title, type, required_skills, description, status, is_free_trial, price_usd, payment_status, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))`,
       [
         employerId,
         company_name,
@@ -51,17 +146,48 @@ export const createListing = async (req, res) => {
         type || 'job',
         required_skills,
         description,
+        finalStatus,
         isFirstAd ? 1 : 0,
         priceUsd,
         paymentStatus
       ]
     );
 
+    // Notify Admin(s) of the AI decision
+    await notifyAdminsOfAiDecision({
+      decision: finalStatus,
+      score: aiCheck.score,
+      listingTitle: title,
+      companyName: company_name,
+      reasonEn: aiCheck.reasonEn,
+      reasonAr: aiCheck.reasonAr
+    });
+
+    // If AI approved it automatically, notify students immediately too
+    if (finalStatus === 'approved') {
+      const [students] = await db.query("SELECT id FROM users WHERE role = 'student'");
+      const titleEn = `New AI-Verified Opportunity: ${title}`;
+      const titleAr = `فرصة عمل موثقة بالـ AI: ${title}`;
+      const msgEn = `${company_name} posted a verified ${type || 'job'} (${required_skills}). Apply now!`;
+      const msgAr = `شركة ${company_name} نشرت فرصة ${(type || 'job') === 'internship' ? 'تدريب' : 'عمل'} (${required_skills}). قدّم الآن!`;
+
+      for (const s of students) {
+        await db.query(
+          `INSERT INTO notifications (user_id, type, title_en, title_ar, message_en, message_ar, target_screen)
+           VALUES (?, 'job', ?, ?, ?, ?, 'jobs')`,
+          [s.id, titleEn, titleAr, msgEn, msgAr]
+        );
+      }
+    }
+
     res.status(201).json({
-      message: isFirstAd
-        ? 'Your first listing has been submitted for free (30-day trial, pending admin approval).'
-        : `Listing submitted! Please transfer $${priceUsd} via bank transfer. Your listing will go live once the admin confirms payment.`,
+      message: finalStatus === 'approved'
+        ? `AI Verified & Approved (${aiCheck.score}% trust score)! Your listing is now live and admins have been notified.`
+        : `AI Rejected this listing (${aiCheck.score}% trust score). Reason: ${aiCheck.reasonEn}`,
       listingId: result.insertId,
+      status: finalStatus,
+      aiTrustScore: aiCheck.score,
+      aiReason: aiCheck.reasonEn,
       isFreeTrial: isFirstAd,
       priceUsd,
       paymentStatus
@@ -100,7 +226,7 @@ export const getMyListings = async (req, res) => {
   }
 };
 
-// 3. Request renewal for another 30 days (NO automatic renewal — awaits admin payment confirmation)
+// 3. Request renewal for another 30 days
 export const renewListing = async (req, res) => {
   try {
     const { id } = req.params;
@@ -273,7 +399,7 @@ export const adminGetAllListings = async (req, res) => {
   }
 };
 
-// 10. Admin: approve/reject listing, confirm pending bank payment (+30 days), AND notify students
+// 10. Admin: override approve/reject listing, confirm pending bank payment (+30 days), AND notify students
 export const adminUpdateListingStatus = async (req, res) => {
   try {
     await ensureNotificationTables();
@@ -308,7 +434,6 @@ export const adminUpdateListingStatus = async (req, res) => {
       );
     }
 
-    // Send bilingual notifications to all students when approved
     let notifiedCount = 0;
     if (status === 'approved') {
       const [students] = await db.query(

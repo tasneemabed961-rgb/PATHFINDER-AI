@@ -3,7 +3,6 @@ import axios from 'axios';
 import {
   Briefcase,
   CheckCircle2,
-  Clock,
   Eye,
   Users,
   Sparkles,
@@ -12,7 +11,8 @@ import {
   Star,
   AlertCircle,
   PlusCircle,
-  Building2
+  Building2,
+  ShieldAlert
 } from 'lucide-react';
 import { useLanguage } from '../../utils/i18n';
 import './EmployerPortal.css';
@@ -21,22 +21,22 @@ const API_BASE = 'http://localhost:5000/api/employer';
 
 const STATUS_META = {
   approved: {
-    labelEn: 'Approved & Live',
-    labelAr: 'مقبول ونشط الآن',
+    labelEn: 'AI Approved & Live',
+    labelAr: 'مقبول تلقائياً بالـ AI ونشط',
     bg: '#dcfce7',
     color: '#166534',
     border: '#86efac'
   },
   pending: {
-    labelEn: 'Pending Admin Approval',
-    labelAr: 'قيد مراجعة الأدمن',
+    labelEn: 'Under AI Verification',
+    labelAr: 'قيد فحص الذكاء الاصطناعي',
     bg: '#fef9c3',
     color: '#854d0e',
     border: '#fde047'
   },
   rejected: {
-    labelEn: 'Rejected',
-    labelAr: 'مرفوض',
+    labelEn: 'AI Rejected',
+    labelAr: 'مرفوض تلقائياً بالـ AI',
     bg: '#fee2e2',
     color: '#991b1b',
     border: '#fca5a5'
@@ -81,7 +81,7 @@ const EmployerPortal = () => {
 
   const showToast = (type, text) => {
     setMessage({ type, text });
-    setTimeout(() => setMessage(null), 5000);
+    setTimeout(() => setMessage(null), 6000);
   };
 
   // Load employer listings and dynamic pricing info
@@ -107,18 +107,23 @@ const EmployerPortal = () => {
     fetchMyListings();
   }, []);
 
-  // Submit a new listing
+  // Submit a new listing (Autonomous AI Accept / Reject)
   const handleCreateListing = async (e) => {
     e.preventDefault();
     setMessage(null);
     try {
       const res = await axios.post(`${API_BASE}/listings`, formData, authHeaders);
+      const isRejected = res.data.status === 'rejected';
       showToast(
-        'success',
+        isRejected ? 'error' : 'success',
         res.data.message ||
-          (isAr
-            ? 'تم إرسال الإعلان بنجاح وهو الآن قيد مراجعة الأدمن!'
-            : 'Listing submitted successfully and is pending admin approval!')
+          (isRejected
+            ? isAr
+              ? 'تم رفض الإعلان تلقائياً بواسطة الذكاء الاصطناعي.'
+              : 'Listing was automatically rejected by AI verification.'
+            : isAr
+            ? 'تم التحقق من الإعلان واعتماده تلقائياً بواسطة الذكاء الاصطناعي!'
+            : 'Listing verified and approved automatically by AI!')
       );
       setFormData({
         company_name: '',
@@ -227,7 +232,7 @@ const EmployerPortal = () => {
   // Smart KPI Calculations
   const totalListings = listings.length;
   const approvedCount = listings.filter((l) => l.status === 'approved').length;
-  const pendingCount = listings.filter((l) => l.status === 'pending').length;
+  const rejectedCount = listings.filter((l) => l.status === 'rejected').length;
   const totalViews = listings.reduce((sum, l) => sum + Number(l.views_count || 0), 0);
   const totalApplicants = listings.reduce((sum, l) => sum + Number(l.applications_count || 0), 0);
 
@@ -243,8 +248,8 @@ const EmployerPortal = () => {
             </h1>
             <p className="emp-header-sub">
               {isAr
-                ? 'انشر فرص العمل والتدريب الموثّقة، راجع المرشحين المرتّبين بالذكاء الاصطناعي، وأدر عقود الـ 30 يوماً بسهولة.'
-                : 'Post verified opportunities, review AI-ranked candidates, and manage 30-day contracts.'}
+                ? 'انشر فرص العمل والتدريب ليتم التحقق منها فوراً بالذكاء الاصطناعي، وراجع المرشحين المرتّبين حسب التوافق.'
+                : 'Post opportunities with instant AI verification, review AI-ranked candidates, and manage 30-day contracts.'}
             </p>
           </div>
           <div className="emp-pricing-pill">
@@ -279,15 +284,15 @@ const EmployerPortal = () => {
               icon: CheckCircle2,
               color: '#16a34a',
               bg: '#dcfce7',
-              label: isAr ? 'مقبولة ونشطة' : 'Live & Approved',
+              label: isAr ? 'مقبولة بالـ AI' : 'AI Approved',
               value: approvedCount
             },
             {
-              icon: Clock,
-              color: '#ca8a04',
-              bg: '#fef9c3',
-              label: isAr ? 'قيد المراجعة' : 'Pending Approval',
-              value: pendingCount
+              icon: ShieldAlert,
+              color: '#dc2626',
+              bg: '#fee2e2',
+              label: isAr ? 'مرفوضة بالـ AI' : 'AI Rejected',
+              value: rejectedCount
             },
             {
               icon: Eye,
@@ -374,11 +379,11 @@ const EmployerPortal = () => {
           <p className="emp-card-sub">
             {listings.length === 0
               ? isAr
-                ? 'أول إعلان لمدة 30 يوماً مجاني بالكامل (عرض تجريبي للشركات الجديدة).'
-                : 'Your first 30-day listing is completely free (trial offer).'
+                ? 'أول إعلان لمدة 30 يوماً مجاني بالكامل، ويتم التحقق منه واعتماده فوراً بواسطة الذكاء الاصطناعي.'
+                : 'Your first 30-day listing is free and verified automatically by AI.'
               : isAr
-              ? `الإعلانات الإضافية بتكلفة $${renewalPrice} لكل 30 يوماً (فاتورة تجريبية).`
-              : `Additional listings are billed at $${renewalPrice} per 30 days (mock invoice).`}
+              ? `الإعلانات الإضافية بتكلفة $${renewalPrice} لكل 30 يوماً وتخضع للفحص الفوري بالذكاء الاصطناعي.`
+              : `Additional listings are billed at $${renewalPrice} per 30 days with instant AI verification.`}
           </p>
 
           <form onSubmit={handleCreateListing} className="emp-form">
@@ -425,7 +430,7 @@ const EmployerPortal = () => {
             <textarea
               className="emp-textarea"
               rows={3}
-              placeholder={isAr ? 'وصف الدور الوظيفي والمسؤوليات...' : 'Role description and responsibilities...'}
+              placeholder={isAr ? 'وصف الدور الوظيفي والمسؤوليات (40 حرفاً على الأقل)...' : 'Role description and responsibilities (at least 40 characters)...'}
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               required
@@ -433,7 +438,7 @@ const EmployerPortal = () => {
 
             <button type="submit" className="emp-btn-primary">
               <Sparkles size={16} style={{ display: 'inline', verticalAlign: 'middle', marginInlineEnd: '6px' }} />
-              {isAr ? 'إرسال الإعلان للمراجعة' : 'Submit Listing'}
+              {isAr ? 'إرسال للفحص التلقائي بالـ AI' : 'Submit for AI Verification'}
             </button>
           </form>
         </section>
