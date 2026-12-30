@@ -9,6 +9,7 @@ import {
 import { resolveUserDomain } from '../../utils/domainEngine';
 import { getInterviewsApi, submitInterviewApi } from '../../utils/api';
 import { useLanguage } from '../../utils/i18n';
+import { useFaceBodyTracker } from '../../hooks/useFaceBodyTracker';
 import './InterviewSimulator.css';
 
 const ACTIVE_JOB_INTERVIEW_KEY = 'pathfinder_active_job_interview';
@@ -558,18 +559,32 @@ function InterviewSimulator({ onNavigate }) {
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
-  const [telemetry, setTelemetry] = useState({
-    eyeContact: 86,
-    motionLevel: 18,
-    calmness: 88,
-    emotion: isAr ? 'واثق ومتفاعل' : 'Confident & Engaged'
-  });
 
   const videoPreviewRef = useRef(null);
   const videoStreamRef = useRef(null);
-  const prevFrameRef = useRef(null);
-  const canvasRef = useRef(null);
-  const telemetryIntervalRef = useRef(null);
+
+  const { visionReady, liveMetrics, resetMetrics } = useFaceBodyTracker(
+    videoPreviewRef,
+    interviewType === 'video' && cameraActive
+  );
+
+  // تحويل مؤشرات MediaPipe الحقيقية إلى نفس الشكل المستخدم بالتقييم والواجهة
+  const telemetry = {
+    eyeContact: liveMetrics.faceDetected ? liveMetrics.eyeContactPct : 0,
+    motionLevel: liveMetrics.faceDetected ? Math.max(0, 100 - liveMetrics.headStabilityPct) : 0,
+    calmness: liveMetrics.faceDetected
+      ? Math.round((liveMetrics.headStabilityPct + liveMetrics.eyeContactPct) / 2)
+      : 0,
+    smile: liveMetrics.faceDetected ? liveMetrics.smilePct : 0,
+    faceDetected: liveMetrics.faceDetected,
+    emotion: !liveMetrics.faceDetected
+      ? isAr ? 'يرجى الظهور أمام الكاميرا' : 'Face Not Detected'
+      : liveMetrics.smilePct >= 35
+      ? isAr ? 'مبتسم وواثق' : 'Smiling & Confident'
+      : liveMetrics.eyeContactPct >= 75 && liveMetrics.headStabilityPct >= 75
+      ? isAr ? 'هادئ وتركيز عالٍ' : 'Calm & Focused'
+      : isAr ? 'متفاعل' : 'Engaged'
+  };
 
   const mediaRecorderRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -605,11 +620,7 @@ function InterviewSimulator({ onNavigate }) {
   };
 
   const stopCameraPreview = () => {
-    if (telemetryIntervalRef.current) {
-      clearInterval(telemetryIntervalRef.current);
-      telemetryIntervalRef.current = null;
-    }
-    prevFrameRef.current = null;
+    resetMetrics();
     if (videoStreamRef.current) {
       videoStreamRef.current.getTracks().forEach((t) => t.stop());
       videoStreamRef.current = null;
@@ -631,78 +642,6 @@ function InterviewSimulator({ onNavigate }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interviewType]);
-
-  // Live Body Language, Eye Focus, Hand Motion & Stress/Emotion Analyzer
-  useEffect(() => {
-    if (interviewType !== 'video' || !cameraActive) {
-      if (telemetryIntervalRef.current) clearInterval(telemetryIntervalRef.current);
-      return;
-    }
-
-    telemetryIntervalRef.current = setInterval(() => {
-      const video = videoPreviewRef.current;
-      if (!video || video.readyState < 2) return;
-
-      if (!canvasRef.current) {
-        canvasRef.current = document.createElement('canvas');
-        canvasRef.current.width = 96;
-        canvasRef.current.height = 72;
-      }
-
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return;
-
-      ctx.drawImage(video, 0, 0, 96, 72);
-      const frame = ctx.getImageData(0, 0, 96, 72).data;
-
-      let totalDiff = 0;
-      let centerDiff = 0;
-      let pixelCount = 0;
-
-      if (prevFrameRef.current) {
-        const prev = prevFrameRef.current;
-        for (let i = 0; i < frame.length; i += 16) {
-          const diff = Math.abs(frame[i] - prev[i]) + Math.abs(frame[i + 1] - prev[i + 1]);
-          totalDiff += diff;
-          pixelCount += 1;
-          const pIdx = i / 4;
-          const x = pIdx % 96;
-          const y = Math.floor(pIdx / 96);
-          if (x > 26 && x < 70 && y > 10 && y < 48) {
-            centerDiff += diff;
-          }
-        }
-      }
-      prevFrameRef.current = new Uint8ClampedArray(frame);
-
-      const avgMotion = pixelCount ? Math.min(100, Math.round((totalDiff / pixelCount) * 1.4)) : 12;
-      const headStability = pixelCount ? Math.min(100, Math.round((centerDiff / (pixelCount * 0.35)) * 1.1)) : 10;
-
-      const eyeContact = Math.max(48, Math.min(98, 96 - Math.round(headStability * 0.55)));
-      const calmness = Math.max(42, Math.min(98, 95 - Math.round(avgMotion * 0.65)));
-
-      let emotion = isAr ? 'واثق ومتفاعل' : 'Confident & Engaged';
-      if (avgMotion > 55) {
-        emotion = isAr ? 'حركة زائدة / متوتر قليلاً' : 'High Motion / Slightly Tense';
-      } else if (eyeContact >= 84 && calmness >= 80) {
-        emotion = isAr ? 'هادئ وتركيز عالٍ' : 'Calm & Focused';
-      } else if (avgMotion > 30) {
-        emotion = isAr ? 'متحمس ومعبّر' : 'Expressive & Engaged';
-      }
-
-      setTelemetry({
-        eyeContact,
-        motionLevel: avgMotion,
-        calmness,
-        emotion
-      });
-    }, 900);
-
-    return () => {
-      if (telemetryIntervalRef.current) clearInterval(telemetryIntervalRef.current);
-    };
-  }, [interviewType, cameraActive, isAr]);
 
   useEffect(() => {
     const token = localStorage.getItem('pathfinder_token');
@@ -1266,6 +1205,7 @@ function InterviewSimulator({ onNavigate }) {
     setFeedbackHistoryByQuestion({});
     setAudioUrl(null);
     setVoiceError('');
+    resetMetrics();
 
     persistSession(fresh);
   };
@@ -1513,8 +1453,8 @@ function InterviewSimulator({ onNavigate }) {
               <h3>{isAr ? 'مقابلة بالصوت والصورة' : 'Video & Voice Interview'}</h3>
               <p>
                 {isAr
-                  ? 'مقابلة حقيقية بالكاميرا المباشرة مع تتبع التواصل البصري وحركة اليدين والتوتر.'
-                  : 'Full realistic camera + mic simulation with live eye-contact, hand motion & stress tracking.'}
+                  ? 'مقابلة حقيقية بالكاميرا المباشرة مع تتبع التواصل البصري وحركة الرأس والابتسامة بالذكاء الاصطناعي.'
+                  : 'Full realistic camera + mic simulation with live MediaPipe AI eye-contact, head stability & smile tracking.'}
               </p>
             </div>
 
@@ -1617,8 +1557,8 @@ function InterviewSimulator({ onNavigate }) {
               <span>
                 {interviewType === 'video'
                   ? isAr
-                    ? 'وضع الكاميرا المباشرة وتحليل لغة الجسد'
-                    : 'Live camera & body language telemetry mode'
+                    ? 'وضع الكاميرا المباشرة وتحليل لغة الجسد (MediaPipe AI)'
+                    : 'Live camera & MediaPipe AI body language telemetry mode'
                   : interviewType === 'voice'
                   ? isAr
                     ? 'وضع الصوت والتعرف على الكلام'
@@ -1761,25 +1701,26 @@ function InterviewSimulator({ onNavigate }) {
                     }}
                   >
                     <span>
+                      {visionReady ? '🟢' : '⏳'}{' '}
                       👁️ {isAr ? 'التواصل البصري' : 'Eye Contact'}:{' '}
                       <strong style={{ color: telemetry.eyeContact >= 75 ? '#34D399' : '#FBBF24' }}>
                         {telemetry.eyeContact}%
                       </strong>
                     </span>
                     <span>
-                      🙌 {isAr ? 'حركة اليدين' : 'Hand/Motion'}:{' '}
-                      <strong style={{ color: telemetry.motionLevel <= 45 ? '#60A5FA' : '#F87171' }}>
-                        {telemetry.motionLevel}%
+                      🧍 {isAr ? 'ثبات الرأس' : 'Head Stability'}:{' '}
+                      <strong style={{ color: liveMetrics.headStabilityPct >= 75 ? '#60A5FA' : '#F87171' }}>
+                        {liveMetrics.faceDetected ? liveMetrics.headStabilityPct : 0}%
                       </strong>
                     </span>
                     <span>
-                      😌 {isAr ? 'الهدوء' : 'Calmness'}:{' '}
-                      <strong style={{ color: telemetry.calmness >= 70 ? '#34D399' : '#FBBF24' }}>
-                        {telemetry.calmness}%
+                      😊 {isAr ? 'الابتسامة' : 'Smile'}:{' '}
+                      <strong style={{ color: '#34D399' }}>
+                        {telemetry.smile}%
                       </strong>
                     </span>
                     <span>
-                      😊 {isAr ? 'الانطباع' : 'Emotion'}:{' '}
+                      ✨ {isAr ? 'الانطباع' : 'Emotion'}:{' '}
                       <strong style={{ color: '#C4B5FD' }}>
                         {telemetry.emotion}
                       </strong>
@@ -2219,8 +2160,8 @@ function InterviewSimulator({ onNavigate }) {
                     <Sparkles size={15} />
                     <span>
                       {isAr
-                        ? `التواصل البصري: ${feedback.bodyLanguage.eyeContact}% · الهدوء: ${feedback.bodyLanguage.calmness}% · الانطباع: ${feedback.bodyLanguage.emotion}`
-                        : `Eye Contact: ${feedback.bodyLanguage.eyeContact}% · Calmness: ${feedback.bodyLanguage.calmness}% · Presence: ${feedback.bodyLanguage.emotion}`}
+                        ? `التواصل البصري: ${feedback.bodyLanguage.eyeContact}% · الهدوء: ${feedback.bodyLanguage.calmness}% · الابتسامة: ${feedback.bodyLanguage.smile ?? 0}% · الانطباع: ${feedback.bodyLanguage.emotion}`
+                        : `Eye Contact: ${feedback.bodyLanguage.eyeContact}% · Calmness: ${feedback.bodyLanguage.calmness}% · Smile: ${feedback.bodyLanguage.smile ?? 0}% · Presence: ${feedback.bodyLanguage.emotion}`}
                     </span>
                   </div>
                 </div>
